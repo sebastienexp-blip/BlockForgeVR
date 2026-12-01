@@ -41,7 +41,7 @@ namespace BlockForge.Items
 
             GetComponent<Rigidbody>().AddForceAtPosition(-dir * 1.6f + transform.up * 0.6f, muzzle, ForceMode.Impulse);
             hand.Ctrl.Haptic(0.6f, 0.05f);
-            Sfx.Play(Sfx.Pop, muzzle, 0.7f, 0.7f);
+            Sfx.Play("combat/bow_release", muzzle, 0.7f, 1.6f);
             FX.Sparks(muzzle, 4);
         }
 

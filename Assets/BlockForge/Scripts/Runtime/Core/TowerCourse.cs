@@ -191,10 +191,10 @@ namespace BlockForge
                     {
                         CheckpointHeight = ch;
                         Checkpoint = c;
-                        Sfx.Play(Sfx.Pop, c, 0.9f, 1.5f);
+                        Sfx.Play2D("ui/checkpoint", 0.7f);
                         FX.Poof(c + Vector3.up, new Color(1f, 0.9f, 0.4f), 30);
                         XRInput.Left.Haptic(0.6f, 0.15f); XRInput.Right.Haptic(0.6f, 0.15f);
-                        if (ch >= TowerHeight) Sfx.Play(Sfx.Explode, c + Vector3.up * 20f, 0.3f, 1.6f);
+                        if (ch >= TowerHeight) Sfx.Play2D("ambience/crowd_cheer", 0.6f); // victoire au sommet
                     }
                 }
             }

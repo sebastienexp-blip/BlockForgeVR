@@ -37,10 +37,37 @@ namespace BlockForge.Items
         float _nextWorldHit;
         readonly Dictionary<Object, float> _cooldown = new Dictionary<Object, float>();
 
+        Vector3 _tipLocal;
+        float _nextSwish;
+
         void Awake()
         {
             _rb = GetComponent<Rigidbody>();
             _grab = GetComponent<Grabbable>();
+            // Bout de l'arme : le point le plus éloigné de la poignée (c'est lui qui fend l'air)
+            foreach (var col in GetComponentsInChildren<Collider>())
+            {
+                var lc = transform.InverseTransformPoint(col.bounds.center);
+                var far = lc + lc.normalized * 0.5f * col.bounds.size.magnitude * 0.5f;
+                if (far.sqrMagnitude > _tipLocal.sqrMagnitude) _tipLocal = far;
+            }
+        }
+
+        /// <summary>Sifflement de l'arme quand on la balance vite (plus grave pour les armes lourdes).</summary>
+        void FixedUpdate()
+        {
+            if (Time.time < _nextSwish) return;
+            bool wielded = Hand != null ? Hand.Held == null : (_grab != null && _grab.Holders > 0);
+            if (!wielded) return;
+            var body = _rb != null ? _rb : (Hand != null ? Hand.Body : null);
+            if (body == null) return;
+            float v = body.GetPointVelocity(transform.TransformPoint(_tipLocal)).magnitude;
+            float thr = Hand != null ? 5.5f : 5f;
+            if (v < thr) return;
+            _nextSwish = Time.time + 0.38f;
+            bool heavy = body.mass >= 3f;
+            float vol = Mathf.Clamp01((v - thr) / 6f + 0.25f) * (Hand != null ? 0.35f : 0.8f);
+            Sfx.Play(heavy ? "combat/swish_heavy" : "combat/swish_light", transform.TransformPoint(_tipLocal), vol, Mathf.Clamp(v / 9f, 0.85f, 1.2f));
         }
 
         void OnCollisionEnter(Collision c)
@@ -48,7 +75,18 @@ namespace BlockForge.Items
             if (c.contactCount == 0) return;
             float speed = c.relativeVelocity.magnitude;
             var contact = c.GetContact(0);
-            Sfx.Impact(contact.point, speed, Metal);
+            bool onWorld = c.collider.GetComponent<Chunk>() != null;
+            bool onBody = c.collider.GetComponent<RagdollPart>() != null;
+            if (!onWorld && !onBody) Sfx.Impact(contact.point, speed, Metal);
+            else if (onWorld && VoxelWorld.Instance != null && speed > 1.2f)
+            {
+                // Coup sur un bloc : le son dépend de sa matière (et de l'outil s'il est en métal)
+                var bp = VoxelWorld.ToBlock(contact.point - contact.normal * 0.12f);
+                var blk = VoxelWorld.Instance.Get(bp);
+                float vol = Mathf.Clamp01(0.25f + speed / 9f);
+                if (Blocks.Solid(blk)) Sfx.BlockHit(blk, contact.point, vol);
+                if (Metal && speed > 3f) Sfx.Play("combat/clank_light", contact.point, vol * 0.5f, 1.2f);
+            }
             if (speed < MinSpeed) return;
             // Un objet posé qui tombe tout seul fait moins de dégâts qu'un coup porté
             bool wielded = Hand != null || (_grab != null && _grab.Holders > 0);
@@ -76,7 +114,7 @@ namespace BlockForge.Items
                 float weaponMass = body != null ? Mathf.Min(body.mass, 8f) : 1.5f;
                 part.Owner.TakeHit(part, dmg, Settings.Dismember && sharp && hitSpeed > 3.5f && wielded, pv * weaponMass, contact.point);
                 if (sharp) Sfx.Play(Sfx.Slash, contact.point, Mathf.Clamp(0.4f + dmg / 40f, 0.4f, 1f), Random.Range(0.9f, 1.2f));
-                else Sfx.Play(Sfx.Hit, contact.point, Mathf.Clamp(0.3f + dmg / 35f, 0.3f, 1f), Random.Range(0.7f, 0.95f) / Mathf.Sqrt(massK));
+                else Sfx.Play(dmg > 25f || (body != null && body.mass >= 3f) ? "combat/punch_heavy" : "combat/punch", contact.point, Mathf.Clamp(0.35f + dmg / 30f, 0.35f, 1f), 1f / Mathf.Sqrt(massK));
                 HapticFeedback(Mathf.Clamp01(dmg / 30f) + 0.2f);
                 return;
             }

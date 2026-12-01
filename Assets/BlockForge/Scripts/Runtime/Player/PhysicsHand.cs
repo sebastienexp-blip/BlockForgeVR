@@ -297,7 +297,7 @@ namespace BlockForge.Player
             Held = rb;
             if (g != null) g.OnGrab(this);
             Ctrl.Haptic(0.35f, 0.05f);
-            Sfx.Play(Sfx.Pop, transform.position, 0.25f, 1.6f);
+            Sfx.Play("combat/punch", transform.position, 0.12f, 1.5f); // la main se referme sur l'objet
         }
 
         /// <summary>Met directement un objet dans la main (captures d'écran, démos).</summary>

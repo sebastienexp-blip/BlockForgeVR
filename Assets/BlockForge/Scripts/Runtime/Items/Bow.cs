@@ -64,7 +64,7 @@ namespace BlockForge.Items
                 b._drawer = hand;
                 hand.StartDrawing(b);
                 b._nockedArrow.SetActive(true);
-                Sfx.Play(Sfx.Place, hand.transform.position, 0.4f, 1.8f);
+                Sfx.Play("combat/bow_draw", hand.transform.position, 0.6f, 1f);
                 return true;
             }
             return false;
@@ -106,8 +106,8 @@ namespace BlockForge.Items
             var pos = transform.TransformPoint(new Vector3(0, 0, Mathf.Lerp(Rest.z, -0.78f, _pull) + 0.62f));
             float speed = 8f + 55f * Mathf.Pow(_pull, 1.2f);
             Arrow.Shoot(pos, transform.rotation, transform.forward * speed + _rb.linearVelocity);
-            Sfx.Play(Sfx.Whoosh, pos, 0.7f, 1.3f);
-            Sfx.Play(Sfx.Pop, pos, 0.5f, 0.6f);
+            Sfx.Play("combat/arrow_fly", pos, 0.6f, 1f);
+            Sfx.Play("combat/bow_release", pos, 0.8f, 1f);
             hand.Ctrl.Haptic(0.7f, 0.06f);
             Holder()?.Ctrl.Haptic(0.5f, 0.08f);
             _pull = 0f;
@@ -228,7 +228,7 @@ namespace BlockForge.Items
                 var p = VoxelWorld.ToBlock(contact.point - contact.normal * 0.1f);
                 if (w != null && w.Get(p) == Block.Tnt) w.Damage(p, 1f);
                 Stick(null, contact.point);
-                Sfx.Play(Sfx.Hit, contact.point, 0.6f, 1.6f);
+                Sfx.Play("combat/arrow_hit", contact.point, 0.8f, 1f);
             }
         }
 

@@ -17,7 +17,7 @@ namespace BlockForge
         {
             Stats.Explosions++;
             FX.Explosion(pos, radius);
-            Sfx.Play(Sfx.Explode, pos, 1f, Random.Range(0.85f, 1.05f));
+            bool far = Player.VRRig.Instance != null && Vector3.Distance(Player.VRRig.Instance.Head.position, pos) > 35f; Sfx.Play(far ? "combat/explosion_far" : "combat/explosion", pos, 1f, Random.Range(0.9f, 1.05f));
             if (VoxelWorld.Instance != null) VoxelWorld.Instance.Blast(pos, radius * 0.75f);
 
             float force = 900f * power;

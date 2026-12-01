@@ -82,7 +82,7 @@ namespace BlockForge.UI
                 _root.gameObject.SetActive(false);
                 Time.timeScale = Settings.TimeScale;
             }
-            Sfx.Play(Sfx.Pop, VRRig.Instance.Head.position, 0.4f, open ? 1.2f : 0.9f);
+            Sfx.Play2D(open ? "ui/open" : "ui/close", 0.5f);
         }
 
         // ───────────────────────── Construction du panneau ─────────────────────────
@@ -470,7 +470,7 @@ namespace BlockForge.UI
             Slider("Effets sonores", 0f, 1f, 0.05f, () => Settings.SfxVolume, v => Settings.SfxVolume = v, Pct);
             Slider("Ambiance (vent, oiseaux)", 0f, 1f, 0.05f, () => Settings.AmbienceVolume, v => Settings.AmbienceVolume = v, Pct);
             Toggle("Bruits de pas", () => Settings.Footsteps, v => Settings.Footsteps = v);
-            ActionRow("Tester le son", "Jouer", () => Sfx.Play(Sfx.HitMetal, VRRig.Instance.Head.position + VRRig.Instance.Head.forward, 1f, 1f));
+            ActionRow("Tester le son", "Jouer", () => Sfx.Play("combat/clang", VRRig.Instance.Head.position + VRRig.Instance.Head.forward, 1f, 1f));
         }
 
         void LoadMap()

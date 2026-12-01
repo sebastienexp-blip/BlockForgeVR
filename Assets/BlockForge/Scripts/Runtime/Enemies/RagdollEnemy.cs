@@ -443,10 +443,10 @@ namespace BlockForge.Enemies
                 _attackHitDone = false;
             }
             if (Spec == null && _attackT > 0.25f && !_attackHitDone) { _attackHitDone = true; HitTargetNpc(); }
-            if (Time.time > _nextGroan && Kind == EnemyKind.Zombie && dist < 10f)
+            if (Time.time > _nextGroan && (Kind == EnemyKind.Zombie || Kind == EnemyKind.Golem || (Spec != null && Spec.Skeleton)) && dist < 14f)
             {
-                _nextGroan = Time.time + Random.Range(3f, 7f);
-                Sfx.Play(Sfx.Hurt, _head.transform.position, 0.35f, Random.Range(0.35f, 0.5f));
+                _nextGroan = Time.time + Random.Range(4f, 9f);
+                Sfx.Play(Kind == EnemyKind.Golem ? "creatures/golem" : Spec != null ? "creatures/skeleton" : "creatures/zombie", _head.transform.position, 0.55f, _scale > 1.2f ? 0.85f : Random.Range(0.92f, 1.08f));
             }
         }
 
@@ -499,6 +499,17 @@ namespace BlockForge.Enemies
             }
         }
 
+        /// <summary>Voix selon la créature : zombie, golem, squelette, homme ou femme.</summary>
+        string VoiceKey(bool death)
+        {
+            if (Kind == EnemyKind.Dummy) return "blocks/hit_wood";
+            if (Kind == EnemyKind.Golem) return "creatures/golem";
+            if (Spec == null) return "creatures/zombie_hurt";
+            if (Spec.Skeleton) return "creatures/skeleton";
+            bool f = Spec.LongHair;
+            return death ? (f ? "voices/female_death" : "voices/male_death") : (f ? "voices/female_hurt" : "voices/male_hurt");
+        }
+
         bool IsHeldByPlayer()
         {
             var rig = VRRig.Instance;
@@ -539,7 +550,7 @@ namespace BlockForge.Enemies
             float stun = damage > 16f ? Mathf.Clamp(damage / 40f, 0.4f, 1.6f) : 0f;
             if (knock > 2.8f || (part.IsHead && damage > 28f)) stun = Mathf.Max(stun, 1.1f); // mis à terre
             ApplyDamage(damage, stun);
-            if (Alive && damage > 10f && Time.time > _nextGroan - 2.5f) { Sfx.Play(Sfx.Hurt, _head.transform.position, Mathf.Clamp(damage / 40f, 0.3f, 0.9f), _scale > 1.2f ? 0.5f : Random.Range(0.75f, 1f)); _nextGroan = Time.time + 2f; }
+            if (Alive && damage > 8f && Time.time > _nextGroan - 3f) { Sfx.Play(VoiceKey(false), _head.transform.position, Mathf.Clamp(damage / 35f, 0.35f, 1f), 1f); _nextGroan = Time.time + 2f; }
         }
 
         public void TakeDamage(float damage, RagdollPart part, bool explosive)
@@ -577,7 +588,7 @@ namespace BlockForge.Enemies
             p.Joint = null;
             p.Detached = true;
             FX.Hit(p.transform.position, _poofColor, 26);
-            Sfx.Play(Sfx.Break, p.transform.position, 1f, 0.6f);
+            Sfx.Play("combat/dismember", p.transform.position, 1f, 1f);
             if (p.gameObject.GetComponent<Items.Grabbable>() == null) p.gameObject.AddComponent<Items.Grabbable>().DisplayName = "Morceau";
             if (Kind != EnemyKind.Dummy) ApplyDamage(p.IsHead ? 9999f : 35f, 1.5f);
             else if (p.IsHead) Health = 0f;
@@ -590,7 +601,7 @@ namespace BlockForge.Enemies
             p.Joint = null;
             p.Detached = true;
             FX.Hit(p.transform.position, _poofColor, 24);
-            Sfx.Play(Sfx.Break, p.transform.position, 0.9f, 0.7f);
+            Sfx.Play("combat/dismember", p.transform.position, 0.9f, 1.05f);
             p.gameObject.AddComponent<Items.Grabbable>().DisplayName = "Morceau";
             if (p.IsHead) Die();
         }
@@ -603,8 +614,8 @@ namespace BlockForge.Enemies
             _strength = 0f;
             SetDrives(0f, 2f);
             FX.Poof(_chest.transform.position, _poofColor, 30);
-            Sfx.Play(Sfx.Hurt, _chest.transform.position, 0.8f, 0.45f);
-            if (IsHostile) { Sandbox.Instance?.OnEnemyKilled(); Stats.Kills++; }
+            Sfx.Play(VoiceKey(true), _head != null ? _head.transform.position : _chest.transform.position, 0.9f, Kind == EnemyKind.Zombie ? 0.8f : 1f);
+            if (IsHostile) { Sandbox.Instance?.OnEnemyKilled(); Stats.Kills++; Sfx.Cheer(); }
         }
 
         /// <summary>Appelé quand un membre touche la tête du joueur.</summary>

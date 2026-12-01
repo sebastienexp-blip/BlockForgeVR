@@ -204,7 +204,7 @@ namespace BlockForge
             var rig = VRRig.Instance;
             if (rig == null) yield break;
             var head = rig.Head.position;
-            Sfx.Play(Sfx.Explode, head + (pos - head).normalized * 6f, Mathf.Lerp(1f, 0.45f, dist / 60f), Random.Range(0.35f, 0.5f));
+            Sfx.Play("ambience/thunder", head + (pos - head).normalized * 6f, Mathf.Lerp(1f, 0.5f, dist / 60f), Random.Range(0.9f, 1.05f));
         }
     }
 }

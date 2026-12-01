@@ -1,24 +1,39 @@
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+using BlockForge.Voxel;
 using UnityEngine;
 
 namespace BlockForge
 {
-    /// <summary>Sons synthétisés par code (aucun fichier audio) et joués en 3D via un petit groupe de sources.</summary>
+    /// <summary>
+    /// Sons du jeu. Les bruitages sont fabriqués par synthèse physique (outil Tools/SoundGen) et rangés dans
+    /// Resources/Sounds, par familles de variantes (punch_0…punch_3) : chaque lecture tire une variante au hasard
+    /// et varie un peu la hauteur, pour ne jamais entendre deux fois exactement le même son.
+    /// Gère aussi les ambiances : vent (plus fort en altitude), pluie, grillons la nuit, oiseaux le jour,
+    /// foule de l'arène, souffle de l'espace, monde sous-marin étouffé.
+    /// </summary>
     public sealed class Sfx : MonoBehaviour
     {
+        // Familles « historiques » (chaque champ désigne toute sa famille de variantes)
         public static AudioClip Hit, HitMetal, Break, Place, Explode, Whoosh, Hurt, Pop, Slash, Fuse, Step, Wind, Bird, Splash;
-        static AudioSource _amb, _rainSrc;
-        float _nextBird = 5f;
 
         static Sfx _inst;
+        static readonly Dictionary<string, AudioClip[]> Groups = new Dictionary<string, AudioClip[]>();
+        static readonly Dictionary<AudioClip, string> GroupOf = new Dictionary<AudioClip, string>();
+        static readonly string[] Folders = { "ambience", "animals", "blocks", "combat", "creatures", "steps", "ui", "voices", "world" };
+
         AudioSource[] _pool;
         int _next;
+        AudioSource _wind, _highWind, _rain, _crickets, _crowd, _space, _underwater;
+        AudioLowPassFilter _muffle;
+        float _rainTarget, _nextBird = 5f, _nextCheerAllowed;
         const int Rate = 44100;
 
         public static void Create()
         {
             var go = new GameObject("Sfx");
             _inst = go.AddComponent<Sfx>();
-            _inst._pool = new AudioSource[24];
+            _inst._pool = new AudioSource[32];
             for (int i = 0; i < _inst._pool.Length; i++)
             {
                 var c = new GameObject("src" + i);
@@ -26,109 +41,243 @@ namespace BlockForge
                 var s = c.AddComponent<AudioSource>();
                 s.playOnAwake = false;
                 s.spatialBlend = 1f;
-                s.rolloffMode = AudioRolloffMode.Linear;
-                s.minDistance = 1.5f;
-                s.maxDistance = 40f;
+                s.rolloffMode = AudioRolloffMode.Logarithmic;
+                s.minDistance = 1.2f;
+                s.maxDistance = 60f;
                 s.dopplerLevel = 0f;
+                s.spread = 30f;
                 _inst._pool[i] = s;
             }
-            var rng = new System.Random(7);
-            Hit = Make("hit", 0.14f, rng, (t, n, r) => (n * 0.6f + Mathf.Sin(t * 2f * Mathf.PI * 90f) * 0.8f) * Mathf.Exp(-t * 38f));
-            HitMetal = Make("metal", 0.5f, rng, (t, n, r) => (Mathf.Sin(t * 2f * Mathf.PI * 1450f) * 0.4f + Mathf.Sin(t * 2f * Mathf.PI * 2210f) * 0.3f + n * 0.3f * Mathf.Exp(-t * 60f)) * Mathf.Exp(-t * 9f));
-            Break = Make("break", 0.3f, rng, (t, n, r) => (n * 0.9f + Mathf.Sin(t * 2f * Mathf.PI * 140f) * 0.3f) * Mathf.Exp(-t * 14f) * (1f + 0.5f * Mathf.Sin(t * 400f)));
-            Place = Make("place", 0.1f, rng, (t, n, r) => (n * 0.4f + Mathf.Sin(t * 2f * Mathf.PI * 180f)) * Mathf.Exp(-t * 45f));
-            Explode = Make("explode", 1.6f, rng, (t, n, r) => n * Mathf.Exp(-t * 2.8f) * (t < 0.02f ? t / 0.02f : 1f), lowpass: 0.06f, gain: 2.6f);
-            Whoosh = Make("whoosh", 0.3f, rng, (t, n, r) => n * Mathf.Sin(t / 0.3f * Mathf.PI) * 0.6f, lowpass: 0.25f);
-            Hurt = Make("hurt", 0.35f, rng, (t, n, r) => Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(420f, 160f, t / 0.35f)) * Mathf.Exp(-t * 6f) * 0.8f);
-            Pop = Make("pop", 0.12f, rng, (t, n, r) => Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(900f, 300f, t / 0.12f)) * Mathf.Exp(-t * 30f));
-            Slash = Make("slash", 0.18f, rng, (t, n, r) => n * Mathf.Exp(-t * 18f) * 0.9f, lowpass: 0.7f);
-            Fuse = Make("fuse", 0.5f, rng, (t, n, r) => n * 0.35f * (0.6f + 0.4f * Mathf.Sin(t * 90f)), lowpass: 0.9f);
-            Splash = Make("splash", 0.6f, rng, (t, n, r) => n * Mathf.Exp(-t * 6f) * (0.6f + 0.4f * Mathf.Sin(t * 60f)), lowpass: 0.35f, gain: 1.4f);
-            Step = Make("step", 0.08f, rng, (t, n, r) => n * Mathf.Exp(-t * 50f) * 0.5f, lowpass: 0.2f);
-            // Ambiance : vent en boucle (fondu aux extrémités) et chants d'oiseaux
-            Wind = Make("wind", 8f, rng, (t, n, r) => n * (0.55f + 0.45f * Mathf.Sin(t * 0.785f) * Mathf.Sin(t * 1.9f)) * Mathf.Clamp01(Mathf.Min(t, 8f - t) / 0.5f), lowpass: 0.02f, gain: 3f);
-            Bird = Make("bird", 0.5f, rng, (t, n, r) =>
-            {
-                float k = (t * 6f) % 1f;
-                return Mathf.Sin(t * 2f * Mathf.PI * (2600f + 900f * Mathf.Sin(k * Mathf.PI))) * Mathf.Sin(k * Mathf.PI) * 0.35f * (t < 0.45f ? 1f : 0f);
-            });
-            var a = new GameObject("Ambiance");
-            a.transform.SetParent(go.transform, false);
-            _amb = a.AddComponent<AudioSource>();
-            _amb.clip = Wind;
-            _amb.loop = true;
-            _amb.spatialBlend = 0f;
-            _amb.volume = 0.15f;
-            _amb.Play();
-            var rs = new GameObject("Pluie");
-            rs.transform.SetParent(go.transform, false);
-            _rainSrc = rs.AddComponent<AudioSource>();
-            _rainSrc.clip = Make("rain", 6f, rng, (t, n, r) => n * Mathf.Clamp01(Mathf.Min(t, 6f - t) / 0.4f) * (0.85f + 0.15f * Mathf.Sin(t * 3.1f)), lowpass: 0.45f, gain: 0.9f);
-            _rainSrc.loop = true;
-            _rainSrc.spatialBlend = 0f;
-            _rainSrc.volume = 0f;
-            _rainSrc.Play();
+            LoadGroups();
+
+            Hit = First("combat/punch"); HitMetal = First("combat/clang"); Break = First("blocks/break_stone"); Place = First("blocks/place_stone");
+            Explode = First("combat/explosion"); Whoosh = First("combat/swish_light"); Hurt = First("voices/player_hurt"); Pop = First("ui/pop");
+            Slash = First("combat/slash"); Fuse = First("combat/fuse_loop"); Step = First("steps/grass"); Splash = First("world/splash");
+            Wind = First("ambience/wind_loop"); Bird = First("ambience/bird");
+
+            _inst._wind = _inst.Loop("Vent", "ambience/wind_loop");
+            _inst._highWind = _inst.Loop("VentAltitude", "ambience/high_wind_loop");
+            _inst._rain = _inst.Loop("Pluie", "ambience/rain_loop");
+            _inst._crickets = _inst.Loop("Grillons", "ambience/crickets_loop");
+            _inst._crowd = _inst.Loop("Foule", "ambience/crowd_loop");
+            _inst._space = _inst.Loop("Espace", "ambience/space_loop");
+            _inst._underwater = _inst.Loop("SousLEau", "ambience/underwater_loop");
         }
 
-        delegate float Wave(float t, float noise, System.Random rng);
-
-        static AudioClip Make(string name, float seconds, System.Random rng, Wave f, float lowpass = 1f, float gain = 1f)
+        static void LoadGroups()
         {
-            int n = Mathf.CeilToInt(seconds * Rate);
-            var data = new float[n];
-            float lp = 0f;
-            for (int i = 0; i < n; i++)
+            Groups.Clear(); GroupOf.Clear();
+            var tmp = new Dictionary<string, List<AudioClip>>();
+            var rx = new Regex(@"_\d+$");
+            foreach (var f in Folders)
+                foreach (var c in Resources.LoadAll<AudioClip>("Sounds/" + f))
+                {
+                    string key = f + "/" + rx.Replace(c.name, "");
+                    if (!tmp.TryGetValue(key, out var l)) tmp[key] = l = new List<AudioClip>();
+                    l.Add(c);
+                }
+            foreach (var kv in tmp)
             {
-                float t = i / (float)Rate;
-                float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
-                lp += (noise - lp) * lowpass;
-                data[i] = Mathf.Clamp(f(t, lp, rng) * gain, -1f, 1f);
+                var arr = kv.Value.ToArray();
+                Groups[kv.Key] = arr;
+                foreach (var c in arr) GroupOf[c] = kv.Key;
             }
-            var clip = AudioClip.Create(name, n, 1, Rate, false);
-            clip.SetData(data, 0);
-            return clip;
+            Debug.Log("[Sfx] " + Groups.Count + " familles de sons chargées");
         }
 
+        static AudioClip First(string key) => Groups.TryGetValue(key, out var a) && a.Length > 0 ? a[0] : null;
+
+        public static bool Has(string key) => Groups.ContainsKey(key);
+
+        AudioSource Loop(string name, string key)
+        {
+            var g = new GameObject(name);
+            g.transform.SetParent(transform, false);
+            var s = g.AddComponent<AudioSource>();
+            s.clip = First(key);
+            s.loop = true;
+            s.spatialBlend = 0f;
+            s.volume = 0f;
+            s.playOnAwake = false;
+            if (s.clip != null) { s.time = Random.Range(0f, s.clip.length * 0.9f); s.Play(); }
+            return s;
+        }
+
+        // ───────────────────────── Lecture ─────────────────────────
+        /// <summary>Joue un son d'une famille (variante au hasard, petite variation de hauteur).</summary>
         public static void Play(AudioClip clip, Vector3 pos, float volume = 1f, float pitch = 1f)
         {
+            if (clip == null) return;
+            if (GroupOf.TryGetValue(clip, out var key)) { Play(key, pos, volume, pitch); return; }
+            PlayClip(clip, pos, volume, pitch);
+        }
+
+        public static void Play(string key, Vector3 pos, float volume = 1f, float pitch = 1f)
+        {
+            if (!Groups.TryGetValue(key, out var arr) || arr.Length == 0) return;
+            PlayClip(arr[Random.Range(0, arr.Length)], pos, volume, pitch * Random.Range(0.95f, 1.05f));
+        }
+
+        /// <summary>Son non spatialisé (interface, ambiance ponctuelle).</summary>
+        public static void Play2D(string key, float volume = 1f, float pitch = 1f)
+        {
+            if (_inst == null || !Groups.TryGetValue(key, out var arr) || arr.Length == 0) return;
+            var s = _inst.NextSource();
+            s.spatialBlend = 0f;
+            s.transform.localPosition = Vector3.zero;
+            s.pitch = pitch; s.volume = Mathf.Clamp01(volume * Settings.SfxVolume);
+            s.clip = arr[Random.Range(0, arr.Length)];
+            s.Play();
+        }
+
+        static void PlayClip(AudioClip clip, Vector3 pos, float volume, float pitch)
+        {
             if (_inst == null || clip == null) return;
-            var s = _inst._pool[_inst._next];
-            _inst._next = (_inst._next + 1) % _inst._pool.Length;
+            var s = _inst.NextSource();
+            s.spatialBlend = 1f;
             s.transform.position = pos;
-            s.pitch = pitch;
+            s.pitch = pitch * Mathf.Max(0.3f, Time.timeScale < 0.99f ? Mathf.Lerp(0.6f, 1f, Time.timeScale) : 1f);
             s.volume = Mathf.Clamp01(volume * Settings.SfxVolume);
             s.clip = clip;
             s.Play();
         }
 
-        public static void SetRain(float v)
+        AudioSource NextSource()
         {
-            if (_rainSrc != null) _rainSrc.volume = Mathf.MoveTowards(_rainSrc.volume, v * 0.5f, Time.deltaTime * 0.3f);
+            // On réutilise d'abord une source libre, sinon la plus ancienne
+            for (int k = 0; k < _pool.Length; k++)
+            {
+                var s = _pool[(_next + k) % _pool.Length];
+                if (!s.isPlaying) { _next = (_next + k + 1) % _pool.Length; return s; }
+            }
+            var o = _pool[_next];
+            _next = (_next + 1) % _pool.Length;
+            return o;
         }
 
-        public static void SetAmbienceVolume(float v)
+        // ───────────────────────── Matériaux ─────────────────────────
+        /// <summary>Famille de matière d'un bloc : stone, wood, glass, dirt, sand, snow, gravel, leaves, grass, water.</summary>
+        public static string BlockMat(Block b)
         {
-            if (_amb != null) _amb.volume = v * 0.3f;
+            if (b == Block.Water) return "water";
+            if (b == Block.Grass) return "grass";
+            if (Blocks.IsLeaves(b)) return "leaves";
+            var info = Blocks.Get(b);
+            string n = info.Name ?? "";
+            if (n.StartsWith("Verre") || n.StartsWith("Glace") || n.Contains("Prisme")) return "glass";
+            if (n.Contains("Gravier")) return "gravel";
+            if (n.Contains("Sable")) return "sand";
+            if (n.Contains("Neige")) return "snow";
+            if (info.Tool == Blocks.ToolAxe || n.Contains("Planches") || n.StartsWith("Bois") || n.Contains("Bibliothèque") || n.Contains("Établi")) return "wood";
+            if (info.Tool == Blocks.ToolShovel || n.StartsWith("Laine") || n.Contains("Terre") || n.Contains("Herbe") || n.Contains("Boue") || n.Contains("Mousse") || n.Contains("foin")) return "dirt";
+            return "stone";
         }
 
-        void Update()
+        public static void BlockBreak(Block b, Vector3 pos)
         {
-            // Oiseaux le jour
-            _nextBird -= Time.deltaTime;
-            if (_nextBird > 0f) return;
-            _nextBird = Random.Range(4f, 12f);
-            if (Settings.AmbienceVolume <= 0.01f || EnvironmentController.IsNight || Settings.Weather >= 2 || Player.VRRig.Instance == null) return;
-            var p = Player.VRRig.Instance.Head.position + Random.onUnitSphere * 12f; p.y = Mathf.Abs(p.y) + 4f;
-            var s = _pool[_next]; _next = (_next + 1) % _pool.Length;
-            s.transform.position = p; s.pitch = Random.Range(0.85f, 1.25f); s.volume = Settings.AmbienceVolume * 0.5f; s.clip = Bird; s.Play();
+            string m = BlockMat(b);
+            string k = m == "grass" || m == "gravel" ? "dirt" : m == "snow" ? "sand" : m;
+            Play("blocks/break_" + k, pos, 0.9f);
         }
 
-        /// <summary>Son d'impact selon la force (choix du son et volume automatiques).</summary>
+        public static void BlockPlace(Block b, Vector3 pos)
+        {
+            string m = BlockMat(b);
+            string k = m == "wood" ? "wood" : m == "glass" ? "glass" : m == "stone" ? "stone" : "dirt";
+            Play("blocks/place_" + k, pos, 0.8f);
+        }
+
+        /// <summary>Coup porté sur un bloc (minage).</summary>
+        public static void BlockHit(Block b, Vector3 pos, float volume)
+        {
+            string m = BlockMat(b);
+            if (m == "glass") Play("blocks/place_glass", pos, volume, 1.2f);
+            else if (m == "leaves") Play("blocks/break_leaves", pos, volume * 0.5f, 1.3f);
+            else Play("blocks/hit_" + (m == "wood" ? "wood" : m == "stone" ? "stone" : "dirt"), pos, volume);
+        }
+
+        /// <summary>Bruit de pas selon le sol (herbe, pierre, bois, sable, neige, gravier, eau).</summary>
+        public static void Footstep(Block under, bool inWater, Vector3 pos, float volume)
+        {
+            string m = inWater ? "water" : BlockMat(under);
+            string k = m == "dirt" || m == "leaves" || m == "grass" ? "grass" : m == "glass" ? "stone" : m;
+            Play("steps/" + k, pos, volume);
+        }
+
+        /// <summary>Son d'impact physique selon la force (objets qui tombent, se cognent).</summary>
         public static void Impact(Vector3 pos, float speed, bool metal)
         {
             float v = Mathf.Clamp01((speed - 0.8f) / 7f);
             if (v <= 0.02f) return;
-            Play(metal ? HitMetal : Hit, pos, 0.25f + v * 0.75f, Random.Range(0.85f, 1.15f) * (metal ? 1f : 1.2f - v * 0.4f));
+            if (metal) Play("combat/clank_light", pos, 0.2f + v * 0.7f, 1.15f - v * 0.3f);
+            else Play(v < 0.4f ? "blocks/place_dirt" : "blocks/hit_wood", pos, 0.25f + v * 0.75f, 1.1f - v * 0.3f);
+        }
+
+        /// <summary>La foule de l'arène acclame (ennemi vaincu, sommet atteint…).</summary>
+        public static void Cheer()
+        {
+            if (_inst == null || Time.time < _inst._nextCheerAllowed || VoxelWorld.Instance == null || VoxelWorld.Instance.CurrentMap != 1) return;
+            _inst._nextCheerAllowed = Time.time + 6f;
+            Play2D("ambience/crowd_cheer", 0.55f * Settings.AmbienceVolume);
+        }
+
+        public static void SetRain(float v) { if (_inst != null) _inst._rainTarget = v; }
+
+        public static void SetAmbienceVolume(float v) { }
+
+        // ───────────────────────── Ambiances ─────────────────────────
+        void Update()
+        {
+            var rig = Player.VRRig.Instance;
+            if (rig == null) return;
+            float amb = Settings.AmbienceVolume;
+            float dt = Time.unscaledDeltaTime;
+            float space = EnvironmentController.Space;
+            float headY = rig.Head.position.y;
+            var w = VoxelWorld.Instance;
+            float ground = w != null ? w.SurfaceY(Mathf.Clamp(Mathf.FloorToInt(rig.Head.position.x), 0, VoxelWorld.SizeX - 1), Mathf.Clamp(Mathf.FloorToInt(rig.Head.position.z), 0, VoxelWorld.SizeZ - 1)) : 0f;
+            float height = Mathf.Clamp01((headY - Mathf.Max(ground, 30f) - 8f) / 60f); // hauteur au-dessus du sol
+            bool under = rig.HeadUnderwater;
+            float night = Mathf.Clamp01((EnvironmentController.Night - 0.45f) / 0.4f);
+            bool storm = Settings.Weather >= 2;
+            float muff = under ? 0.25f : 1f;
+
+            Fade(_wind, amb * (0.22f + (storm ? 0.25f : 0f)) * (1f - space) * (1f - height * 0.6f) * muff, dt);
+            Fade(_highWind, amb * 0.55f * height * (1f - space * 0.85f) * muff, dt);
+            Fade(_space, amb * 0.45f * space, dt);
+            Fade(_rain, _rainTarget * 0.6f * (1f - space) * muff, dt * 0.5f);
+            Fade(_crickets, amb * 0.3f * night * (storm ? 0.2f : 1f) * (1f - height) * (1f - space) * muff, dt * 0.5f);
+            Fade(_underwater, under ? amb * 0.6f + 0.2f : 0f, dt * 3f);
+            // Foule : seulement dans l'arène romaine, plus fort au milieu des gradins
+            float crowd = 0f;
+            if (w != null && w.CurrentMap == 1)
+            {
+                float t = ArenaBuilder.EllipseT(rig.Head.position.x - VoxelWorld.SizeX / 2f, rig.Head.position.z - VoxelWorld.SizeZ / 2f);
+                crowd = t < 0f ? 1f : t <= 1f ? 0.85f : Mathf.Clamp01(1.6f - t) * 0.6f;
+            }
+            Fade(_crowd, amb * 0.5f * crowd * muff, dt);
+
+            // Monde sous l'eau : tout est étouffé
+            if (_muffle == null && rig.Cam != null) { _muffle = rig.Cam.gameObject.AddComponent<AudioLowPassFilter>(); _muffle.cutoffFrequency = 22000f; }
+            if (_muffle != null) _muffle.cutoffFrequency = Mathf.Lerp(_muffle.cutoffFrequency, under ? 650f : 22000f, dt * 6f);
+
+            // Oiseaux le jour (près du sol, hors tempête)
+            _nextBird -= Time.deltaTime;
+            if (_nextBird <= 0f)
+            {
+                _nextBird = Random.Range(3f, 10f);
+                if (amb > 0.01f && night < 0.3f && !storm && height < 0.5f && space < 0.1f && !under)
+                {
+                    var p = rig.Head.position + Random.onUnitSphere * Random.Range(8f, 20f); p.y = Mathf.Max(p.y, headY + Random.Range(3f, 8f));
+                    Play("ambience/bird", p, amb * 0.55f, Random.Range(0.92f, 1.08f));
+                }
+            }
+        }
+
+        static void Fade(AudioSource s, float target, float dt)
+        {
+            if (s == null) return;
+            s.volume = Mathf.MoveTowards(s.volume, Mathf.Clamp01(target), dt * 0.6f);
         }
     }
 }

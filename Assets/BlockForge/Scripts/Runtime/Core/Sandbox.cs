@@ -220,13 +220,13 @@ namespace BlockForge
                 // B : case suivante de la barre d'inventaire
                 Inventory.Select(Inventory.Selected + 1);
                 R.Haptic(0.2f, 0.03f);
-                Sfx.Play(Sfx.Pop, VRRig.Instance.RightHand.transform.position, 0.3f, 1.3f);
+                Sfx.Play("ui/click", VRRig.Instance.RightHand.transform.position, 0.35f, 1.2f);
             }
             if (L.SecondaryDown)
             {
                 SpawnIndex = (SpawnIndex + 1) % SpawnNames.Length;
                 L.Haptic(0.2f, 0.03f);
-                Sfx.Play(Sfx.Pop, VRRig.Instance.LeftHand.transform.position, 0.3f, 1.1f);
+                Sfx.Play("ui/click", VRRig.Instance.LeftHand.transform.position, 0.35f, 1f);
             }
             if (L.PrimaryDown) SpawnSelected();
         }

@@ -405,7 +405,7 @@ namespace BlockForge.Enemies
                 var dir = (aim - from).normalized;
                 if (sp.Mage) MagicOrb.Cast(from, dir * 12f, _hitDamage, IsHostile, this);
                 else Arrow.Shoot(from, Quaternion.LookRotation(dir), dir * 30f, IsHostile, _hitDamage, _parts);
-                Sfx.Play(sp.Mage ? Sfx.Whoosh : Sfx.Pop, from, 0.7f, sp.Mage ? 0.7f : 0.6f);
+                Sfx.Play(sp.Mage ? "combat/swish_heavy" : "combat/bow_release", from, 0.7f, sp.Mage ? 0.7f : 1f);
                 return;
             }
             float reach = (sp.Weapon == NpcWeapon.Spear ? 1.9f : sp.Weapon == NpcWeapon.None ? 1f : 1.35f) * _scale;
@@ -414,7 +414,7 @@ namespace BlockForge.Enemies
                 _nextAttack = Time.time + Random.Range(1f, 1.5f);
                 _attackT = 0f;
                 _attackHitDone = false;
-                Sfx.Play(Sfx.Whoosh, _chest.transform.position, 0.4f, 1.2f);
+                Sfx.Play(Spec != null && Spec.Weapon != NpcWeapon.None ? "combat/swish_heavy" : "combat/swish_light", _chest.transform.position, 0.5f, 1f);
             }
         }
 
@@ -479,7 +479,7 @@ namespace BlockForge.Enemies
             _bubble.text = text;
             var bgT = _bubbleRoot.Find("Fond");
             if (bgT != null) bgT.localScale = new Vector3(Mathf.Max(0.3f, text.Length * 0.024f + 0.06f), 0.1f, 1f);
-            Sfx.Play(Sfx.Pop, _head.transform.position, 0.3f, Random.Range(1.3f, 1.7f));
+            Sfx.Play(Spec != null && Spec.Skeleton ? "creatures/skeleton" : Spec != null && Spec.LongHair ? "voices/villager_f" : "voices/villager", _head.transform.position, 0.6f, 1f);
         }
     }
 }

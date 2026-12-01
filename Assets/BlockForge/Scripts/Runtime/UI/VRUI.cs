@@ -108,7 +108,7 @@ namespace BlockForge.UI
         public override void Press(Vector3 local)
         {
             transform.localScale = Vector3.one * 0.96f;
-            Sfx.Play(Sfx.Pop, transform.position, 0.35f, 1.5f);
+            Sfx.Play("ui/click", transform.position, 0.45f, 1f);
             OnClick?.Invoke();
         }
 
@@ -142,7 +142,7 @@ namespace BlockForge.UI
             if (!Mathf.Approximately(v, Get()))
             {
                 Set(v);
-                if (Time.unscaledTime - _lastSound > 0.05f) { _lastSound = Time.unscaledTime; Sfx.Play(Sfx.Pop, transform.position, 0.15f, 2f); }
+                if (Time.unscaledTime - _lastSound > 0.05f) { _lastSound = Time.unscaledTime; Sfx.Play("ui/hover", transform.position, 0.2f, 1.2f); }
             }
             Sync();
         }

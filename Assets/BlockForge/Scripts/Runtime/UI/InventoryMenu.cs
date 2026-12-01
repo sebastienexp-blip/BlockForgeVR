@@ -63,7 +63,7 @@ namespace BlockForge.UI
                 Rebuild();
             }
             else _root.gameObject.SetActive(false);
-            Sfx.Play(Sfx.Pop, VRRig.Instance.Head.position, 0.4f, open ? 1.3f : 0.95f);
+            Sfx.Play2D(open ? "ui/open" : "ui/close", 0.5f);
         }
 
         // ───────────────────────── Construction ─────────────────────────
@@ -176,7 +176,7 @@ namespace BlockForge.UI
                     var a = Inventory.Armor[ai];
                     bool worn = Inventory.Equipped[(int)a.Slot] == ai;
                     var b = VRUI.Button(_root, Short(a.Name, 20) + (a.Points > 0 ? "\n+" + a.Points.ToString("0.#") : "\nvêtement"), pos, size,
-                        () => { Inventory.Equip(ai); Rebuild(); }, worn ? VRUI.Accent : new Color(a.Color.r * 0.55f, a.Color.g * 0.55f, a.Color.b * 0.55f), 0.0024f);
+                        () => { Inventory.Equip(ai); Sfx.Play2D("ui/equip", 0.5f); Rebuild(); }, worn ? VRUI.Accent : new Color(a.Color.r * 0.55f, a.Color.g * 0.55f, a.Color.b * 0.55f), 0.0024f);
                     VRUI.Quad(b.transform, "Couleur", new Vector2(-0.052f, 0.028f), new Vector2(0.022f, 0.022f), a.Color, 3f);
                 }
                 else

@@ -240,7 +240,7 @@ namespace BlockForge.Player
                 if (move.sqrMagnitude > 0.5f)
                 {
                     _stepTimer -= dt * (_sprint ? 1.6f : 1f);
-                    if (_stepTimer <= 0f) { _stepTimer = 0.42f; if (Settings.Footsteps) Sfx.Play(Sfx.Step, transform.position, 0.35f, Random.Range(0.8f, 1.2f)); }
+                    if (_stepTimer <= 0f) { _stepTimer = 0.42f; if (Settings.Footsteps) { var wv = VoxelWorld.Instance; var under = wv != null ? wv.Get(VoxelWorld.ToBlock(transform.position + Vector3.down * 0.3f)) : Block.Grass; Sfx.Footstep(under, InWater, transform.position, _sprint ? 0.5f : 0.35f); } }
                 }
             }
             _vy -= Gravity * Settings.Gravity * dt;

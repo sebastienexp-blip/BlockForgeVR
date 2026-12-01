@@ -318,8 +318,62 @@ namespace BlockForge.Enemies
             if (Time.time > _nextSound && dist < 14f)
             {
                 _nextSound = Time.time + Random.Range(7f, 18f);
-                Sfx.Play(Sfx.Hurt, transform.position, Sp.Habitat == Habitat.Water ? 0.1f : 0.22f, Pitch());
+                Sfx.Play(Call(out float cp), transform.position + Vector3.up * _height * 0.7f, Sp.Habitat == Habitat.Water ? 0.35f : 0.6f, cp);
             }
+        }
+
+        /// <summary>Cri de l'espèce (meuglement, bêlement, aboiement, rugissement…) et sa hauteur.</summary>
+        string Call(out float pitch)
+        {
+            pitch = 1f;
+            switch (Sp.Name)
+            {
+                case "Vache": return "animals/moo";
+                case "Cochon": return "animals/oink";
+                case "Mouton": return "animals/baa";
+                case "Chèvre": pitch = 1.2f; return "animals/baa";
+                case "Lama": pitch = 1.5f; return "animals/moo";
+                case "Poule": return "animals/cluck";
+                case "Cheval": return "animals/neigh";
+                case "Âne": pitch = 0.8f; return "animals/neigh";
+                case "Zèbre": pitch = 1.15f; return "animals/neigh";
+                case "Lapin": return "animals/squeak";
+                case "Chien": return "animals/bark";
+                case "Renard": pitch = 1.35f; return "animals/bark";
+                case "Cerf": pitch = 1.25f; return "animals/bark_big";
+                case "Chat": return "animals/meow";
+                case "Loup": return Aggressive ? "animals/growl" : "animals/howl";
+                case "Ours brun": return Aggressive ? "animals/growl" : "animals/roar_big";
+                case "Ours polaire": pitch = 0.9f; return "animals/roar_big";
+                case "Panda": pitch = 1.25f; return "animals/growl";
+                case "Singe": pitch = 1.3f; return "animals/parrot";
+                case "Lion": return "animals/roar";
+                case "Tigre": pitch = 0.9f; return "animals/roar";
+                case "Girafe": pitch = 1.4f; return "animals/moo";
+                case "Éléphant": return "animals/trumpet";
+                case "Hippopotame": pitch = 0.7f; return "animals/roar_big";
+                case "Rhinocéros": pitch = 0.8f; return "animals/growl";
+                case "Chameau": pitch = 0.85f; return "animals/moo";
+                case "Kangourou": pitch = 1.3f; return "animals/growl";
+                case "Autruche": pitch = 0.85f; return "animals/growl";
+                case "Pingouin": pitch = 1.2f; return "animals/quack";
+                case "Tortue": pitch = 0.8f; return "animals/hiss";
+                case "Crocodile": pitch = 0.6f; return Aggressive ? "animals/growl" : "animals/hiss";
+                case "Grenouille": return "animals/frog";
+                case "Crabe": pitch = 1.6f; return "creatures/skeleton";
+                case "Perroquet": return "animals/parrot";
+                case "Aigle": pitch = 1.4f; return "animals/parrot";
+                case "Chauve-souris": pitch = 1.6f; return "animals/squeak";
+                case "Abeille": return "animals/buzz_loop";
+                case "Dauphin": pitch = 1.3f; return "animals/squeak";
+                case "Orque": pitch = 1.6f; return "animals/whale";
+                case "Baleine": return "animals/whale";
+                case "Requin": pitch = 0.7f; return "animals/blub";
+            }
+            if (Sp.Habitat == Habitat.Water) return "animals/blub";
+            if (Sp.Habitat == Habitat.Air) { pitch = 1.2f; return "ambience/bird"; }
+            pitch = Pitch();
+            return Sp.Temper == Temper.Hostile ? "animals/growl" : "animals/squeak";
         }
 
         float Pitch() => Mathf.Clamp(1.6f / Mathf.Sqrt(Mathf.Max(0.05f, Sp.Body.magnitude)), 0.35f, 3f);
@@ -556,7 +610,7 @@ namespace BlockForge.Enemies
             if (Sp.Temper == Temper.Neutral || Sp.Temper == Temper.Hostile) _angryUntil = Time.time + 25f;
             else _fleeUntil = Time.time + 7f;
             FX.Poof(point, Sp.BodyColor, 6);
-            Sfx.Play(Sfx.Hurt, transform.position, 0.6f, Pitch());
+            Sfx.Play(Call(out float hp), transform.position + Vector3.up * _height * 0.7f, 0.85f, hp * 1.12f);
             if (_health <= 0f)
             {
                 _dead = true;

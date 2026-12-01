@@ -246,7 +246,7 @@ namespace BlockForge.Voxel
             {
                 var c = Blocks.Get(b).Debris;
                 FX.BlockBurst(Center(p), c);
-                Sfx.Play(Sfx.Break, Center(p), 0.9f, UnityEngine.Random.Range(0.85f, 1.15f));
+                Sfx.BlockBreak(b, Center(p));
             }
             BlockBroken?.Invoke(p, b);
         }
@@ -260,7 +260,7 @@ namespace BlockForge.Voxel
                 return false;
             Set(p, b);
             Stats.BlocksPlaced++;
-            Sfx.Play(Sfx.Place, c, 0.8f, UnityEngine.Random.Range(0.9f, 1.1f));
+            Sfx.BlockPlace(b, c);
             return true;
         }
 
