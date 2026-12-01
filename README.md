@@ -1,0 +1,58 @@
+# BLOCKFORGE VR (nom provisoire)
+
+Bac à sable VR pour **Meta Quest 3**, fait avec Unity 6 (URP + OpenXR) :
+un monde en cubes façon Minecraft où l'on fait ce qu'on veut, avec des **mains physiques** façon Bonelab / Blade & Sorcery.
+
+## Ce que contient la version 0.1
+
+- **Monde en cubes** de 128 × 128 blocs (collines, déserts, montagnes enneigées, forêts, grottes, minerais), sauvegardé automatiquement.
+- **Casser** les blocs en les frappant (poing, pioche, hache, pelle, masse… chaque outil a son bonus) ou au laser (main gauche).
+- **Construire** au laser (main droite) avec 21 blocs (planches, pierre, briques, laine, or, TNT…).
+- **Mains physiques** : elles ne traversent pas les murs, attrapent tout (le poids se ressent), lancent, frappent.
+- **Grimper partout** : on s'agrippe à n'importe quel bloc avec le grip et on se hisse (on peut se propulser en lâchant).
+- **Armes et objets** : épée, hache, pioche, pelle, masse, lance, lance-pierres automatique, TNT à allumer et lancer, caisse, ballon.
+- **TNT** (bloc ou objet) : vraies explosions qui creusent des cratères, projettent tout et s'enchaînent.
+- **Ennemis ragdoll actifs** : zombies et golems qui marchent vers toi et frappent ; on peut les frapper, les attraper,
+  les lancer contre un mur, leur trancher un membre à l'épée (pas de sang, des nuages de poussière). Mannequin d'entraînement.
+- Sons et textures générés par code (aucun fichier externe).
+
+## Commandes (manettes Touch)
+
+| Action | Commande |
+|---|---|
+| Marcher / courir | Joystick gauche (clic = courir) |
+| Tourner | Joystick droit (crans de 45°) |
+| Sauter | A (saut automatique sur une marche d'un bloc) |
+| Attraper / grimper | Grip (gâchette du majeur) |
+| Poser un bloc | Gâchette droite (main vide) : viser, relâcher |
+| Retirer un bloc | Gâchette gauche (main vide) : viser, relâcher |
+| Changer de bloc | B |
+| Choisir objet / ennemi | Y |
+| Faire apparaître | X |
+| Utiliser l'objet tenu | Gâchette (allumer la TNT, tirer…) |
+| Nouveau monde | Bouton menu gauche maintenu 3 s |
+
+Le poignet gauche affiche le bloc choisi, l'objet à créer, la vie et le nombre d'ennemis vaincus.
+
+## Construire l'APK (sans PC)
+
+1. Onglet **Actions** → **Build APK Quest** → **Run workflow**.
+2. Au bout de 20 à 40 min, l'APK est dans la release **apk-quest** (`BlockForgeVR.apk`).
+
+Secrets nécessaires (Settings → Secrets and variables → Actions) : `UNITY_LICENSE`, `UNITY_EMAIL`, `UNITY_PASSWORD`.
+
+## Installer sur le Quest 3
+
+Le casque doit être en **mode développeur** (appli Meta Horizon sur le téléphone → Appareils → Mode développeur).
+Ensuite, au choix :
+- avec le téléphone Android : une appli de sideload type « Bugjaeger » ou « Mobile VR Station » + câble USB-C vers USB-C ;
+- avec SideQuest (sur un ordinateur emprunté).
+
+Le jeu apparaît dans la bibliothèque du casque, rubrique **Sources inconnues**.
+
+## Structure
+
+- `Assets/BlockForge/Scripts/Editor/Builder.cs` : configuration automatique (URP, OpenXR + Meta Quest, Android) et construction.
+- `Assets/BlockForge/Scripts/Runtime/` : le jeu (tout est construit par code au démarrage).
+  - `Voxel/` monde en cubes, `Player/` corps VR et mains physiques, `Items/` armes et objets,
+    `Enemies/` ragdolls, `FX/` sons, effets et explosions, `Core/` démarrage et règles du bac à sable.

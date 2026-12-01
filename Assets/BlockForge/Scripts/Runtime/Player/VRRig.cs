@@ -1,0 +1,288 @@
+using System.Collections.Generic;
+using BlockForge.Voxel;
+using UnityEngine;
+
+namespace BlockForge.Player
+{
+    /// <summary>
+    /// Corps du joueur en VR : casque suivi à l'échelle de la pièce, déplacement au joystick (gauche), rotation par crans (droit),
+    /// saut (A), saut automatique sur une marche d'un bloc, escalade avec les mains, santé / dégâts / réapparition.
+    /// </summary>
+    [RequireComponent(typeof(CharacterController))]
+    public sealed class VRRig : MonoBehaviour
+    {
+        public static VRRig Instance { get; private set; }
+
+        public Transform Head { get; private set; }
+        public Camera Cam { get; private set; }
+        public PhysicsHand LeftHand, RightHand;
+        public float Health { get; private set; } = 100f;
+        public bool Grounded => _cc.isGrounded;
+
+        const float MoveSpeed = 3.2f, SprintSpeed = 5.6f, Gravity = 22f, JumpSpeed = 7.4f, SnapAngle = 45f;
+
+        CharacterController _cc;
+        float _vy;
+        Vector3 _knock;
+        bool _snapReady = true;
+        bool _sprint;
+        float _lastHurt = -10f;
+        float _menuHold;
+        float _stepTimer;
+        Material _flashMat;
+        float _flash;
+        readonly List<PhysicsHand> _climbers = new List<PhysicsHand>();
+        Vector3 _climbVelocity;
+
+        public static VRRig Create(Vector3 spawn)
+        {
+            var go = new GameObject("XR Rig");
+            go.layer = Layers.Player;
+            go.transform.position = spawn;
+            var cc = go.AddComponent<CharacterController>();
+            cc.radius = 0.22f;
+            cc.height = 1.7f;
+            cc.center = new Vector3(0, 0.85f, 0);
+            cc.stepOffset = 0.45f;
+            cc.slopeLimit = 50f;
+            cc.skinWidth = 0.03f;
+            cc.minMoveDistance = 0f;
+            var rig = go.AddComponent<VRRig>();
+            rig._cc = cc;
+            Instance = rig;
+
+            var head = new GameObject("Head");
+            head.tag = "MainCamera";
+            head.transform.SetParent(go.transform, false);
+            head.transform.localPosition = new Vector3(0, 1.65f, 0);
+            var cam = head.AddComponent<Camera>();
+            cam.nearClipPlane = 0.03f;
+            cam.farClipPlane = 180f;
+            cam.clearFlags = CameraClearFlags.Skybox;
+            head.AddComponent<AudioListener>();
+            rig.Head = head.transform;
+            rig.Cam = cam;
+
+            // Zone de la tête : reçoit les coups des ennemis (déclencheur)
+            var hb = new GameObject("HeadHitbox");
+            hb.layer = Layers.Player;
+            hb.transform.SetParent(head.transform, false);
+            var sc = hb.AddComponent<SphereCollider>();
+            sc.isTrigger = true;
+            sc.radius = 0.28f;
+            sc.center = new Vector3(0, -0.15f, 0);
+            var hrb = hb.AddComponent<Rigidbody>();
+            hrb.isKinematic = true;
+            hb.AddComponent<HeadHitbox>();
+
+            // Voile rouge quand on prend un coup
+            var flash = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Destroy(flash.GetComponent<Collider>());
+            flash.name = "HurtFlash";
+            flash.transform.SetParent(head.transform, false);
+            flash.transform.localPosition = new Vector3(0, 0, 0.08f);
+            flash.transform.localScale = new Vector3(0.6f, 0.6f, 1f);
+            rig._flashMat = Mats.Transparent(new Color(0.8f, 0f, 0f, 0f));
+            var fr = flash.GetComponent<Renderer>();
+            fr.sharedMaterial = rig._flashMat;
+            fr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            rig.LeftHand = PhysicsHand.Create(rig, true);
+            rig.RightHand = PhysicsHand.Create(rig, false);
+            Application.onBeforeRender += rig.OnBeforeRender;
+            return rig;
+        }
+
+        void OnDestroy() => Application.onBeforeRender -= OnBeforeRender;
+
+        /// <summary>Position d'une pose de l'espace de suivi (casque/manettes) dans le monde.</summary>
+        public Vector3 TrackingToWorld(Vector3 local) => transform.TransformPoint(local + Vector3.up * _yOffset);
+        public Quaternion TrackingToWorld(Quaternion local) => transform.rotation * local;
+
+        // Si le casque ne donne pas l'origine « sol » (tête près de 0 m), on ajoute une hauteur debout par défaut.
+        float _yOffset;
+        float _lowHeadTime;
+
+        void OnBeforeRender()
+        {
+            XRInput.PollHead();
+            ApplyHead();
+        }
+
+        void ApplyHead()
+        {
+            if (!XRInput.HeadTracked) return;
+            Head.localPosition = XRInput.HeadPosition + Vector3.up * _yOffset;
+            Head.localRotation = XRInput.HeadRotation;
+        }
+
+        void CheckFloorOrigin()
+        {
+            if (!XRInput.HeadTracked) return;
+            if (XRInput.HeadPosition.y < 0.45f) _lowHeadTime += Time.deltaTime; else { _lowHeadTime = 0f; if (XRInput.HeadPosition.y > 1f) _yOffset = 0f; }
+            if (_lowHeadTime > 2f) _yOffset = 1.6f;
+        }
+
+        void Update()
+        {
+            XRInput.Poll();
+            CheckFloorOrigin();
+            ApplyHead();
+            float dt = Time.deltaTime;
+            var L = XRInput.Left; var R = XRInput.Right;
+
+            // Capsule qui suit la tête (taille et position dans la pièce)
+            var hl = Head.localPosition;
+            float h = Mathf.Clamp(hl.y + 0.1f, 0.7f, 2.2f);
+            _cc.height = h;
+            _cc.center = new Vector3(hl.x, h * 0.5f + _cc.skinWidth, hl.z);
+
+            // Rotation par crans (joystick droit)
+            float sx = R.Stick.x;
+            if (_snapReady && Mathf.Abs(sx) > 0.7f)
+            {
+                _snapReady = false;
+                transform.RotateAround(Head.position, Vector3.up, Mathf.Sign(sx) * SnapAngle);
+                Physics.SyncTransforms();
+                LeftHand.Teleport(); RightHand.Teleport();
+            }
+            else if (Mathf.Abs(sx) < 0.35f) _snapReady = true;
+
+            // Escalade
+            _climbers.Clear();
+            if (LeftHand.Climbing) _climbers.Add(LeftHand);
+            if (RightHand.Climbing) _climbers.Add(RightHand);
+            Vector3 move;
+            if (_climbers.Count > 0)
+            {
+                var delta = Vector3.zero;
+                foreach (var c in _climbers) delta += c.ConsumeClimbDelta();
+                delta /= _climbers.Count;
+                _vy = 0f; _knock = Vector3.zero;
+                _climbVelocity = Vector3.Lerp(_climbVelocity, delta / Mathf.Max(dt, 1e-4f), 0.5f);
+                _cc.Move(delta);
+                AfterMove();
+                return;
+            }
+            if (_climbVelocity.sqrMagnitude > 0.01f)
+            {
+                // On lâche la paroi : on garde l'élan (se propulser vers le haut, sauter de paroi en paroi)
+                var v = Vector3.ClampMagnitude(_climbVelocity, 9f);
+                _vy = Mathf.Max(_vy, v.y);
+                _knock += new Vector3(v.x, 0, v.z);
+                _climbVelocity = Vector3.zero;
+            }
+
+            // Déplacement (joystick gauche, direction du regard)
+            var stick = L.Stick;
+            if (L.StickClickDown) _sprint = !_sprint;
+            if (stick.sqrMagnitude < 0.02f) _sprint = false;
+            var fwd = Head.forward; fwd.y = 0; fwd = fwd.sqrMagnitude > 1e-4f ? fwd.normalized : transform.forward;
+            var right = Vector3.Cross(Vector3.up, fwd);
+            move = (fwd * stick.y + right * stick.x) * (_sprint ? SprintSpeed : MoveSpeed);
+
+            // Saut (A) et saut automatique sur une marche
+            if (_cc.isGrounded)
+            {
+                if (_vy < 0f) _vy = -2f;
+                if (R.PrimaryDown) _vy = JumpSpeed;
+                else if (move.sqrMagnitude > 0.5f && StepAhead(move)) _vy = JumpSpeed * 0.82f;
+                if (move.sqrMagnitude > 0.5f)
+                {
+                    _stepTimer -= dt * (_sprint ? 1.6f : 1f);
+                    if (_stepTimer <= 0f) { _stepTimer = 0.42f; Sfx.Play(Sfx.Step, transform.position, 0.35f, Random.Range(0.8f, 1.2f)); }
+                }
+            }
+            _vy -= Gravity * dt;
+            _knock = Vector3.MoveTowards(_knock, Vector3.zero, (_cc.isGrounded ? 18f : 3f) * dt);
+            _cc.Move((move + _knock + Vector3.up * _vy) * dt);
+            if ((_cc.collisionFlags & CollisionFlags.Above) != 0 && _vy > 0f) _vy = 0f;
+            AfterMove();
+        }
+
+        void AfterMove()
+        {
+            float dt = Time.deltaTime;
+            // Chute hors du monde
+            if (transform.position.y < -12f) Respawn();
+
+            // Régénération
+            if (Time.time - _lastHurt > 4f && Health < 100f) Health = Mathf.Min(100f, Health + 4f * dt);
+            if (_flash > 0f)
+            {
+                _flash = Mathf.Max(0f, _flash - dt * 1.5f);
+                _flashMat.SetColor("_BaseColor", new Color(0.8f, 0f, 0f, _flash * 0.55f));
+            }
+
+            // Bouton menu gauche maintenu 3 s : nouveau monde
+            if (XRInput.Left.Menu)
+            {
+                _menuHold += dt;
+                if (_menuHold > 3f)
+                {
+                    _menuHold = -999f;
+                    VoxelWorld.Instance.Regenerate();
+                    Sandbox.Instance?.ClearSpawned();
+                    Respawn();
+                }
+            }
+            else _menuHold = 0f;
+        }
+
+        public float MenuHoldProgress => Mathf.Clamp01(_menuHold / 3f);
+
+        bool StepAhead(Vector3 move)
+        {
+            var w = VoxelWorld.Instance;
+            if (w == null) return false;
+            var feet = Head.position; feet.y = transform.position.y + 0.1f;
+            var ahead = feet + move.normalized * 0.55f;
+            var b = VoxelWorld.ToBlock(ahead);
+            if (!w.IsSolid(b)) return false;
+            if (w.IsSolid(b + Vector3Int.up) || w.IsSolid(b + Vector3Int.up * 2)) return false;
+            var headBlock = VoxelWorld.ToBlock(new Vector3(feet.x, transform.position.y + 2.2f, feet.z));
+            return !w.IsSolid(headBlock);
+        }
+
+        public void Damage(float amount)
+        {
+            if (amount <= 0f) return;
+            Health -= amount;
+            _lastHurt = Time.time;
+            _flash = Mathf.Clamp01(_flash + amount / 30f);
+            Sfx.Play(Sfx.Hurt, Head.position, 0.8f, Random.Range(0.9f, 1.1f));
+            XRInput.Left.Haptic(0.8f, 0.15f); XRInput.Right.Haptic(0.8f, 0.15f);
+            if (Health <= 0f) Respawn();
+        }
+
+        public void Knockback(Vector3 v)
+        {
+            _knock += new Vector3(v.x, 0, v.z);
+            _vy = Mathf.Max(_vy, v.y);
+        }
+
+        public void Respawn()
+        {
+            Health = 100f;
+            _vy = 0f; _knock = Vector3.zero;
+            LeftHand.ReleaseAll(); RightHand.ReleaseAll();
+            var p = VoxelWorld.Instance.SpawnPoint();
+            var hl = Head.localPosition; hl.y = 0;
+            transform.position = p - transform.rotation * hl;
+            Physics.SyncTransforms();
+            LeftHand.Teleport(); RightHand.Teleport();
+            _flash = 1f;
+        }
+    }
+
+    /// <summary>Zone de la tête : les mains / armes des ennemis qui la touchent blessent le joueur.</summary>
+    public sealed class HeadHitbox : MonoBehaviour
+    {
+        void OnTriggerEnter(Collider other)
+        {
+            var part = other.GetComponent<Enemies.RagdollPart>();
+            if (part == null || part.Owner == null) return;
+            part.Owner.OnTouchPlayer(part);
+        }
+    }
+}

@@ -1,0 +1,31 @@
+# Unity
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+*.csproj
+*.sln
+*.userprefs
+.vs/
+.idea/
+# Générés à chaque construction par Builder.Setup
+/Assets/BlockForge/Settings/
+/Assets/BlockForge/Settings.meta
+/Assets/BlockForge/Resources/
+/Assets/BlockForge/Resources.meta
+/Assets/BlockForge/Scenes/
+/Assets/BlockForge/Scenes.meta
+/Assets/XR/
+/Assets/XR.meta
+ci-out/
+ci-build-number.txt
+check/bin/
+check/obj/
+check/src/
+# Secrets : la licence Unity passe par les secrets GitHub
+*.ulf
+*.alf

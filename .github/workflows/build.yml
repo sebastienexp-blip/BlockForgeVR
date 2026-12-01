@@ -1,0 +1,116 @@
+# BLOCKFORGE VR — construction de l'APK Quest 3 dans le cloud.
+# L'APK n'est construit QUE sur demande (onglet Actions → « Build APK Quest » → Run workflow).
+# Le fichier est publié dans la release « apk-quest » (téléchargeable depuis le téléphone ou le casque).
+name: Build APK Quest
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Libérer de l'espace disque
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          swap-storage: false
+          haskell: true
+          large-packages: true
+
+      - name: Mémoire d'échange (16 Go)
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 16G /mnt/bf.swap && sudo chmod 600 /mnt/bf.swap && sudo mkswap /mnt/bf.swap && sudo swapon /mnt/bf.swap
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache/restore@v4
+        with:
+          path: Library
+          key: Library-quest-${{ hashFiles('Packages/manifest.json', 'ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: Library-quest-
+
+      - name: Vérifier la licence Unity
+        env:
+          SECRET_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        run: |
+          if [ -z "$SECRET_LICENSE" ]; then echo "::error::Secret UNITY_LICENSE absent (Settings → Secrets and variables → Actions)"; exit 1; fi
+          echo "${GITHUB_RUN_NUMBER}" > ci-build-number.txt
+
+      # 1er passage : importe les paquets et crée les réglages XR / URP (OpenXR exige qu'ils existent avant la construction).
+      - name: Unity — configuration du projet
+        uses: game-ci/unity-builder@v4
+        continue-on-error: true
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: Android
+          buildMethod: BlockForge.EditorTools.Builder.SetupOnly
+          allowDirtyBuild: true
+          dockerMemoryLimit: 30g
+
+      - name: Unity — construction de l'APK
+        id: unity
+        uses: game-ci/unity-builder@v4
+        continue-on-error: true
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: Android
+          buildMethod: BlockForge.EditorTools.Builder.BuildQuest
+          allowDirtyBuild: true
+          dockerMemoryLimit: 30g
+
+      - name: Rapport
+        if: always()
+        run: |
+          sudo chown -R "$(id -u):$(id -g)" . || true
+          mkdir -p ci-out/quest
+          [ -f ci-out/quest/build.md ] || { echo "# Unity s'est arrêté avant la fin"; grep -rhoaE "[A-Za-z0-9_/.-]+\.cs\([0-9]+,[0-9]+\): error CS[0-9]+: [^\"\\]{0,300}" Library/Bee Logs Temp 2>/dev/null | sort -u | head -60; } > ci-out/quest/build.md || true
+          cat ci-out/quest/*.md
+          cat ci-out/quest/*.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: quest
+          retention-days: 3
+          path: |
+            build/Android/BlockForgeVR.apk
+            ci-out/quest/
+          if-no-files-found: warn
+
+      - name: Sauver le cache Library
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: Library
+          key: Library-quest-${{ hashFiles('Packages/manifest.json', 'ProjectSettings/ProjectVersion.txt') }}-${{ github.run_id }}
+
+      - name: Résultat
+        run: test -e build/Android/BlockForgeVR.apk
+
+      - name: Publier (release téléchargeable)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          T=apk-quest; F=build/Android/BlockForgeVR.apk
+          gh release view -R ${{ github.repository }} $T >/dev/null 2>&1 || gh release create -R ${{ github.repository }} $T --target ${{ github.sha }} --prerelease --title "$T" --notes "Build automatique"
+          gh release upload -R ${{ github.repository }} $T "$F" --clobber
+          gh release edit -R ${{ github.repository }} $T --title "BlockForge VR 0.1.${GITHUB_RUN_NUMBER} (Quest 3)" --notes "Build automatique n°${GITHUB_RUN_NUMBER} (commit ${GITHUB_SHA::7}). À installer sur le Quest 3 avec SideQuest ou Mobile VR Station."

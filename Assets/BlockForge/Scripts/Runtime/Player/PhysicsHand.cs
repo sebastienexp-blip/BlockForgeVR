@@ -1,0 +1,241 @@
+using System.Collections.Generic;
+using BlockForge.Items;
+using UnityEngine;
+
+namespace BlockForge.Player
+{
+    /// <summary>
+    /// Main physique (style Bonelab / Blade &amp; Sorcery) : un corps rigide qui suit la manette par la vitesse,
+    /// bloqué par le décor, capable d'attraper n'importe quel objet physique (poids ressenti), de frapper et de grimper.
+    /// Grip = attraper / grimper. Gâchette en tenant un objet = l'utiliser (allumer une TNT…).
+    /// </summary>
+    public sealed class PhysicsHand : MonoBehaviour
+    {
+        public bool IsLeft { get; private set; }
+        public XRController Ctrl => XRInput.Get(IsLeft);
+        public Rigidbody Body { get; private set; }
+        public Rigidbody Held { get; private set; }
+        public bool Climbing { get; private set; }
+        public bool Busy => Held != null || Climbing;
+        public Transform Palm => transform;
+
+        VRRig _rig;
+        FixedJoint _joint;
+        readonly List<Collider> _ignored = new List<Collider>();
+        Collider[] _myColliders;
+        Vector3 _climbAnchor;
+        Transform _fingers;
+        float _curl;
+        static readonly Collider[] Overlaps = new Collider[32];
+
+        public Vector3 TargetPosition => _rig.TrackingToWorld(Ctrl.Position);
+        public Quaternion TargetRotation => _rig.TrackingToWorld(Ctrl.Rotation);
+        public Vector3 WorldVelocity => _rig.transform.TransformVector(Ctrl.Velocity);
+
+        public static PhysicsHand Create(VRRig rig, bool left)
+        {
+            var go = new GameObject(left ? "LeftHand" : "RightHand");
+            go.layer = Layers.Hands;
+            var h = go.AddComponent<PhysicsHand>();
+            h._rig = rig;
+            h.IsLeft = left;
+            go.transform.position = rig.Head.position + rig.transform.right * (left ? -0.25f : 0.25f) - Vector3.up * 0.4f;
+
+            var rb = go.AddComponent<Rigidbody>();
+            rb.mass = 1.6f;
+            rb.useGravity = false;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+            rb.maxAngularVelocity = 60f;
+            rb.linearDamping = 0f;
+            rb.angularDamping = 0.05f;
+            h.Body = rb;
+
+            // Main en cubes (style Minecraft) : manche, paume, doigts, pouce
+            var skin = new Color(0.86f, 0.66f, 0.52f);
+            var sleeve = left ? new Color(0.2f, 0.45f, 0.7f) : new Color(0.7f, 0.25f, 0.2f);
+            Box(go.transform, "Sleeve", new Vector3(0, 0, -0.1f), new Vector3(0.075f, 0.075f, 0.11f), sleeve, false);
+            var palm = Box(go.transform, "Palm", new Vector3(0, 0, 0f), new Vector3(0.085f, 0.04f, 0.09f), skin, true);
+            var fingers = new GameObject("Fingers").transform;
+            fingers.SetParent(go.transform, false);
+            fingers.localPosition = new Vector3(0, 0.0f, 0.045f);
+            Box(fingers, "F", new Vector3(0, 0, 0.035f), new Vector3(0.08f, 0.03f, 0.07f), skin * 0.95f, false);
+            h._fingers = fingers;
+            Box(go.transform, "Thumb", new Vector3(left ? 0.05f : -0.05f, 0.012f, 0.015f), new Vector3(0.025f, 0.025f, 0.06f), skin * 0.92f, false);
+            var pm = new PhysicsMaterial("Hand") { dynamicFriction = 0.9f, staticFriction = 1f, bounciness = 0f, frictionCombine = PhysicsMaterialCombine.Maximum };
+            palm.GetComponent<Collider>().sharedMaterial = pm;
+            h._myColliders = go.GetComponentsInChildren<Collider>();
+
+            var dealer = go.AddComponent<ImpactDealer>();
+            dealer.DamagePerSpeed = 3.5f;
+            dealer.MiningPerSpeed = 1.1f;
+            dealer.MinSpeed = 1.6f;
+            dealer.Hand = h;
+            go.AddComponent<BuildTool>().Init(h);
+            return h;
+        }
+
+        static GameObject Box(Transform parent, string name, Vector3 pos, Vector3 size, Color c, bool collider)
+        {
+            var g = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            g.name = name;
+            g.layer = Layers.Hands;
+            g.transform.SetParent(parent, false);
+            g.transform.localPosition = pos;
+            g.transform.localScale = size;
+            g.GetComponent<Renderer>().sharedMaterial = Mats.Lit(c, 0.2f);
+            g.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            if (!collider) Destroy(g.GetComponent<Collider>());
+            return g;
+        }
+
+        public void Teleport()
+        {
+            if (Climbing) return;
+            Body.position = TargetPosition;
+            Body.rotation = TargetRotation;
+            transform.SetPositionAndRotation(TargetPosition, TargetRotation);
+            Body.linearVelocity = Vector3.zero;
+            Body.angularVelocity = Vector3.zero;
+        }
+
+        void Update()
+        {
+            var c = Ctrl;
+            if (c.GripDown) TryGrab();
+            if (c.GripUp) ReleaseAll();
+            if (Held == null && _joint != null) ReleaseAll(); // l'objet a été détruit (TNT explosée…)
+            if (Held != null && c.TriggerDown)
+            {
+                var use = Held.GetComponentInParent<IUsable>();
+                use?.Use(this);
+            }
+            // Doigts qui se referment avec le grip
+            _curl = Mathf.Lerp(_curl, Mathf.Max(c.Grip, Held != null || Climbing ? 1f : 0f), Time.deltaTime * 18f);
+            if (_fingers != null) _fingers.localRotation = Quaternion.Euler(_curl * 75f, 0, 0);
+        }
+
+        void FixedUpdate()
+        {
+            if (Climbing)
+            {
+                Body.isKinematic = true;
+                Body.MovePosition(_climbAnchor);
+                return;
+            }
+            float dt = Time.fixedDeltaTime;
+            var tp = TargetPosition; var tr = TargetRotation;
+            var toTarget = tp - Body.position;
+            if (toTarget.magnitude > 0.7f)
+            {
+                // Coincée trop loin (derrière un mur) : on la ramène (en lâchant ce qu'elle tient)
+                if (Held != null && toTarget.magnitude > 1.2f) ReleaseAll();
+                if (Held == null) { Teleport(); return; }
+            }
+            float heldMass = Held != null ? Held.mass : 0f;
+            float accel = 900f / (1f + heldMass * 0.35f);
+            var desired = Vector3.ClampMagnitude(toTarget / dt, 25f);
+            Body.linearVelocity = Vector3.MoveTowards(Body.linearVelocity, desired, accel * dt);
+
+            var q = tr * Quaternion.Inverse(Body.rotation);
+            q.ToAngleAxis(out float ang, out Vector3 axis);
+            if (ang > 180f) ang -= 360f;
+            if (Mathf.Abs(ang) > 0.01f && !float.IsNaN(axis.x) && !float.IsInfinity(axis.x))
+            {
+                var wDesired = Vector3.ClampMagnitude(axis * (ang * Mathf.Deg2Rad / dt), 50f);
+                float angAccel = 4000f / (1f + heldMass * 0.6f);
+                Body.angularVelocity = Vector3.MoveTowards(Body.angularVelocity, wDesired, angAccel * dt);
+            }
+            else Body.angularVelocity = Vector3.zero;
+        }
+
+        // ───────────────────────── Saisie ─────────────────────────
+        void TryGrab()
+        {
+            if (Busy) return;
+            var palm = transform.position + transform.forward * 0.03f;
+            int n = Physics.OverlapSphereNonAlloc(palm, 0.11f, Overlaps, Layers.GrabMask, QueryTriggerInteraction.Ignore);
+            Rigidbody best = null; float bestD = float.MaxValue;
+            for (int i = 0; i < n; i++)
+            {
+                var rb = Overlaps[i].attachedRigidbody;
+                if (rb == null || rb == Body) continue;
+                float d = (Overlaps[i].ClosestPoint(palm) - palm).sqrMagnitude;
+                var g = rb.GetComponent<Grabbable>();
+                if (g != null && g.HasGrip) d -= 0.002f; // on préfère les poignées
+                if (d < bestD) { bestD = d; best = rb; }
+            }
+            if (best != null) { Grab(best); return; }
+
+            // Rien à attraper : si la main touche le décor, on s'y agrippe (escalade)
+            if (Physics.CheckSphere(palm, 0.09f, Layers.WorldMask, QueryTriggerInteraction.Ignore))
+            {
+                Climbing = true;
+                _climbAnchor = Body.position;
+                Body.linearVelocity = Vector3.zero;
+                Body.angularVelocity = Vector3.zero;
+                Body.isKinematic = true;
+                Ctrl.Haptic(0.4f, 0.06f);
+            }
+        }
+
+        void Grab(Rigidbody rb)
+        {
+            var g = rb.GetComponent<Grabbable>();
+            bool otherHandHolds = g != null && g.Holders > 0;
+            if (g != null && g.HasGrip && !otherHandHolds)
+            {
+                // Saisie par la poignée : l'objet se place correctement dans la main
+                var rot = transform.rotation * Quaternion.Inverse(g.GripRotation);
+                var pos = transform.position - rot * g.GripPosition;
+                rb.position = pos; rb.rotation = rot;
+                rb.transform.SetPositionAndRotation(pos, rot);
+                rb.linearVelocity = Body.linearVelocity;
+                rb.angularVelocity = Vector3.zero;
+            }
+            _ignored.Clear();
+            foreach (var col in rb.GetComponentsInChildren<Collider>())
+            {
+                if (col.attachedRigidbody != rb) continue;
+                foreach (var mine in _myColliders) Physics.IgnoreCollision(mine, col, true);
+                _ignored.Add(col);
+            }
+            _joint = rb.gameObject.AddComponent<FixedJoint>();
+            _joint.connectedBody = Body;
+            _joint.enablePreprocessing = false;
+            Held = rb;
+            if (g != null) g.OnGrab(this);
+            Ctrl.Haptic(0.35f, 0.05f);
+            Sfx.Play(Sfx.Pop, transform.position, 0.25f, 1.6f);
+        }
+
+        public void ReleaseAll()
+        {
+            if (Climbing)
+            {
+                Climbing = false;
+                Body.isKinematic = false;
+                Teleport();
+            }
+            if (_joint != null) Destroy(_joint);
+            _joint = null;
+            if (Held != null)
+            {
+                var rb = Held;
+                Held = null;
+                // Lancer : les objets légers prennent la vitesse de la manette (plus naturel)
+                var v = WorldVelocity;
+                if (rb.mass < 5f && v.sqrMagnitude > 1f)
+                    rb.linearVelocity = Vector3.Lerp(rb.linearVelocity, v * 1.25f, Mathf.InverseLerp(5f, 0.5f, rb.mass));
+                var g = rb.GetComponent<Grabbable>();
+                if (g != null) g.OnRelease(this);
+            }
+            foreach (var col in _ignored)
+                if (col != null) foreach (var mine in _myColliders) Physics.IgnoreCollision(mine, col, false);
+            _ignored.Clear();
+        }
+
+        /// <summary>Déplacement à appliquer au corps pour que la main reste accrochée à la paroi.</summary>
+        public Vector3 ConsumeClimbDelta() => _climbAnchor - TargetPosition;
+    }
+}

@@ -1,0 +1,91 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace BlockForge
+{
+    /// <summary>
+    /// Matériaux du jeu. Les modèles (Resources/Materials) sont créés par l'outil de construction :
+    /// ils garantissent que les shaders URP sont inclus dans l'APK.
+    /// </summary>
+    public static class Mats
+    {
+        static readonly Dictionary<string, Material> Templates = new Dictionary<string, Material>();
+        static readonly Dictionary<string, Material> Cache = new Dictionary<string, Material>();
+
+        static Material Template(string name, string fallbackShader)
+        {
+            if (Templates.TryGetValue(name, out var m) && m != null) return m;
+            m = Resources.Load<Material>("Materials/" + name);
+            if (m == null)
+            {
+                var s = Shader.Find(fallbackShader) ?? Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
+                m = new Material(s);
+                Debug.LogWarning("[BlockForge] Modèle de matériau absent : " + name);
+            }
+            Templates[name] = m;
+            return m;
+        }
+
+        static void SetColor(Material m, Color c)
+        {
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+            if (m.HasProperty("_Color")) m.SetColor("_Color", c);
+        }
+
+        /// <summary>Matériau éclairé (partagé par couleur).</summary>
+        public static Material Lit(Color c, float smoothness = 0.25f, float metallic = 0f)
+        {
+            string key = "lit" + ColorUtility.ToHtmlStringRGBA(c) + smoothness.ToString("0.00") + metallic.ToString("0.00");
+            if (Cache.TryGetValue(key, out var cached) && cached != null) return cached;
+            var m = new Material(Template("BF_Lit", "Universal Render Pipeline/Lit"));
+            SetColor(m, c);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smoothness);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metallic);
+            Cache[key] = m;
+            return m;
+        }
+
+        /// <summary>Matériau émissif simple (non éclairé).</summary>
+        public static Material Unlit(Color c)
+        {
+            string key = "unlit" + ColorUtility.ToHtmlStringRGBA(c);
+            if (Cache.TryGetValue(key, out var cached) && cached != null) return cached;
+            var m = new Material(Template("BF_Unlit", "Universal Render Pipeline/Unlit"));
+            SetColor(m, c);
+            Cache[key] = m;
+            return m;
+        }
+
+        /// <summary>Matériau transparent (instance propre : sa couleur peut être animée).</summary>
+        public static Material Transparent(Color c)
+        {
+            var m = new Material(Template("BF_Transparent", "Universal Render Pipeline/Unlit"));
+            SetColor(m, c);
+            return m;
+        }
+
+        public static Material Voxel(Texture2D atlas)
+        {
+            var m = new Material(Template("BF_Voxel", "Universal Render Pipeline/Simple Lit"));
+            if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", atlas);
+            if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", atlas);
+            SetColor(m, Color.white);
+            return m;
+        }
+
+        public static Material Particle() => Template("BF_Particle", "Universal Render Pipeline/Particles/Unlit");
+        public static Material Additive() => Template("BF_Additive", "Universal Render Pipeline/Particles/Unlit");
+
+        public static Material Sky()
+        {
+            var m = Resources.Load<Material>("Materials/BF_Sky");
+            return m;
+        }
+
+        public static void Tint(Renderer r, Color c)
+        {
+            if (r == null) return;
+            r.sharedMaterial = Lit(c);
+        }
+    }
+}
