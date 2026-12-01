@@ -34,7 +34,8 @@ namespace BlockForge.Voxel
                     float mean = sum / n, varc = sum2 / n - mean * mean;
                     if (varc < best) { best = varc; center = new Vector3Int(cx, Mathf.RoundToInt(mean), cz); }
                 }
-            return best < 18f;
+            Debug.Log("[Village] meilleur site " + center + " variance " + best);
+            return best < 40f;
         }
 
         public static void Build(VoxelWorld w, Vector3Int c)

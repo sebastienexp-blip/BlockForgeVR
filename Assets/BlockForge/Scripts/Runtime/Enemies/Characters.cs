@@ -63,6 +63,8 @@ namespace BlockForge.Enemies
 
     public sealed partial class RagdollEnemy
     {
+        /// <summary>Personne ne se bat (captures d'écran).</summary>
+        public static bool Peaceful;
         public CharacterSpec Spec { get; private set; }
         public Faction Faction { get; private set; } = Faction.Monster;
         public bool IsHostile => Kind != EnemyKind.Dummy && (Faction == Faction.Monster || Faction == Faction.Bandit);
@@ -272,6 +274,7 @@ namespace BlockForge.Enemies
             target = me; stopDist = 0.85f; speedMul = 1f; aggressive = false;
             _targetChar = null; _targetAnimal = null;
             if (Kind == EnemyKind.Dummy || _speed <= 0f) { stopDist = 99f; return; }
+            if (Peaceful) { Wander(ref target, 3f, ref speedMul); return; }
             bool ranged = Spec != null && (Spec.Ranged || Spec.Mage);
 
             if (IsHostile)
@@ -423,7 +426,7 @@ namespace BlockForge.Enemies
             if (_targetChar != null && _targetChar.Alive && Vector3.Distance(_targetChar._chest.transform.position, me) < reach)
             {
                 _targetChar.TakeDamage(_hitDamage, _targetChar._chest, false);
-                _targetChar._chest.Body.AddForce((_targetChar._chest.transform.position - me).normalized * 6f + Vector3.up * 2f, ForceMode.VelocityChange);
+                _targetChar._chest.Body.AddForce((_targetChar._chest.transform.position - me).normalized * 2.5f + Vector3.up * 0.8f, ForceMode.VelocityChange);
                 FX.Poof(_targetChar._chest.transform.position, _targetChar._poofColor, 8);
                 Sfx.Play(Spec != null && Spec.Weapon != NpcWeapon.None ? Sfx.HitMetal : Sfx.Hit, me, 0.7f, Random.Range(0.9f, 1.1f));
             }

@@ -253,15 +253,17 @@ namespace BlockForge
 
             // 16) Le village et ses habitants
             var vw = VoxelWorld.Instance;
+            Debug.Log("[Capture] village=" + vw.HasVillage + " centre=" + vw.VillageCenter + " départ=" + vw.SpawnPoint());
             if (vw.HasVillage)
             {
                 foreach (var en in RagdollEnemy.All.ToArray()) if (en != null && en.IsHostile) Destroy(en.gameObject);
                 var vc = vw.VillageCenter;
-                rig.transform.position = new Vector3(vc.x + 0.5f, vc.y + 0.05f, vc.z - 11.5f);
+                rig.transform.position = new Vector3(vc.x + 0.5f, vc.y + 0.05f, vc.z - 16.5f);
                 rig.transform.rotation = Quaternion.identity;
                 Physics.SyncTransforms();
                 Sandbox.Instance.SpawnVillagers();
-                for (float t = 0; t < 2.5f; t += Time.deltaTime) { head.localPosition = headLocal + Vector3.up * 5f; head.localRotation = Quaternion.Euler(22f, 0f, 0f); yield return null; }
+                RagdollEnemy.Peaceful = true;
+                for (float t = 0; t < 2.5f; t += Time.deltaTime) { head.localPosition = headLocal + Vector3.up * 8f; head.localRotation = Quaternion.Euler(28f, 0f, 0f); yield return null; }
                 yield return Shot("16_village.png", null);
             }
 
@@ -276,11 +278,11 @@ namespace BlockForge
                 var pos = gc + new Vector3(-5.5f + i, 0, 4.5f + (i % 2) * 1.2f);
                 gal3.Add(RagdollEnemy.SpawnCharacter(CharacterSpec.Find(gal[i]), Ground(pos), 180f));
             }
-            Settings.EnemiesAttack = false; Settings.Notify();
+            RagdollEnemy.Peaceful = true;
             for (float t = 0; t < 1.2f; t += Time.deltaTime) { head.localPosition = headLocal + Vector3.up * 0.3f; head.localRotation = Quaternion.Euler(8f, 0f, 0f); yield return null; }
             yield return Shot("17_personnages.png", null);
             foreach (var g3 in gal3) if (g3 != null) Destroy(g3.gameObject);
-            Settings.EnemiesAttack = true; Settings.Notify();
+            RagdollEnemy.Peaceful = false;
 
             // 11) Nuit et torches
             rig.Respawn();
