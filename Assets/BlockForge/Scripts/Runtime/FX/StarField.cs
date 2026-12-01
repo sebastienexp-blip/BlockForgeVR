@@ -33,7 +33,7 @@ namespace BlockForge
                 var c = d * R;
                 var right = Vector3.Cross(d, Mathf.Abs(d.y) < 0.95f ? Vector3.up : Vector3.forward).normalized;
                 var up = Vector3.Cross(right, d);
-                float size = 0.09f + (float)rng.NextDouble() * (rng.NextDouble() < 0.06 ? 0.3f : 0.12f);
+                float size = 0.14f + (float)rng.NextDouble() * (rng.NextDouble() < 0.06 ? 0.4f : 0.18f);
                 float b = 0.45f + (float)rng.NextDouble() * 0.55f;
                 var tint = rng.NextDouble() < 0.15 ? new Color(0.75f, 0.85f, 1f) : rng.NextDouble() < 0.1 ? new Color(1f, 0.85f, 0.7f) : Color.white;
                 tint *= b; tint.a = 1f;

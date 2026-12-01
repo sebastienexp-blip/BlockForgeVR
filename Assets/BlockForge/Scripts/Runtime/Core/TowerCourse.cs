@@ -7,7 +7,7 @@ namespace BlockForge
 {
     /// <summary>
     /// Tour du ciel : parcours vertical de 300 blocs, un bloc à la fois avec un vide entre chaque bloc, en spirale.
-    /// Les couleurs changent avec la hauteur (verts en bas, puis turquoise, bleu nuit et blocs lumineux dans l'espace).
+    /// Les blocs sont en verre teinté, de couleurs qui changent tous les 25 blocs de hauteur.
     /// Paliers dorés tous les 50 blocs (points de passage), plateforme du sommet à 300 blocs.
     /// Les blocs de la tour sont indestructibles (ils ne font pas partie du monde en cubes).
     /// </summary>
@@ -84,33 +84,42 @@ namespace BlockForge
             }
         }
 
-        /// <summary>Couleur d'un bloc selon sa hauteur : deux teintes alternées par tranche de 25 blocs.</summary>
-        public static Color ColorAt(int h, int i)
+        // Verre teinté : deux couleurs alternées par tranche de 25 blocs (du bas vers l'espace)
+        static readonly string[] GlassBands =
         {
-            Color[] bands =
-            {
-                new Color(0.45f, 0.85f, 0.25f), new Color(0.2f, 0.65f, 0.2f),   // vert prairie
-                new Color(0.6f, 0.95f, 0.35f), new Color(0.3f, 0.75f, 0.3f),    // vert lime
-                new Color(0.15f, 0.7f, 0.45f), new Color(0.1f, 0.5f, 0.3f),     // émeraude
-                new Color(0.35f, 0.9f, 0.6f), new Color(0.15f, 0.6f, 0.45f),    // menthe
-                new Color(0.2f, 0.8f, 0.75f), new Color(0.1f, 0.55f, 0.55f),    // turquoise
-                new Color(0.3f, 0.75f, 0.95f), new Color(0.15f, 0.5f, 0.8f),    // ciel
-                new Color(0.35f, 0.5f, 1f), new Color(0.2f, 0.3f, 0.75f),       // bleu
-                new Color(0.55f, 0.4f, 1f), new Color(0.35f, 0.25f, 0.75f),     // violet (haute atmosphère)
-                new Color(0.8f, 0.45f, 1f), new Color(0.55f, 0.3f, 0.8f),       // améthyste
-                new Color(1f, 0.5f, 0.85f), new Color(0.75f, 0.3f, 0.65f),      // nébuleuse
-                new Color(1f, 0.85f, 0.4f), new Color(0.9f, 0.6f, 0.25f),       // étoile
-                new Color(0.95f, 0.95f, 1f), new Color(0.7f, 0.8f, 1f),         // lumière des étoiles
-            };
-            int band = Mathf.Clamp(h / 25, 0, bands.Length / 2 - 1);
-            return bands[band * 2 + (i & 1)];
+            "vert clair", "vert", "jaune", "orange", "rouge", "rose", "magenta", "violet",
+            "bleu", "bleu clair", "cyan", "vert clair", "blanc", "gris clair", "jaune", "orange",
+            "rouge", "magenta", "violet", "bleu", "bleu clair", "cyan", "blanc", "rose",
+        };
+
+        /// <summary>Bloc de verre d'une marche selon sa hauteur (deux teintes alternées par tranche de 25 blocs).</summary>
+        public static Block GlassAt(int h, int i)
+        {
+            int band = Mathf.Clamp(h / 25, 0, GlassBands.Length / 2 - 1);
+            var b = Blocks.Find("Verre " + GlassBands[band * 2 + (i & 1)]);
+            return b == Block.Stone ? Blocks.Find("Verre") : b;
         }
 
         void Step(Vector3 p, int h, int i)
         {
-            var c = ColorAt(h, i);
-            var b = Cube(p, Vector3.one, c, h >= 200);
+            var b = BlockCube(p, GlassAt(h, i));
             b.name = "Marche " + h;
+        }
+
+        /// <summary>Un vrai bloc du jeu (même texture que dans le monde), solide et indestructible.</summary>
+        GameObject BlockCube(Vector3 p, Block blk)
+        {
+            var g = new GameObject(Blocks.Get(blk).Name);
+            g.layer = Layers.World;
+            g.isStatic = true;
+            g.transform.SetParent(transform, false);
+            g.transform.position = p;
+            g.AddComponent<MeshFilter>().sharedMesh = BlockMesh.Get(blk);
+            var mr = g.AddComponent<MeshRenderer>();
+            var atlas = TextureAtlas.Build();
+            mr.sharedMaterial = Blocks.Get(blk).Transparent ? Mats.VoxelGlass(atlas) : Mats.Voxel(atlas);
+            g.AddComponent<BoxCollider>().size = Vector3.one;
+            return g;
         }
 
         GameObject Cube(Vector3 p, Vector3 size, Color c, bool glow)
@@ -121,14 +130,17 @@ namespace BlockForge
             b.transform.SetParent(transform, false);
             b.transform.position = p;
             b.transform.localScale = size;
-            // Dans l'espace, les blocs brillent pour rester visibles dans le noir
             b.GetComponent<Renderer>().sharedMaterial = glow ? Mats.Unlit(c) : Mats.Lit(c, 0.35f);
             return b;
         }
 
         void Pad(Vector3 p, int size, Color c, bool label, int h)
         {
-            Cube(p, new Vector3(size, 1f, size), c, h >= 200);
+            var blk = !label ? Blocks.Find("Pierre lisse") : h >= TowerHeight ? Blocks.Find("Quartz sculpté") : Block.Gold;
+            int r = size / 2;
+            for (int x = -r; x <= r; x++)
+                for (int z = -r; z <= r; z++)
+                    BlockCube(p + new Vector3(x, 0f, z), blk);
             if (!label) return;
             // Bordure lumineuse et numéro de palier flottant
             foreach (var o in new[] { new Vector3(-1, 0, -1), new Vector3(1, 0, -1), new Vector3(-1, 0, 1), new Vector3(1, 0, 1) })
