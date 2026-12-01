@@ -143,9 +143,7 @@ namespace BlockForge
             Settings.Weather = 0; Settings.TimeOfDay = 9.5f; Settings.Notify();
             if (FindWater(out var shore, out var lookDir))
             {
-                rig.transform.position = shore;
-                Physics.SyncTransforms();
-                rig.LeftHand.Teleport(); rig.RightHand.Teleport();
+                rig.TeleportTo(shore);
                 var side = Vector3.Cross(Vector3.up, lookDir);
                 Animal.Spawn(Sp("Mouton"), Ground(shore - lookDir * 1.5f - side * 2.5f));
                 Animal.Spawn(Sp("Vache"), Ground(shore - lookDir * 0.5f + side * 3f));
@@ -166,8 +164,7 @@ namespace BlockForge
                 int ux = Mathf.FloorToInt(under.x), uz = Mathf.FloorToInt(under.z);
                 if (VoxelWorld.Instance.Get(ux, VoxelWorld.SeaLevel, uz) == Block.Water)
                 {
-                    rig.transform.position = new Vector3(ux + 0.5f, VoxelWorld.SeaLevel - 1.4f, uz + 0.5f);
-                    Physics.SyncTransforms();
+                    rig.TeleportTo(new Vector3(ux + 0.5f, VoxelWorld.SeaLevel - 1.4f, uz + 0.5f));
                     for (float t = 0; t < 1.5f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(-10f, yaw, 0f); yield return null; }
                     yield return Shot("10_sous_l_eau.png", null);
                 }
@@ -186,8 +183,7 @@ namespace BlockForge
                 for (int r = 5; r <= 13; r += 2) { var q = zc + Quaternion.Euler(0, yaw, 0) * Vector3.forward * r; if (!VoxelWorld.Instance.IsWater(new Vector3(q.x, VoxelWorld.SeaLevel + 0.5f, q.z))) dry++; }
                 if (dry > bestDry) { bestDry = dry; bestYaw = yaw; }
             }
-            rig.transform.rotation = Quaternion.Euler(0, bestYaw, 0);
-            Physics.SyncTransforms();
+            rig.TeleportTo(rig.transform.position, Quaternion.Euler(0, bestYaw, 0));
             string[] zoo = { "Lion", "Girafe", "Éléphant", "Zèbre", "Panda", "Ours polaire", "Cheval", "Kangourou", "Autruche", "Tigre", "Rhinocéros", "Chien" };
             for (int i = 0; i < zoo.Length; i++)
             {
@@ -212,8 +208,7 @@ namespace BlockForge
                     VoxelWorld.Instance.Set(new Vector3Int(wb.x + x, baseY + y, wb.z), bb);
                 }
             foreach (var an in Animal.All.ToArray()) if (an != null) Destroy(an.gameObject);
-            rig.transform.position = new Vector3(wb.x + 8.5f, baseY, wb.z - 6.5f);
-            Physics.SyncTransforms();
+            rig.TeleportTo(new Vector3(wb.x + 8.5f, baseY, wb.z - 6.5f), Quaternion.identity);
             for (float t = 0; t < 1f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(-12f, 0f, 0f); yield return null; }
             yield return Shot("13_blocs.png", null);
 
@@ -258,9 +253,7 @@ namespace BlockForge
             {
                 foreach (var en in RagdollEnemy.All.ToArray()) if (en != null && en.IsHostile) Destroy(en.gameObject);
                 var vc = vw.VillageCenter;
-                rig.transform.position = new Vector3(vc.x + 0.5f, vc.y + 0.05f, vc.z - 16.5f);
-                rig.transform.rotation = Quaternion.identity;
-                Physics.SyncTransforms();
+                rig.TeleportTo(new Vector3(vc.x + 0.5f, vc.y + 0.05f, vc.z - 16.5f), Quaternion.identity);
                 Sandbox.Instance.SpawnVillagers();
                 RagdollEnemy.Peaceful = true;
                 for (float t = 0; t < 2.5f; t += Time.deltaTime) { head.localPosition = headLocal + Vector3.up * 8f; head.localRotation = Quaternion.Euler(28f, 0f, 0f); yield return null; }
@@ -270,13 +263,14 @@ namespace BlockForge
             // 17) Galerie de personnages
             rig.Respawn();
             yield return null;
+            rig.TeleportTo(rig.transform.position, Quaternion.Euler(0, 180f, 0));
             var gc = rig.transform.position;
             string[] gal = { "Chevalier", "Archère", "Roi", "Garde du village", "Forgeron", "Fermier", "Bibliothécaire", "Pêcheur", "Bandit", "Pirate", "Squelette archer", "Mage noir" };
             var gal3 = new List<RagdollEnemy>();
             for (int i = 0; i < gal.Length; i++)
             {
-                var pos = gc + new Vector3(-5.5f + i, 0, 4.5f + (i % 2) * 1.2f);
-                gal3.Add(RagdollEnemy.SpawnCharacter(CharacterSpec.Find(gal[i]), Ground(pos), 180f));
+                var pos = gc + new Vector3(5.5f - i, 0, -4.5f - (i % 2) * 1.2f);
+                gal3.Add(RagdollEnemy.SpawnCharacter(CharacterSpec.Find(gal[i]), Ground(pos), 0f));
             }
             RagdollEnemy.Peaceful = true;
             for (float t = 0; t < 1.2f; t += Time.deltaTime) { head.localPosition = headLocal + Vector3.up * 0.3f; head.localRotation = Quaternion.Euler(8f, 0f, 0f); yield return null; }

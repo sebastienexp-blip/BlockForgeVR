@@ -161,16 +161,14 @@ namespace BlockForge.Player
                 if (Mathf.Abs(sx) > 0.2f)
                 {
                     float a = sx * Settings.TurnSpeed * Time.unscaledDeltaTime;
-                    transform.RotateAround(Head.position, Vector3.up, a);
-                    Physics.SyncTransforms();
+                    RotateAroundHead(a);
                     _turning = Mathf.Abs(sx);
                 }
             }
             else if (_snapReady && Mathf.Abs(sx) > 0.7f)
             {
                 _snapReady = false;
-                transform.RotateAround(Head.position, Vector3.up, Mathf.Sign(sx) * Settings.SnapAngle);
-                Physics.SyncTransforms();
+                RotateAroundHead(Mathf.Sign(sx) * Settings.SnapAngle);
                 LeftHand.Teleport(); RightHand.Teleport();
             }
             else if (Mathf.Abs(sx) < 0.35f) _snapReady = true;
@@ -305,6 +303,29 @@ namespace BlockForge.Player
             _vy = Mathf.Max(_vy, v.y);
         }
 
+        /// <summary>
+        /// Déplace le corps d'un coup. Le CharacterController doit être coupé pendant le déplacement,
+        /// sinon il remet le joueur à son ancienne position.
+        /// </summary>
+        public void TeleportTo(Vector3 position, Quaternion? rotation = null)
+        {
+            _cc.enabled = false;
+            transform.position = position;
+            if (rotation.HasValue) transform.rotation = rotation.Value;
+            _cc.enabled = true;
+            Physics.SyncTransforms();
+            LeftHand.Teleport(); RightHand.Teleport();
+        }
+
+        void RotateAroundHead(float angle)
+        {
+            var pivot = Head.position;
+            _cc.enabled = false;
+            transform.RotateAround(pivot, Vector3.up, angle);
+            _cc.enabled = true;
+            Physics.SyncTransforms();
+        }
+
         public void Respawn()
         {
             Health = 100f;
@@ -312,9 +333,7 @@ namespace BlockForge.Player
             LeftHand.ReleaseAll(); RightHand.ReleaseAll();
             var p = VoxelWorld.Instance.SpawnPoint();
             var hl = Head.localPosition; hl.y = 0;
-            transform.position = p - transform.rotation * hl;
-            Physics.SyncTransforms();
-            LeftHand.Teleport(); RightHand.Teleport();
+            TeleportTo(p - transform.rotation * hl);
             _flash = 1f;
         }
     }
