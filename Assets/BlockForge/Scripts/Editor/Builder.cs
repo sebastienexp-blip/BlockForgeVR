@@ -282,6 +282,7 @@ namespace BlockForge.EditorTools
                 int build = int.TryParse(run, out int n) ? n : 1;
                 PlayerSettings.bundleVersion = "0.1." + build;
                 ConfigureAndroid(build);
+                ConfigureSigning(rep);
                 AssetDatabase.SaveAssets();
 
                 var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
@@ -305,6 +306,34 @@ namespace BlockForge.EditorTools
             }
             File.WriteAllText("ci-out/quest/build.md", rep.ToString());
             EditorApplication.Exit(code);
+        }
+
+        /// <summary>
+        /// Signature stable : toujours la même clé (signing/blockforge.keystore, protégée par mot de passe),
+        /// pour pouvoir installer les nouvelles versions par-dessus l'ancienne. Le mot de passe arrive par
+        /// le secret GitHub BF_KEYSTORE_PASS (paramètre -bfKeystorePass) ou la variable d'environnement du même nom.
+        /// </summary>
+        static void ConfigureSigning(StringBuilder rep)
+        {
+            const string ks = "signing/blockforge.keystore";
+            string pass = Environment.GetEnvironmentVariable("BF_KEYSTORE_PASS");
+            var args = Environment.GetCommandLineArgs();
+            for (int i = 0; i < args.Length - 1; i++)
+                if (args[i] == "-bfKeystorePass" && !args[i + 1].StartsWith("-")) pass = args[i + 1];
+            if (!string.IsNullOrEmpty(pass) && File.Exists(ks))
+            {
+                PlayerSettings.Android.useCustomKeystore = true;
+                PlayerSettings.Android.keystoreName = Path.GetFullPath(ks);
+                PlayerSettings.Android.keystorePass = pass;
+                PlayerSettings.Android.keyaliasName = "blockforge";
+                PlayerSettings.Android.keyaliasPass = pass;
+                rep.AppendLine("- 🔑 Signature : clé BlockForge (stable, mises à jour possibles)");
+            }
+            else
+            {
+                PlayerSettings.Android.useCustomKeystore = false;
+                rep.AppendLine("- ⚠️ Signature de débogage (secret BF_KEYSTORE_PASS absent) : il faudra désinstaller avant d'installer cette version");
+            }
         }
 
         static void Folder(string path)

@@ -82,6 +82,7 @@ jobs:
           targetPlatform: Android
           buildMethod: BlockForge.EditorTools.Builder.BuildQuest
           allowDirtyBuild: true
+          customParameters: -bfKeystorePass ${{ secrets.BF_KEYSTORE_PASS }}
           dockerMemoryLimit: 30g
 
       - name: Rapport
