@@ -45,6 +45,7 @@ namespace BlockForge
 
             Sfx.Create();
             FX.Create();
+            WeatherSystem.Create();
             var world = VoxelWorld.Create();
             var spawn = world.SpawnPoint();
             var rig = VRRig.Create(spawn);

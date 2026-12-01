@@ -6,7 +6,7 @@ namespace BlockForge
     public sealed class Sfx : MonoBehaviour
     {
         public static AudioClip Hit, HitMetal, Break, Place, Explode, Whoosh, Hurt, Pop, Slash, Fuse, Step, Wind, Bird;
-        static AudioSource _amb;
+        static AudioSource _amb, _rainSrc;
         float _nextBird = 5f;
 
         static Sfx _inst;
@@ -59,6 +59,14 @@ namespace BlockForge
             _amb.spatialBlend = 0f;
             _amb.volume = 0.15f;
             _amb.Play();
+            var rs = new GameObject("Pluie");
+            rs.transform.SetParent(go.transform, false);
+            _rainSrc = rs.AddComponent<AudioSource>();
+            _rainSrc.clip = Make("rain", 6f, rng, (t, n, r) => n * Mathf.Clamp01(Mathf.Min(t, 6f - t) / 0.4f) * (0.85f + 0.15f * Mathf.Sin(t * 3.1f)), lowpass: 0.45f, gain: 0.9f);
+            _rainSrc.loop = true;
+            _rainSrc.spatialBlend = 0f;
+            _rainSrc.volume = 0f;
+            _rainSrc.Play();
         }
 
         delegate float Wave(float t, float noise, System.Random rng);
@@ -92,6 +100,11 @@ namespace BlockForge
             s.Play();
         }
 
+        public static void SetRain(float v)
+        {
+            if (_rainSrc != null) _rainSrc.volume = Mathf.MoveTowards(_rainSrc.volume, v * 0.5f, Time.deltaTime * 0.3f);
+        }
+
         public static void SetAmbienceVolume(float v)
         {
             if (_amb != null) _amb.volume = v * 0.3f;
@@ -103,7 +116,7 @@ namespace BlockForge
             _nextBird -= Time.deltaTime;
             if (_nextBird > 0f) return;
             _nextBird = Random.Range(4f, 12f);
-            if (Settings.AmbienceVolume <= 0.01f || EnvironmentController.IsNight || Player.VRRig.Instance == null) return;
+            if (Settings.AmbienceVolume <= 0.01f || EnvironmentController.IsNight || Settings.Weather >= 2 || Player.VRRig.Instance == null) return;
             var p = Player.VRRig.Instance.Head.position + Random.onUnitSphere * 12f; p.y = Mathf.Abs(p.y) + 4f;
             var s = _pool[_next]; _next = (_next + 1) % _pool.Length;
             s.transform.position = p; s.pitch = Random.Range(0.85f, 1.25f); s.volume = Settings.AmbienceVolume * 0.5f; s.clip = Bird; s.Play();

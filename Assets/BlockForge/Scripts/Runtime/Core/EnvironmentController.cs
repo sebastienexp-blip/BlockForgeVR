@@ -49,8 +49,6 @@ namespace BlockForge
             AudioListener.volume = Settings.MasterVolume;
             XRSettings.eyeTextureResolutionScale = Mathf.Clamp(Settings.RenderScale, 0.5f, 2f);
             if (_sun != null) _sun.shadows = Settings.Shadows > 0 ? LightShadows.Hard : LightShadows.None;
-            RenderSettings.fogEndDistance = Settings.FogDistance;
-            RenderSettings.fogStartDistance = Settings.FogDistance * 0.45f;
             var urp = GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
             if (urp != null) urp.msaaSampleCount = Settings.Msaa;
             if (VRRig.Instance != null) VRRig.Instance.Cam.farClipPlane = Settings.FogDistance + 30f;
@@ -83,18 +81,25 @@ namespace BlockForge
             if (_sun != null)
             {
                 _sun.transform.rotation = Quaternion.Euler(Mathf.Lerp(-10f, 85f, Mathf.Clamp01(elev)) + (elev < 0 ? elev * 40f : 0f), (t * 360f) - 35f, 0f);
-                _sun.intensity = Mathf.Lerp(0.06f, 1.15f, day);
+                _sun.intensity = Mathf.Lerp(0.06f, 1.15f, day) * WeatherSystem.SunFactor + WeatherSystem.LightningFlash * 1.5f;
                 _sun.color = Color.Lerp(new Color(1f, 0.96f, 0.88f), new Color(1f, 0.6f, 0.4f), dusk);
                 if (_night > 0.9f) { _sun.color = new Color(0.55f, 0.65f, 1f); _sun.intensity = 0.12f; }
             }
-            RenderSettings.ambientSkyColor = Color.Lerp(NightSky, DaySky, day);
-            RenderSettings.ambientEquatorColor = Color.Lerp(NightEq, DayEq, day);
+            float wd = Mathf.Lerp(1f, 0.6f, WeatherSystem.Gray);
+            var flash = Color.white * WeatherSystem.LightningFlash * 0.6f;
+            RenderSettings.ambientSkyColor = Color.Lerp(NightSky, DaySky, day) * wd + flash;
+            RenderSettings.ambientEquatorColor = Color.Lerp(NightEq, DayEq, day) * wd + flash;
             RenderSettings.ambientGroundColor = Color.Lerp(NightGround, DayGround, day);
             var fog = Color.Lerp(NightFog, DayFog, day);
-            RenderSettings.fogColor = Color.Lerp(fog, DuskFog, dusk * 0.5f);
+            fog = Color.Lerp(fog, new Color(0.5f, 0.53f, 0.58f) * Mathf.Lerp(0.15f, 1f, day), WeatherSystem.Gray);
+            RenderSettings.fogColor = Color.Lerp(fog, DuskFog, dusk * 0.5f * (1f - WeatherSystem.Gray)) + flash * 0.5f;
+            float fd = Settings.FogDistance * WeatherSystem.FogFactor;
+            RenderSettings.fogEndDistance = fd;
+            RenderSettings.fogStartDistance = WeatherSystem.FogFactor < 0.5f ? 2f : fd * 0.45f;
             if (_sky != null)
             {
-                if (_sky.HasProperty("_Exposure")) _sky.SetFloat("_Exposure", Mathf.Lerp(0.08f, 1.25f, day));
+                if (_sky.HasProperty("_Exposure")) _sky.SetFloat("_Exposure", Mathf.Lerp(0.08f, 1.25f, day) * Mathf.Lerp(1f, 0.55f, WeatherSystem.Gray) + WeatherSystem.LightningFlash);
+                if (_sky.HasProperty("_AtmosphereThickness")) _sky.SetFloat("_AtmosphereThickness", Mathf.Lerp(0.9f, 2.2f, WeatherSystem.Gray));
             }
             else if (VRRig.Instance != null) VRRig.Instance.Cam.backgroundColor = RenderSettings.fogColor;
         }

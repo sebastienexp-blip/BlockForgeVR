@@ -123,6 +123,17 @@ namespace BlockForge
             yield return null; yield return null;
             yield return Shot("6_coucher_soleil.png", null);
 
+            // 7) Orage
+            Settings.TimeOfDay = 14f; Settings.Weather = 3; Settings.Notify();
+            head.localPosition = headLocal; head.localRotation = Quaternion.Euler(0f, 20f, 0f);
+            for (float t = 0; t < 7f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(0f, 20f, 0f); yield return null; }
+            yield return Shot("7_orage.png", null);
+
+            // 8) Neige
+            Settings.Weather = 4; Settings.Notify();
+            for (float t = 0; t < 7f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(-5f, -40f, 0f); yield return null; }
+            yield return Shot("8_neige.png", null);
+
             yield return new WaitForSeconds(0.5f);
             Application.Quit();
         }

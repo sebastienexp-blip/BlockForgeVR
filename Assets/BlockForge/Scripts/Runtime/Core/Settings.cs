@@ -63,6 +63,12 @@ namespace BlockForge
         public static bool ShowWrist = true;
         public static bool ShowSign = true;
 
+        // ── Météo
+        public static int Weather;                 // voir WeatherSystem.Names
+        public static bool WeatherAuto;
+        public static float WeatherIntensity = 1f;
+        public static bool Clouds = true;
+
         // ── Audio
         public static float MasterVolume = 1f;
         public static float SfxVolume = 1f;
@@ -105,6 +111,7 @@ namespace BlockForge
             ShowWrist = B("wrist", ShowWrist); ShowSign = B("sign", ShowSign);
             MasterVolume = F("vol", MasterVolume); SfxVolume = F("sfx", SfxVolume); AmbienceVolume = F("amb", AmbienceVolume);
             WorldType = I("wtype", WorldType);
+            Weather = I("weather", Weather); WeatherAuto = B("wauto", WeatherAuto); WeatherIntensity = F("wint", WeatherIntensity); Clouds = B("clouds", Clouds);
         }
 
         public static void Save()
@@ -120,6 +127,7 @@ namespace BlockForge
             SF("rscale", RenderScale); SI("shadows", Shadows); SF("fog", FogDistance); SF("parts", Particles); SB("daycyc", DayCycle);
             SF("daymin", DayMinutes); SF("tod", TimeOfDay); SI("msaa", Msaa); SB("fps", ShowFps); SB("wrist", ShowWrist); SB("sign", ShowSign);
             SF("vol", MasterVolume); SF("sfx", SfxVolume); SF("amb", AmbienceVolume); SI("wtype", WorldType);
+            SI("weather", Weather); SB("wauto", WeatherAuto); SF("wint", WeatherIntensity); SB("clouds", Clouds);
             PlayerPrefs.Save();
         }
 
@@ -141,6 +149,7 @@ namespace BlockForge
             RenderScale = 1f; Shadows = 1; FogDistance = 120f; Particles = 1f; DayCycle = false; DayMinutes = 12f; TimeOfDay = 11f; Msaa = 4;
             ShowFps = false; ShowWrist = true; ShowSign = true;
             MasterVolume = 1f; SfxVolume = 1f; AmbienceVolume = 0.5f; WorldType = 0;
+            Weather = 0; WeatherAuto = false; WeatherIntensity = 1f; Clouds = true;
             Notify();
         }
 

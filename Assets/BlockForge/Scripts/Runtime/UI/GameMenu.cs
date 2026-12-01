@@ -30,7 +30,7 @@ namespace BlockForge.UI
         float _nextRefresh;
         readonly Dictionary<string, float> _confirm = new Dictionary<string, float>();
 
-        static readonly string[] Tabs = { "Jeu", "Déplacement", "Mains & combat", "Construction", "Blocs", "Créer", "Graphismes", "Audio", "Monde", "Infos" };
+        static readonly string[] Tabs = { "Jeu", "Déplacement", "Mains & combat", "Construction", "Blocs", "Créer", "Météo & heure", "Graphismes", "Audio", "Monde", "Infos" };
 
         delegate void RowBuilder(Transform parent, float y);
         readonly List<RowBuilder> _rows = new List<RowBuilder>();
@@ -98,7 +98,7 @@ namespace BlockForge.UI
             for (int i = 0; i < Tabs.Length; i++)
             {
                 int idx = i;
-                var b = VRUI.Button(_root, Tabs[i], new Vector2(-W / 2f + 0.105f, 0.26f - i * 0.0585f), new Vector2(0.19f, 0.05f), () => ShowTab(idx), null, 0.0038f);
+                var b = VRUI.Button(_root, Tabs[i], new Vector2(-W / 2f + 0.105f, 0.265f - i * 0.0545f), new Vector2(0.19f, 0.047f), () => ShowTab(idx), null, 0.0038f);
                 _tabButtons.Add(b);
             }
 
@@ -133,10 +133,11 @@ namespace BlockForge.UI
                 case 3: TabBuild(); break;
                 case 4: TabBlocks(); grid = true; break;
                 case 5: TabSpawn(); grid = true; break;
-                case 6: TabGraphics(); break;
-                case 7: TabAudio(); break;
-                case 8: TabWorld(); break;
-                case 9: TabInfo(); grid = true; break;
+                case 6: TabWeather(); break;
+                case 7: TabGraphics(); break;
+                case 8: TabAudio(); break;
+                case 9: TabWorld(); break;
+                case 10: TabInfo(); grid = true; break;
             }
             int pages = Mathf.Max(1, Mathf.CeilToInt(_rows.Count / (float)RowsPerPage));
             _page = Mathf.Clamp(_page, 0, pages - 1);
@@ -341,6 +342,30 @@ namespace BlockForge.UI
             VRUI.Label(_content, "Les objets apparaissent devant toi. En jeu : Y = choisir, X = créer.", new Vector2(-0.285f, y - 0.06f), 0.0032f, VRUI.TextDim);
         }
 
+        static string Hour(float v) { int m = Mathf.RoundToInt(v * 60f) % 1440; return (m / 60).ToString("00") + "h" + (m % 60).ToString("00"); }
+
+        void TabWeather()
+        {
+            Choice("Météo", WeatherSystem.Names, () => Settings.Weather, v => Settings.Weather = v);
+            Toggle("Météo changeante", () => Settings.WeatherAuto, v => Settings.WeatherAuto = v, "Change toute seule de temps en temps");
+            Slider("Intensité (pluie, neige…)", 0.1f, 1.5f, 0.05f, () => Settings.WeatherIntensity, v => Settings.WeatherIntensity = v, Pct);
+            Toggle("Nuages", () => Settings.Clouds, v => Settings.Clouds = v);
+            Slider("Heure", 0f, 23.75f, 0.25f, () => Settings.TimeOfDay, v => Settings.TimeOfDay = v, Hour);
+            _rows.Add((p, y) =>
+            {
+                RowLabel(p, "Heure rapide", null, y);
+                string[] n = { "Aube", "Midi", "Soir", "Nuit" };
+                float[] h = { 6.5f, 12f, 18.5f, 0f };
+                for (int i = 0; i < 4; i++)
+                {
+                    float hour = h[i];
+                    VRUI.Button(p, n[i], new Vector2(CtrlX - 0.12f + i * 0.105f, y), new Vector2(0.095f, 0.042f), () => { Settings.TimeOfDay = hour; Settings.Notify(); Rebuild(); }, null, 0.0034f);
+                }
+            });
+            Toggle("Cycle jour / nuit", () => Settings.DayCycle, v => Settings.DayCycle = v, "Le temps passe tout seul");
+            Slider("Durée d'une journée", 2f, 60f, 1f, () => Settings.DayMinutes, v => Settings.DayMinutes = v, v => Mathf.RoundToInt(v) + " min");
+        }
+
         void TabGraphics()
         {
             Slider("Résolution de rendu", 0.7f, 1.5f, 0.05f, () => Settings.RenderScale, v => Settings.RenderScale = v, Pct, "Plus haut = plus net, moins fluide");
@@ -348,9 +373,6 @@ namespace BlockForge.UI
             Choice("Ombres", new[] { "Non", "Oui" }, () => Settings.Shadows, v => Settings.Shadows = v);
             Slider("Distance d'affichage", 40f, 200f, 5f, () => Settings.FogDistance, v => Settings.FogDistance = v, v => Mathf.RoundToInt(v) + " m", "Distance du brouillard");
             Slider("Particules", 0f, 2f, 0.1f, () => Settings.Particles, v => Settings.Particles = v, Pct);
-            Toggle("Cycle jour / nuit", () => Settings.DayCycle, v => Settings.DayCycle = v);
-            Slider("Durée d'une journée", 2f, 60f, 1f, () => Settings.DayMinutes, v => Settings.DayMinutes = v, v => Mathf.RoundToInt(v) + " min");
-            Slider("Heure", 0f, 24f, 0.25f, () => Settings.TimeOfDay, v => Settings.TimeOfDay = v, v => Mathf.FloorToInt(v).ToString("00") + "h" + Mathf.RoundToInt((v % 1f) * 60f).ToString("00"));
             Toggle("Montre au poignet", () => Settings.ShowWrist, v => Settings.ShowWrist = v);
             Toggle("Compteur d'images (FPS)", () => Settings.ShowFps, v => Settings.ShowFps = v, "Affiché sur la montre");
             Toggle("Panneau d'aide", () => Settings.ShowSign, v => Settings.ShowSign = v);
