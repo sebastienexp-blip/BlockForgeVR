@@ -52,8 +52,10 @@ namespace BlockForge
             if (sky == null) { rig.Cam.clearFlags = CameraClearFlags.SolidColor; rig.Cam.backgroundColor = RenderSettings.fogColor; }
             WristDisplay.Attach(rig.LeftHand);
             ComfortVignette.Attach(rig);
+            Holsters.Create(rig);
             var sandbox = Sandbox.Create();
             sandbox.BuildArmory(spawn, Vector3.forward);
+            sandbox.SpawnAnimals(7);
             var sign = HelpSign(spawn + new Vector3(-2.2f, 0f, 2.2f), world);
             UI.GameMenu.Create();
             EnvironmentController.Create(sun, sky, sign);

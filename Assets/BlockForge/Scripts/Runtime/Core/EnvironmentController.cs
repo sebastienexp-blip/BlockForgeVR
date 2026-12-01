@@ -96,6 +96,12 @@ namespace BlockForge
             float fd = Settings.FogDistance * WeatherSystem.FogFactor;
             RenderSettings.fogEndDistance = fd;
             RenderSettings.fogStartDistance = WeatherSystem.FogFactor < 0.5f ? 2f : fd * 0.45f;
+            if (VRRig.Instance != null && VRRig.Instance.HeadUnderwater)
+            {
+                RenderSettings.fogColor = new Color(0.08f, 0.22f, 0.42f) * Mathf.Lerp(0.3f, 1f, day);
+                RenderSettings.fogStartDistance = 0.5f;
+                RenderSettings.fogEndDistance = 16f;
+            }
             if (_sky != null)
             {
                 if (_sky.HasProperty("_Exposure")) _sky.SetFloat("_Exposure", Mathf.Lerp(0.08f, 1.25f, day) * Mathf.Lerp(1f, 0.55f, WeatherSystem.Gray) + WeatherSystem.LightningFlash);

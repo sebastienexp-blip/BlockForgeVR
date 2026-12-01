@@ -30,6 +30,7 @@ namespace BlockForge
             var list = new List<string>();
             for (int i = 0; i < (int)ItemKind.Count; i++) list.Add(ItemFactory.Name((ItemKind)i));
             list.Add("Zombie"); list.Add("Golem"); list.Add("Mannequin");
+            list.AddRange(Animal.Names);
             SpawnNames = list.ToArray();
         }
 
@@ -46,6 +47,7 @@ namespace BlockForge
         {
             Spawned.RemoveAll(g => g == null);
             Spawned.Add(go);
+            if (Bodies.Count > 300) Bodies.Clear();
             while (Spawned.Count > Settings.MaxObjects)
             {
                 var old = Spawned[0];
@@ -61,6 +63,31 @@ namespace BlockForge
         }
 
         public void OnEnemyKilled() => Kills++;
+
+        static readonly Dictionary<GameObject, Rigidbody[]> Bodies = new Dictionary<GameObject, Rigidbody[]>();
+
+        /// <summary>Flottaison : les objets et corps dans l'eau remontent doucement et sont freinés.</summary>
+        void FixedUpdate()
+        {
+            var w = VoxelWorld.Instance;
+            if (w == null) return;
+            float dt = Time.fixedDeltaTime;
+            foreach (var go in Spawned)
+            {
+                if (go == null) continue;
+                if (!Bodies.TryGetValue(go, out var rbs) || rbs == null) { rbs = go.GetComponentsInChildren<Rigidbody>(); Bodies[go] = rbs; }
+                foreach (var rb in rbs)
+                {
+                    if (rb == null || rb.isKinematic) continue;
+                    var c = rb.worldCenterOfMass;
+                    if (!w.IsWater(c)) continue;
+                    float depth = Mathf.Clamp01((Mathf.Floor(c.y) + 0.88f - c.y) * 2f + 0.3f);
+                    rb.AddForce(-Physics.gravity * (1.0f + 0.5f * depth), ForceMode.Acceleration);
+                    rb.linearVelocity *= 1f - 2.5f * dt;
+                    rb.angularVelocity *= 1f - 2f * dt;
+                }
+            }
+        }
 
         public int SpawnedCount { get { Spawned.RemoveAll(g => g == null); return Spawned.Count; } }
         public int AliveEnemies { get { int n = 0; foreach (var e in RagdollEnemy.All) if (e != null && e.Alive && e.Kind != EnemyKind.Dummy) n++; return n; } }
@@ -83,6 +110,7 @@ namespace BlockForge
         {
             var spawn = VoxelWorld.Instance.SpawnPoint();
             BuildArmory(spawn, Vector3.forward);
+            SpawnAnimals(6);
         }
 
         float _nextAutoSpawn = 20f;
@@ -140,6 +168,15 @@ namespace BlockForge
                 ItemFactory.Spawn((ItemKind)SpawnIndex, pos, Quaternion.LookRotation(fwd));
                 FX.Poof(pos, Color.white, 10);
             }
+            else if (SpawnIndex >= ItemCount + 3)
+            {
+                var p = rig.Head.position + fwd * 3f;
+                var w = VoxelWorld.Instance;
+                int x = Mathf.Clamp(Mathf.FloorToInt(p.x), 1, VoxelWorld.SizeX - 2), z = Mathf.Clamp(Mathf.FloorToInt(p.z), 1, VoxelWorld.SizeZ - 2);
+                var feet = new Vector3(x + 0.5f, w.SurfaceY(x, z) + 0.05f, z + 0.5f);
+                Animal.Spawn((AnimalKind)(SpawnIndex - ItemCount - 3), feet);
+                FX.Poof(feet + Vector3.up * 0.5f, Color.white, 15);
+            }
             else
             {
                 var kind = (EnemyKind)(SpawnIndex - ItemCount);
@@ -156,11 +193,29 @@ namespace BlockForge
             Stats.ItemsSpawned++;
         }
 
+        /// <summary>Quelques animaux répartis sur l'herbe autour du point de départ.</summary>
+        public void SpawnAnimals(int count)
+        {
+            var w = VoxelWorld.Instance;
+            var c = w.SpawnPoint();
+            int placed = 0;
+            for (int tries = 0; tries < count * 12 && placed < count; tries++)
+            {
+                var p = c + new Vector3(Random.Range(-28f, 28f), 0, Random.Range(-28f, 28f));
+                if (Vector3.Distance(p, c) < 6f) continue;
+                int x = Mathf.Clamp(Mathf.FloorToInt(p.x), 1, VoxelWorld.SizeX - 2), z = Mathf.Clamp(Mathf.FloorToInt(p.z), 1, VoxelWorld.SizeZ - 2);
+                int y = w.SurfaceY(x, z);
+                if (w.Get(x, y - 1, z) != Block.Grass) continue;
+                Animal.Spawn((AnimalKind)(placed % 3), new Vector3(x + 0.5f, y + 0.05f, z + 0.5f));
+                placed++;
+            }
+        }
+
         /// <summary>Armurerie de départ : quelques objets posés devant le joueur + un mannequin d'entraînement.</summary>
         public void BuildArmory(Vector3 spawn, Vector3 forward)
         {
             var right = Vector3.Cross(Vector3.up, forward);
-            var kinds = new[] { ItemKind.Sword, ItemKind.Axe, ItemKind.Pickaxe, ItemKind.Hammer, ItemKind.Spear, ItemKind.Blaster, ItemKind.Tnt, ItemKind.Tnt, ItemKind.Ball };
+            var kinds = new[] { ItemKind.Sword, ItemKind.Axe, ItemKind.Pickaxe, ItemKind.Hammer, ItemKind.Spear, ItemKind.Bow, ItemKind.Torch, ItemKind.Blaster, ItemKind.Tnt, ItemKind.Tnt, ItemKind.Ball };
             for (int i = 0; i < kinds.Length; i++)
             {
                 float off = (i - (kinds.Length - 1) / 2f) * 0.55f;

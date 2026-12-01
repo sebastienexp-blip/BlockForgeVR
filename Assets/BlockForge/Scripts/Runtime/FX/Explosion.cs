@@ -34,6 +34,8 @@ namespace BlockForge
                     float d = Vector3.Distance(pos, Hits[i].transform.position);
                     part.Owner.TakeDamage(Mathf.Lerp(140f, 20f, d / (radius * 2f)) * power, part, true);
                 }
+                var animal = Hits[i].GetComponentInParent<Animal>();
+                if (animal != null) animal.Hurt(60f * power, Hits[i].transform.position);
                 var tnt = Hits[i].GetComponentInParent<Items.TntItem>();
                 if (tnt != null) tnt.Prime(Random.Range(0.15f, 0.4f));
             }

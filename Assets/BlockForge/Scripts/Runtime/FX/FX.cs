@@ -106,6 +106,17 @@ namespace BlockForge
             }
         }
 
+        /// <summary>Éclaboussure (gouttes bleutées).</summary>
+        public static void Splash(Vector3 pos)
+        {
+            if (_debris == null) return;
+            for (int i = 0; i < Scale(26); i++)
+            {
+                var v = Random.insideUnitSphere * 1.5f; v.y = Mathf.Abs(v.y) * 2f + 2f;
+                Emit(_debris, pos + Random.insideUnitSphere * 0.3f, v, new Color(0.65f, 0.8f, 1f), Random.Range(0.04f, 0.09f), Random.Range(0.4f, 0.8f));
+            }
+        }
+
         public static void Sparks(Vector3 pos, int count)
         {
             if (_fire == null) return;

@@ -19,6 +19,9 @@ namespace BlockForge.Player
         public PhysicsHand LeftHand, RightHand;
         public float Health { get; private set; } = 100f;
         public bool Grounded => _cc.isGrounded;
+        public bool InWater { get; private set; }
+        public bool HeadUnderwater { get; private set; }
+        Material _waterMat;
 
         const float Gravity = 22f, JumpSpeed = 7.4f;
 
@@ -86,6 +89,18 @@ namespace BlockForge.Player
             var fr = flash.GetComponent<Renderer>();
             fr.sharedMaterial = rig._flashMat;
             fr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            // Teinte bleue sous l'eau
+            var uw = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            DestroyImmediate(uw.GetComponent<Collider>());
+            uw.name = "Underwater";
+            uw.transform.SetParent(head.transform, false);
+            uw.transform.localPosition = new Vector3(0, 0, 0.07f);
+            uw.transform.localScale = new Vector3(0.6f, 0.6f, 1f);
+            rig._waterMat = Mats.Transparent(new Color(0.1f, 0.3f, 0.6f, 0f));
+            var ur = uw.GetComponent<Renderer>();
+            ur.sharedMaterial = rig._waterMat;
+            ur.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
             rig.LeftHand = PhysicsHand.Create(rig, true);
             rig.RightHand = PhysicsHand.Create(rig, false);
@@ -195,6 +210,27 @@ namespace BlockForge.Player
             move = (fwd * stick.y + right * stick.x) * Settings.MoveSpeed * (_sprint ? Settings.SprintMult : 1f);
             if (GameMenu.IsOpen) move = Vector3.zero;
             MoveAmount = move.magnitude / Mathf.Max(0.1f, Settings.MoveSpeed);
+
+            // Eau : nage (A = remonter), chute très lente, déplacements ralentis
+            var world = VoxelWorld.Instance;
+            bool wasIn = InWater;
+            var feet = new Vector3(Head.position.x, transform.position.y + 0.5f, Head.position.z);
+            InWater = world != null && world.IsWater(feet);
+            HeadUnderwater = world != null && world.IsWater(Head.position + Vector3.up * 0.05f);
+            _waterMat.SetColor("_BaseColor", new Color(0.1f, 0.3f, 0.6f, HeadUnderwater ? 0.38f : 0f));
+            if (InWater != wasIn && Mathf.Abs(_vy) > 1f) { Sfx.Play(Sfx.Splash, feet, 0.8f, Random.Range(0.8f, 1.1f)); FX.Splash(feet); }
+            if (InWater)
+            {
+                move *= 0.6f;
+                _vy = Mathf.MoveTowards(_vy, -0.8f, Gravity * 0.25f * dt);
+                if (R.Primary && !GameMenu.IsOpen) _vy = Mathf.MoveTowards(_vy, 3.2f, 14f * dt);
+                // Sortir de l'eau en nageant contre un bord
+                if (R.Primary && (_cc.collisionFlags & CollisionFlags.Sides) != 0) _vy = 5f;
+                _knock = Vector3.MoveTowards(_knock, Vector3.zero, 6f * dt);
+                _cc.Move((move + _knock + Vector3.up * _vy) * dt);
+                AfterMove();
+                return;
+            }
 
             // Saut (A) et saut automatique sur une marche
             if (_cc.isGrounded)

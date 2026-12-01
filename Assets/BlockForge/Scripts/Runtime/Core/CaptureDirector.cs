@@ -66,6 +66,9 @@ namespace BlockForge
             var sword = ItemFactory.Spawn(ItemKind.Sword, rig.RightHand.transform.position, rig.RightHand.transform.rotation);
             yield return new WaitForFixedUpdate();
             rig.RightHand.ForceGrab(sword.GetComponent<Rigidbody>());
+            var bow = ItemFactory.Spawn(ItemKind.Bow, rig.LeftHand.transform.position, rig.LeftHand.transform.rotation);
+            yield return new WaitForFixedUpdate();
+            rig.LeftHand.ForceGrab(bow.GetComponent<Rigidbody>());
             Sandbox.Instance.SelectBlock(0);
 
             // Ennemis qui approchent
@@ -134,8 +137,78 @@ namespace BlockForge
             for (float t = 0; t < 7f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(-5f, -40f, 0f); yield return null; }
             yield return Shot("8_neige.png", null);
 
+            // 9) Lac et animaux
+            Settings.Weather = 0; Settings.TimeOfDay = 9.5f; Settings.Notify();
+            if (FindWater(out var shore, out var lookDir))
+            {
+                rig.transform.position = shore;
+                Physics.SyncTransforms();
+                rig.LeftHand.Teleport(); rig.RightHand.Teleport();
+                var side = Vector3.Cross(Vector3.up, lookDir);
+                Animal.Spawn(AnimalKind.Sheep, Ground(shore + lookDir * 2.5f - side * 1.5f));
+                Animal.Spawn(AnimalKind.Pig, Ground(shore + lookDir * 3f + side * 1.8f));
+                Animal.Spawn(AnimalKind.Chicken, Ground(shore + lookDir * 1.8f + side * 0.3f));
+                float yaw = Quaternion.LookRotation(lookDir).eulerAngles.y;
+                for (float t = 0; t < 4f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(18f, yaw, 0f); yield return null; }
+                yield return Shot("9_lac_animaux.png", null);
+
+                // 10) Sous l'eau
+                var under = shore + lookDir * 6f;
+                int ux = Mathf.FloorToInt(under.x), uz = Mathf.FloorToInt(under.z);
+                if (VoxelWorld.Instance.Get(ux, VoxelWorld.SeaLevel, uz) == Block.Water)
+                {
+                    rig.transform.position = new Vector3(ux + 0.5f, VoxelWorld.SeaLevel - 1.4f, uz + 0.5f);
+                    Physics.SyncTransforms();
+                    for (float t = 0; t < 1.5f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(-10f, yaw, 0f); yield return null; }
+                    yield return Shot("10_sous_l_eau.png", null);
+                }
+            }
+
+            // 11) Nuit et torches
+            rig.Respawn();
+            yield return null;
+            Settings.TimeOfDay = 23f; Settings.Notify();
+            var c0 = rig.transform.position;
+            for (int i = 0; i < 4; i++)
+                ItemFactory.Spawn(ItemKind.Torch, c0 + Quaternion.Euler(0, i * 50f - 75f, 0) * Vector3.forward * (2.5f + i * 0.8f) + Vector3.up * 1.2f, Quaternion.Euler(-80f, 0, 0));
+            for (float t = 0; t < 3f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(20f, 0f, 0f); yield return null; }
+            yield return Shot("11_nuit_torches.png", null);
+
             yield return new WaitForSeconds(0.5f);
             Application.Quit();
+        }
+
+        static Vector3 Ground(Vector3 p)
+        {
+            var w = VoxelWorld.Instance;
+            int x = Mathf.FloorToInt(p.x), z = Mathf.FloorToInt(p.z);
+            return new Vector3(x + 0.5f, w.SurfaceY(x, z) + 0.05f, z + 0.5f);
+        }
+
+        /// <summary>Cherche une rive : un bloc de terre ferme au bord d'au moins 6 blocs d'eau.</summary>
+        static bool FindWater(out Vector3 shore, out Vector3 dir)
+        {
+            var w = VoxelWorld.Instance;
+            var c = w.SpawnPoint();
+            shore = c; dir = Vector3.forward;
+            for (int r = 4; r < 60; r += 2)
+                for (int a = 0; a < 360; a += 15)
+                {
+                    var d = Quaternion.Euler(0, a, 0) * Vector3.forward;
+                    var p = c + d * r;
+                    int x = Mathf.FloorToInt(p.x), z = Mathf.FloorToInt(p.z);
+                    if (!VoxelWorld.InBounds(x, 1, z)) continue;
+                    int y = w.SurfaceY(x, z);
+                    if (y <= VoxelWorld.SeaLevel || w.Get(x, y, z) == Block.Water) continue;
+                    int wet = 0;
+                    for (int k = 2; k <= 8; k++)
+                    {
+                        var q = p + d * k;
+                        if (w.Get(Mathf.FloorToInt(q.x), VoxelWorld.SeaLevel, Mathf.FloorToInt(q.z)) == Block.Water) wet++;
+                    }
+                    if (wet >= 6) { shore = new Vector3(x + 0.5f, y + 0.05f, z + 0.5f); dir = d; return true; }
+                }
+            return false;
         }
 
         void Spawn(EnemyKind k, Vector3 p)

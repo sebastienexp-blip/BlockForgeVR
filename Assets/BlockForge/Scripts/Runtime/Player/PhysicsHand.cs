@@ -16,7 +16,10 @@ namespace BlockForge.Player
         public Rigidbody Body { get; private set; }
         public Rigidbody Held { get; private set; }
         public bool Climbing { get; private set; }
-        public bool Busy => Held != null || Climbing;
+        public bool Busy => Held != null || Climbing || DrawingBow != null;
+        public Bow DrawingBow { get; private set; }
+        public void StartDrawing(Bow b) => DrawingBow = b;
+        public void StopDrawing() => DrawingBow = null;
         public Transform Palm => transform;
 
         VRRig _rig;
@@ -130,7 +133,11 @@ namespace BlockForge.Player
         {
             var c = Ctrl;
             if (c.GripDown) TryGrab();
-            if (c.GripUp) ReleaseAll();
+            if (c.GripUp)
+            {
+                if (DrawingBow != null) { var b = DrawingBow; DrawingBow = null; b.Loose(this); }
+                ReleaseAll();
+            }
             if (Held == null && _joint != null) ReleaseAll(); // l'objet a été détruit (TNT explosée…)
             if (Held != null && c.TriggerDown)
             {
@@ -180,6 +187,7 @@ namespace BlockForge.Player
         void TryGrab()
         {
             if (Busy) return;
+            if (Bow.TryDraw(this)) return;
             var palm = transform.position + transform.forward * 0.03f;
             int n = Physics.OverlapSphereNonAlloc(palm, Settings.GrabRadius, Overlaps, Layers.GrabMask, QueryTriggerInteraction.Ignore);
             Rigidbody best = null; float bestD = float.MaxValue;
@@ -208,6 +216,7 @@ namespace BlockForge.Player
 
         void Grab(Rigidbody rb)
         {
+            if (Holsters.Instance != null && Holsters.Instance.IsHolstered(rb)) Holsters.Instance.Release(rb);
             var g = rb.GetComponent<Grabbable>();
             bool otherHandHolds = g != null && g.Holders > 0;
             if (g != null && g.HasGrip && !otherHandHolds)
@@ -254,12 +263,17 @@ namespace BlockForge.Player
                 var rb = Held;
                 Held = null;
                 // Lancer : les objets légers prennent la vitesse de la manette (plus naturel)
-                var v = WorldVelocity;
-                if (rb.mass < 5f && v.sqrMagnitude > 1f)
-                    rb.linearVelocity = Vector3.Lerp(rb.linearVelocity, v * Settings.ThrowPower, Mathf.InverseLerp(5f, 0.5f, rb.mass));
-                else if (Settings.ThrowPower > 1.3f) rb.linearVelocity *= Mathf.Lerp(1f, Settings.ThrowPower / 1.25f, 0.5f);
                 var g = rb.GetComponent<Grabbable>();
                 if (g != null) g.OnRelease(this);
+                // Rangé dans un étui ? (sinon on le lance)
+                if (Holsters.Instance == null || !Holsters.Instance.TryHolster(rb, transform.position))
+                {
+                    var v = WorldVelocity;
+                    if (rb.mass < 5f && v.sqrMagnitude > 1f)
+                        rb.linearVelocity = Vector3.Lerp(rb.linearVelocity, v * Settings.ThrowPower, Mathf.InverseLerp(5f, 0.5f, rb.mass));
+                    else if (Settings.ThrowPower > 1.3f) rb.linearVelocity *= Mathf.Lerp(1f, Settings.ThrowPower / 1.25f, 0.5f);
+                }
+                else Ctrl.Haptic(0.5f, 0.06f);
             }
             foreach (var col in _ignored)
                 if (col != null) foreach (var mine in _myColliders) if (mine != null) Physics.IgnoreCollision(mine, col, false);

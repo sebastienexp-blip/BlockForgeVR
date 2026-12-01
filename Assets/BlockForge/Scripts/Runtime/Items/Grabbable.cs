@@ -56,6 +56,7 @@ namespace BlockForge.Items
         {
             if (_restoreAt < 0f || Holders > 0) return;
             if (Time.time < _restoreAt) return;
+            if (Holsters.Instance != null && _rb != null && Holsters.Instance.IsHolstered(_rb)) return;
             // On attend que l'objet soit sorti du corps du joueur avant de réactiver les collisions avec lui
             var rig = VRRig.Instance;
             if (rig != null && _rb != null)

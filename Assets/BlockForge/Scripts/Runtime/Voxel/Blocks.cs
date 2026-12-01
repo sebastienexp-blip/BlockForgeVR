@@ -5,7 +5,7 @@ namespace BlockForge.Voxel
     public enum Block : byte
     {
         Air = 0, Grass, Dirt, Stone, Cobble, Sand, Log, Planks, Leaves, Brick,
-        Bedrock, Snow, Gold, Iron, Obsidian, Glow, WoolRed, WoolBlue, WoolYellow, WoolWhite, WoolBlack, Tnt, Gravel,
+        Bedrock, Snow, Gold, Iron, Obsidian, Glow, WoolRed, WoolBlue, WoolYellow, WoolWhite, WoolBlack, Tnt, Gravel, Water,
         Count
     }
 
@@ -24,7 +24,7 @@ namespace BlockForge.Voxel
         // Index des tuiles dans l'atlas (voir TextureAtlas)
         public const int TGrassTop = 0, TGrassSide = 1, TDirt = 2, TStone = 3, TCobble = 4, TSand = 5, TLogSide = 6, TLogTop = 7,
             TPlanks = 8, TLeaves = 9, TBrick = 10, TBedrock = 11, TSnow = 12, TSnowSide = 13, TGold = 14, TIron = 15, TObsidian = 16,
-            TGlow = 17, TWoolRed = 18, TWoolBlue = 19, TWoolYellow = 20, TWoolWhite = 21, TWoolBlack = 22, TTntSide = 23, TTntTop = 24, TGravel = 25;
+            TGlow = 17, TWoolRed = 18, TWoolBlue = 19, TWoolYellow = 20, TWoolWhite = 21, TWoolBlack = 22, TTntSide = 23, TTntTop = 24, TGravel = 25, TWater = 26;
 
         static readonly Info[] Table = Build();
 
@@ -57,17 +57,21 @@ namespace BlockForge.Voxel
             t[(int)Block.WoolBlack] = I("Laine noire", 2f, TWoolBlack, TWoolBlack, TWoolBlack, new Color(0.1f, 0.1f, 0.12f));
             t[(int)Block.Tnt] = I("TNT", 1.5f, TTntTop, TTntSide, TTntTop, new Color(0.85f, 0.2f, 0.15f));
             t[(int)Block.Gravel] = I("Gravier", 3f, TGravel, TGravel, TGravel, new Color(0.55f, 0.52f, 0.5f));
+            t[(int)Block.Water] = I("Eau", float.PositiveInfinity, TWater, TWater, TWater, new Color(0.3f, 0.5f, 0.85f));
             return t;
         }
 
         public static Info Get(Block b) => Table[(int)b];
+
+        /// <summary>Bloc plein (ni air ni eau) : il a une collision et cache les faces voisines.</summary>
+        public static bool Solid(Block b) => b != Block.Air && b != Block.Water;
 
         /// <summary>Blocs proposés en construction (bouton B pour changer).</summary>
         public static readonly Block[] Palette =
         {
             Block.Planks, Block.Cobble, Block.Stone, Block.Brick, Block.Log, Block.Dirt, Block.Grass, Block.Sand, Block.Gravel,
             Block.Leaves, Block.Glow, Block.Gold, Block.Iron, Block.Obsidian, Block.Snow,
-            Block.WoolRed, Block.WoolBlue, Block.WoolYellow, Block.WoolWhite, Block.WoolBlack, Block.Tnt
+            Block.WoolRed, Block.WoolBlue, Block.WoolYellow, Block.WoolWhite, Block.WoolBlack, Block.Tnt, Block.Water
         };
     }
 }

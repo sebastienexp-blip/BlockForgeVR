@@ -5,7 +5,7 @@ namespace BlockForge
     /// <summary>Sons synthétisés par code (aucun fichier audio) et joués en 3D via un petit groupe de sources.</summary>
     public sealed class Sfx : MonoBehaviour
     {
-        public static AudioClip Hit, HitMetal, Break, Place, Explode, Whoosh, Hurt, Pop, Slash, Fuse, Step, Wind, Bird;
+        public static AudioClip Hit, HitMetal, Break, Place, Explode, Whoosh, Hurt, Pop, Slash, Fuse, Step, Wind, Bird, Splash;
         static AudioSource _amb, _rainSrc;
         float _nextBird = 5f;
 
@@ -43,6 +43,7 @@ namespace BlockForge
             Pop = Make("pop", 0.12f, rng, (t, n, r) => Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(900f, 300f, t / 0.12f)) * Mathf.Exp(-t * 30f));
             Slash = Make("slash", 0.18f, rng, (t, n, r) => n * Mathf.Exp(-t * 18f) * 0.9f, lowpass: 0.7f);
             Fuse = Make("fuse", 0.5f, rng, (t, n, r) => n * 0.35f * (0.6f + 0.4f * Mathf.Sin(t * 90f)), lowpass: 0.9f);
+            Splash = Make("splash", 0.6f, rng, (t, n, r) => n * Mathf.Exp(-t * 6f) * (0.6f + 0.4f * Mathf.Sin(t * 60f)), lowpass: 0.35f, gain: 1.4f);
             Step = Make("step", 0.08f, rng, (t, n, r) => n * Mathf.Exp(-t * 50f) * 0.5f, lowpass: 0.2f);
             // Ambiance : vent en boucle (fondu aux extrémités) et chants d'oiseaux
             Wind = Make("wind", 8f, rng, (t, n, r) => n * (0.55f + 0.45f * Mathf.Sin(t * 0.785f) * Mathf.Sin(t * 1.9f)) * Mathf.Clamp01(Mathf.Min(t, 8f - t) / 0.5f), lowpass: 0.02f, gain: 3f);

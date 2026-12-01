@@ -331,10 +331,11 @@ namespace BlockForge.UI
             {
                 int idx = i;
                 int cx = i % cols, cy = i / cols;
-                bool enemy = i >= (int)ItemKind.Count;
+                bool enemy = i >= (int)ItemKind.Count && i < (int)ItemKind.Count + 3;
+                bool animal = i >= (int)ItemKind.Count + 3;
                 var pos = new Vector2(-0.19f + cx * 0.195f, 0.2f - cy * 0.075f);
                 VRUI.Button(_content, names[i], pos, new Vector2(0.185f, 0.065f), () => Sandbox.Instance.Spawn(idx),
-                    enemy ? new Color(0.45f, 0.2f, 0.25f) : VRUI.Btn, 0.004f);
+                    enemy ? new Color(0.45f, 0.2f, 0.25f) : animal ? new Color(0.2f, 0.42f, 0.25f) : VRUI.Btn, 0.004f);
             }
             float y = 0.2f - Mathf.CeilToInt(names.Length / (float)cols) * 0.075f - 0.02f;
             VRUI.Button(_content, "Supprimer tous les objets", new Vector2(-0.1f, y), new Vector2(0.36f, 0.055f), () => Sandbox.Instance.ClearSpawned(), VRUI.Danger, 0.0036f);

@@ -14,6 +14,11 @@ un monde en cubes façon Minecraft où l'on fait ce qu'on veut, avec des **mains
 - **TNT** (bloc ou objet) : vraies explosions qui creusent des cratères, projettent tout et s'enchaînent.
 - **Ennemis ragdoll actifs** : zombies et golems qui marchent vers toi et frappent ; on peut les frapper, les attraper,
   les lancer contre un mur, leur trancher un membre à l'épée (pas de sang, des nuages de poussière). Mannequin d'entraînement.
+- **Eau** : mers et lacs avec plages, nage (A pour remonter), objets et corps qui flottent, vue bleutée sous l'eau.
+- **Étuis** façon Bonelab : lâcher une arme près de la hanche (gauche/droite) ou du dos pour la ranger, l'attraper pour la reprendre.
+- **Arc** : tenir l'arc, attraper la corde avec l'autre main (grip), tirer et lâcher ; les flèches se plantent.
+- **Torches** qui éclairent la nuit ; **animaux** (moutons, cochons, poules) qui se promènent et fuient.
+- **Météo** (soleil, nuages, pluie, orage, neige, brouillard) et **heure** réglables, cycle jour/nuit.
 - Sons et textures générés par code (aucun fichier externe).
 
 ## Commandes (manettes Touch)

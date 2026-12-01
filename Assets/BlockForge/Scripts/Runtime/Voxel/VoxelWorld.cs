@@ -66,7 +66,9 @@ namespace BlockForge.Voxel
 
         public Block Get(int x, int y, int z) => InBounds(x, y, z) ? (Block)_blocks[Idx(x, y, z)] : Block.Air;
         public Block Get(Vector3Int p) => Get(p.x, p.y, p.z);
-        public bool IsSolid(Vector3Int p) => Get(p) != Block.Air;
+        public bool IsSolid(Vector3Int p) => Blocks.Solid(Get(p));
+        public bool IsWater(Vector3 world) => Get(ToBlock(world)) == Block.Water;
+        public const int SeaLevel = 18;
 
         public static Vector3Int ToBlock(Vector3 world) => new Vector3Int(Mathf.FloorToInt(world.x), Mathf.FloorToInt(world.y), Mathf.FloorToInt(world.z));
         public static Vector3 Center(Vector3Int p) => new Vector3(p.x + 0.5f, p.y + 0.5f, p.z + 0.5f);
@@ -106,7 +108,7 @@ namespace BlockForge.Voxel
         /// <summary>Hauteur du premier bloc d'air au-dessus du sol en (x, z).</summary>
         public int SurfaceY(int x, int z)
         {
-            for (int y = Height - 1; y >= 0; y--) if (Get(x, y, z) != Block.Air) return y + 1;
+            for (int y = Height - 1; y >= 0; y--) if (Blocks.Solid(Get(x, y, z))) return y + 1;
             return 1;
         }
 
@@ -133,7 +135,7 @@ namespace BlockForge.Voxel
             float t = 0f;
             for (int i = 0; i < 256 && t <= maxDist; i++)
             {
-                if (Get(p) != Block.Air) { hit = p; normal = n; return true; }
+                if (Blocks.Solid(Get(p))) { hit = p; normal = n; return true; }
                 if (tMaxX < tMaxY && tMaxX < tMaxZ) { p.x += stepX; t = tMaxX; tMaxX += tDeltaX; n = new Vector3Int(-stepX, 0, 0); }
                 else if (tMaxY < tMaxZ) { p.y += stepY; t = tMaxY; tMaxY += tDeltaY; n = new Vector3Int(0, -stepY, 0); }
                 else { p.z += stepZ; t = tMaxZ; tMaxZ += tDeltaZ; n = new Vector3Int(0, 0, -stepZ); }
@@ -146,7 +148,7 @@ namespace BlockForge.Voxel
         public bool Damage(Vector3Int p, float amount)
         {
             var b = Get(p);
-            if (b == Block.Air || amount <= 0f) return false;
+            if (!Blocks.Solid(b) || amount <= 0f) return false;
             var info = Blocks.Get(b);
             if (float.IsInfinity(info.Hardness)) { FX.Sparks(Center(p), 4); return false; }
             if (b == Block.Tnt) { Set(p, Block.Air); Explosion.Detonate(Center(p), 4.2f, 1f); return true; }
@@ -183,8 +185,8 @@ namespace BlockForge.Voxel
         public void Break(Vector3Int p, bool effects = true)
         {
             var b = Get(p);
-            if (b == Block.Air || b == Block.Bedrock) return;
-            Set(p, Block.Air);
+            if (!Blocks.Solid(b) || b == Block.Bedrock) return;
+            Set(p, WaterNeighbour(p) ? Block.Water : Block.Air);
             Stats.BlocksBroken++;
             if (effects)
             {
@@ -197,7 +199,7 @@ namespace BlockForge.Voxel
 
         public bool Place(Vector3Int p, Block b)
         {
-            if (!InBounds(p.x, p.y, p.z) || Get(p) != Block.Air) return false;
+            if (!InBounds(p.x, p.y, p.z) || Blocks.Solid(Get(p))) return false;
             // Ne pas emmurer le joueur ni un objet : la case doit être libre de colliders physiques.
             var c = Center(p);
             if (Physics.CheckBox(c, Vector3.one * 0.45f, Quaternion.identity, (1 << Layers.Player) | (1 << Layers.Enemy), QueryTriggerInteraction.Ignore))
@@ -206,6 +208,13 @@ namespace BlockForge.Voxel
             Stats.BlocksPlaced++;
             Sfx.Play(Sfx.Place, c, 0.8f, UnityEngine.Random.Range(0.9f, 1.1f));
             return true;
+        }
+
+        /// <summary>Un trou creusé à côté de l'eau se remplit d'eau (de côté ou par-dessus).</summary>
+        bool WaterNeighbour(Vector3Int p)
+        {
+            return Get(p + Vector3Int.up) == Block.Water || Get(p + Vector3Int.left) == Block.Water || Get(p + Vector3Int.right) == Block.Water
+                   || Get(p + new Vector3Int(0, 0, 1)) == Block.Water || Get(p + new Vector3Int(0, 0, -1)) == Block.Water;
         }
 
         /// <summary>Retire les blocs d'une sphère (explosion). Les TNT touchées s'enchaînent.</summary>
@@ -222,7 +231,7 @@ namespace BlockForge.Voxel
                         float d = new Vector3(x, y, z).magnitude + UnityEngine.Random.Range(-0.4f, 0.4f);
                         if (d > radius) continue;
                         var b = Get(p);
-                        if (b == Block.Air || b == Block.Bedrock) continue;
+                        if (!Blocks.Solid(b) || b == Block.Bedrock) continue;
                         if (b == Block.Obsidian && d > radius * 0.4f) continue;
                         if (b == Block.Tnt) { _pendingTnt.Add((p, Time.time + UnityEngine.Random.Range(0.25f, 0.6f))); continue; }
                         Set(p, Block.Air);
@@ -299,6 +308,18 @@ namespace BlockForge.Voxel
                     }
                 }
 
+            // Mers et lacs : l'eau remplit tout ce qui est sous le niveau de la mer, avec des plages de sable
+            if (type != 1)
+                for (int x = 0; x < SizeX; x++)
+                    for (int z = 0; z < SizeZ; z++)
+                    {
+                        int h = heights[x, z];
+                        if (h <= SeaLevel + 1)
+                            for (int y = Mathf.Max(1, h - 2); y <= h; y++)
+                                if (_blocks[Idx(x, y, z)] != 0 && y >= h - 2) _blocks[Idx(x, y, z)] = (byte)(h <= SeaLevel - 3 && y == h ? Block.Gravel : Block.Sand);
+                        for (int y = h + 1; y <= SeaLevel; y++) _blocks[Idx(x, y, z)] = (byte)Block.Water;
+                    }
+
             // Grottes (bruit 3D approché) et minerais
             for (int x = 0; x < SizeX; x++)
                 for (int z = 0; z < SizeZ; z++)
@@ -309,7 +330,7 @@ namespace BlockForge.Voxel
                         if (type == 1) break;
                         float n = (Mathf.PerlinNoise((x + ox) * 0.07f, (y + oz) * 0.09f) + Mathf.PerlinNoise((y + ox) * 0.09f, (z + oz) * 0.07f)
                                    + Mathf.PerlinNoise((x + mz) * 0.07f, (z + mx) * 0.07f)) / 3f;
-                        if (n > 0.64f) { _blocks[Idx(x, y, z)] = 0; continue; }
+                        if (n > 0.64f && h > SeaLevel + 2) { _blocks[Idx(x, y, z)] = 0; continue; }
                         if (_blocks[Idx(x, y, z)] == (byte)Block.Stone)
                         {
                             double r = rng.NextDouble();

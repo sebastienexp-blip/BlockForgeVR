@@ -47,6 +47,7 @@ namespace BlockForge.Voxel
             TntSide(Blocks.TTntSide);
             TntTop(Blocks.TTntTop);
             Noise(Blocks.TGravel, new Color(0.55f, 0.52f, 0.5f), 0.25f);
+            Noise(Blocks.TWater, new Color(0.25f, 0.45f, 0.85f), 0.08f);
 
             var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false)
             {

@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace BlockForge.Items
 {
-    public enum ItemKind { Sword, Axe, Pickaxe, Shovel, Hammer, Spear, Blaster, Tnt, Crate, Ball, Count }
+    public enum ItemKind { Sword, Axe, Pickaxe, Shovel, Hammer, Spear, Blaster, Tnt, Crate, Ball, Bow, Torch, Count }
 
     /// <summary>Fabrique des objets en cubes (style Minecraft), entièrement physiques.</summary>
     public static class ItemFactory
@@ -26,6 +26,8 @@ namespace BlockForge.Items
                 case ItemKind.Tnt: return "TNT";
                 case ItemKind.Crate: return "Caisse";
                 case ItemKind.Ball: return "Ballon";
+                case ItemKind.Bow: return "Arc";
+                case ItemKind.Torch: return "Torche";
                 default: return k.ToString();
             }
         }
@@ -156,6 +158,32 @@ namespace BlockForge.Items
                     };
                     rb.mass = 0.45f;
                     d = Dealer(root, 1.5f, 0.3f, false, ToolKind.None);
+                    break;
+                }
+                case ItemKind.Bow:
+                {
+                    var wood = new Color(0.5f, 0.33f, 0.18f);
+                    Part(root, Vector3.zero, new Vector3(0.04f, 0.14f, 0.045f), new Color(0.3f, 0.2f, 0.12f));
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        Part(root, new Vector3(0, s * 0.17f, -0.03f), new Vector3(0.03f, 0.22f, 0.03f), wood).transform.localRotation = Quaternion.Euler(-s * 12f, 0, 0);
+                        Part(root, new Vector3(0, s * 0.38f, -0.09f), new Vector3(0.026f, 0.24f, 0.026f), wood).transform.localRotation = Quaternion.Euler(-s * 25f, 0, 0);
+                        Part(root, new Vector3(0, s * 0.51f, -0.13f), new Vector3(0.03f, 0.04f, 0.03f), Gold);
+                    }
+                    rb.mass = 0.9f;
+                    g.SetGrip(Vector3.zero, new Vector3(-90f, 0f, 0f));
+                    root.AddComponent<Bow>();
+                    break;
+                }
+                case ItemKind.Torch:
+                {
+                    Part(root, new Vector3(0, 0, 0.05f), new Vector3(0.035f, 0.035f, 0.42f), new Color(0.45f, 0.3f, 0.16f));
+                    var flame = Part(root, new Vector3(0, 0, 0.29f), new Vector3(0.06f, 0.06f, 0.07f), new Color(1f, 0.75f, 0.2f));
+                    flame.GetComponent<Renderer>().sharedMaterial = Mats.Unlit(new Color(1f, 0.8f, 0.3f));
+                    rb.mass = 0.5f;
+                    g.SetGrip(Vector3.zero, Vector3.zero);
+                    d = Dealer(root, 3f, 0.6f, false, ToolKind.None);
+                    TorchLight.Attach(root, new Vector3(0, 0, 0.36f));
                     break;
                 }
             }

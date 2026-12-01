@@ -11,9 +11,10 @@ namespace BlockForge.Voxel
         public int Cx, Cz;
         public bool Dirty;
 
-        Mesh _mesh;
+        Mesh _mesh, _waterMesh;
         MeshFilter _mf;
         MeshCollider _mc;
+        static Material _waterMat;
 
         static readonly List<Vector3> V = new List<Vector3>(24000);
         static readonly List<Vector3> N = new List<Vector3>(24000);
@@ -49,6 +50,16 @@ namespace BlockForge.Voxel
             _mesh = new Mesh { name = "Chunk " + cx + "," + cz, indexFormat = IndexFormat.UInt32 };
             _mesh.MarkDynamic();
             _mf.sharedMesh = _mesh;
+            // Surface de l'eau : maillage transparent séparé, sans collision
+            var wgo = new GameObject("Eau");
+            wgo.transform.SetParent(transform, false);
+            _waterMesh = new Mesh { name = "Water " + cx + "," + cz, indexFormat = IndexFormat.UInt32 };
+            _waterMesh.MarkDynamic();
+            wgo.AddComponent<MeshFilter>().sharedMesh = _waterMesh;
+            var wr = wgo.AddComponent<MeshRenderer>();
+            if (_waterMat == null) _waterMat = Mats.Transparent(new Color(0.22f, 0.48f, 0.85f, 0.58f));
+            wr.sharedMaterial = _waterMat;
+            wr.shadowCastingMode = ShadowCastingMode.Off;
             Dirty = true;
         }
 
@@ -67,11 +78,12 @@ namespace BlockForge.Voxel
                         int x = x0 + lx, z = z0 + lz;
                         var b = w.Get(x, y, z);
                         if (b == Block.Air) continue;
+                        if (b == Block.Water) { AddWater(w, x, y, z, lx, lz); continue; }
                         var info = Blocks.Get(b);
                         for (int f = 0; f < 6; f++)
                         {
                             var d = Dirs[f];
-                            if (w.Get(x + d.x, y + d.y, z + d.z) != Block.Air) continue;
+                            if (Blocks.Solid(w.Get(x + d.x, y + d.y, z + d.z))) continue;
                             int tile = f == 2 ? info.Top : f == 3 ? info.Bottom : info.Side;
                             var uv0 = TextureAtlas.Uv(tile);
                             int start = V.Count;
@@ -97,6 +109,43 @@ namespace BlockForge.Voxel
             _mesh.RecalculateBounds();
             _mc.sharedMesh = null;
             if (V.Count > 0) _mc.sharedMesh = _mesh;
+
+            _waterMesh.Clear();
+            _waterMesh.SetVertices(WV);
+            _waterMesh.SetNormals(WN);
+            _waterMesh.SetTriangles(WT, 0);
+            _waterMesh.RecalculateBounds();
+            WV.Clear(); WN.Clear(); WT.Clear();
+        }
+
+        static readonly List<Vector3> WV = new List<Vector3>(4000);
+        static readonly List<Vector3> WN = new List<Vector3>(4000);
+        static readonly List<int> WT = new List<int>(6000);
+
+        /// <summary>Faces d'eau visibles (contre l'air) ; la surface est légèrement plus basse que le bloc.</summary>
+        static void AddWater(VoxelWorld w, int x, int y, int z, int lx, int lz)
+        {
+            bool surface = w.Get(x, y + 1, z) != Block.Water;
+            for (int f = 0; f < 6; f++)
+            {
+                var d = Dirs[f];
+                var nb = w.Get(x + d.x, y + d.y, z + d.z);
+                if (nb != Block.Air) continue;
+                int start = WV.Count;
+                var c = Corners[f];
+                var p = new Vector3(lx, y, lz);
+                for (int i = 0; i < 4; i++)
+                {
+                    var v = p + c[i];
+                    if (surface && c[i].y > 0.5f) v.y -= 0.12f;
+                    WV.Add(v); WN.Add(d);
+                }
+                WT.Add(start); WT.Add(start + 1); WT.Add(start + 2);
+                WT.Add(start); WT.Add(start + 2); WT.Add(start + 3);
+                // Face arrière aussi (on voit la surface depuis sous l'eau)
+                WT.Add(start); WT.Add(start + 2); WT.Add(start + 1);
+                WT.Add(start); WT.Add(start + 3); WT.Add(start + 2);
+            }
         }
     }
 }
