@@ -68,17 +68,17 @@ namespace BlockForge
                 h += dh;
                 i++;
                 var p = center + new Vector3(Mathf.Cos(ang * Mathf.Deg2Rad) * radius, BaseY + h - 0.5f, Mathf.Sin(ang * Mathf.Deg2Rad) * radius);
-                if (h % 50 == 0 && dh == 1)
-                {
-                    t.Pad(p, 3, new Color(1f, 0.82f, 0.25f), true, h);
-                    t._checkpoints.Add(p + Vector3.up * 0.5f);
-                }
-                else if (h >= TowerHeight)
+                if (h >= TowerHeight)
                 {
                     t.Pad(p, 5, new Color(1f, 1f, 1f), true, h);
                     t._checkpoints.Add(p + Vector3.up * 0.5f);
                     t.Summit(p + Vector3.up * 0.5f);
                     t.SummitPosition = p + Vector3.up * 0.5f;
+                }
+                else if (h % 50 == 0 && dh == 1)
+                {
+                    t.Pad(p, 3, new Color(1f, 0.82f, 0.25f), true, h);
+                    t._checkpoints.Add(p + Vector3.up * 0.5f);
                 }
                 else t.Step(p, h, i);
             }
