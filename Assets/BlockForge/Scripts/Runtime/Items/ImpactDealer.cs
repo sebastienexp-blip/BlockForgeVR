@@ -69,8 +69,8 @@ namespace BlockForge.Items
             {
                 if (!Ready(part.Owner, 0.18f)) return;
                 bool sharp = Sharp.Contains(contact.thisCollider);
-                float dmg = eff * DamagePerSpeed * mult;
-                part.Owner.TakeHit(part, dmg, sharp && speed > 4.5f && wielded, c.relativeVelocity, contact.point);
+                float dmg = eff * DamagePerSpeed * mult * Settings.WeaponDamage;
+                part.Owner.TakeHit(part, dmg, Settings.Dismember && sharp && speed > 4.5f && wielded, c.relativeVelocity, contact.point);
                 if (sharp) Sfx.Play(Sfx.Slash, contact.point, 0.8f, Random.Range(0.9f, 1.2f));
                 return;
             }
@@ -86,7 +86,7 @@ namespace BlockForge.Items
                 var p = VoxelWorld.ToBlock(contact.point - contact.normal * 0.12f);
                 if (!w.IsSolid(p)) p = VoxelWorld.ToBlock(contact.point + contact.normal * 0.12f);
                 if (!w.IsSolid(p)) return;
-                w.Damage(p, eff * MiningPerSpeed * mult * ToolBonus(Tool, w.Get(p)));
+                w.Damage(p, eff * MiningPerSpeed * mult * ToolBonus(Tool, w.Get(p)) * Settings.MiningPower);
             }
         }
 

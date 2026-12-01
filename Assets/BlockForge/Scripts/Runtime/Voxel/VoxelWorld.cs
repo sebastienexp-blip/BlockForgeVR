@@ -185,6 +185,7 @@ namespace BlockForge.Voxel
             var b = Get(p);
             if (b == Block.Air || b == Block.Bedrock) return;
             Set(p, Block.Air);
+            Stats.BlocksBroken++;
             if (effects)
             {
                 var c = Blocks.Get(b).Debris;
@@ -202,6 +203,7 @@ namespace BlockForge.Voxel
             if (Physics.CheckBox(c, Vector3.one * 0.45f, Quaternion.identity, (1 << Layers.Player) | (1 << Layers.Enemy), QueryTriggerInteraction.Ignore))
                 return false;
             Set(p, b);
+            Stats.BlocksPlaced++;
             Sfx.Play(Sfx.Place, c, 0.8f, UnityEngine.Random.Range(0.9f, 1.1f));
             return true;
         }
@@ -265,6 +267,7 @@ namespace BlockForge.Voxel
             float ox = rng.Next(-10000, 10000), oz = rng.Next(-10000, 10000);
             float mx = rng.Next(-10000, 10000), mz = rng.Next(-10000, 10000);
             var heights = new int[SizeX, SizeZ];
+            int type = Settings.WorldType;
 
             for (int x = 0; x < SizeX; x++)
                 for (int z = 0; z < SizeZ; z++)
@@ -274,11 +277,15 @@ namespace BlockForge.Voxel
                     // Zone de départ plus plate au centre
                     float dc = Vector2.Distance(new Vector2(x, z), new Vector2(SizeX / 2f, SizeZ / 2f));
                     float flat = Mathf.Clamp01((dc - 6f) / 18f);
-                    int h = Mathf.RoundToInt(22 + (hills - 0.5f) * 14f * Mathf.Lerp(0.3f, 1f, flat) + mount * 30f * flat);
-                    h = Mathf.Clamp(h, 6, Height - 10);
+                    float mountAmp = type == 2 ? 48f : 30f;
+                    if (type == 2) mount = Mathf.Pow(Mathf.Clamp01(Fbm((x + mx) * 0.012f, (z + mz) * 0.012f, 3) * 1.8f - 0.5f), 1.3f);
+                    int h = Mathf.RoundToInt(22 + (hills - 0.5f) * 14f * Mathf.Lerp(0.3f, 1f, flat) + mount * mountAmp * flat);
+                    if (type == 1) h = 20;
+                    if (type == 3) h = Mathf.RoundToInt(22 + (hills - 0.5f) * 10f);
+                    h = Mathf.Clamp(h, 6, Height - 8);
                     heights[x, z] = h;
                     float moist = Mathf.PerlinNoise((x + oz) * 0.012f, (z + ox) * 0.012f);
-                    bool desert = moist < 0.33f && h < 30;
+                    bool desert = type == 3 || (type != 1 && type != 4 && moist < 0.33f && h < 30);
 
                     for (int y = 0; y <= h; y++)
                     {
@@ -299,6 +306,7 @@ namespace BlockForge.Voxel
                     int h = heights[x, z];
                     for (int y = 2; y < h - 4; y++)
                     {
+                        if (type == 1) break;
                         float n = (Mathf.PerlinNoise((x + ox) * 0.07f, (y + oz) * 0.09f) + Mathf.PerlinNoise((y + ox) * 0.09f, (z + oz) * 0.07f)
                                    + Mathf.PerlinNoise((x + mz) * 0.07f, (z + mx) * 0.07f)) / 3f;
                         if (n > 0.64f) { _blocks[Idx(x, y, z)] = 0; continue; }
@@ -320,7 +328,8 @@ namespace BlockForge.Voxel
                     int h = heights[x, z];
                     if (Get(x, h, z) != Block.Grass) continue;
                     float forest = Mathf.PerlinNoise((x + mx) * 0.03f, (z + oz) * 0.03f);
-                    if (rng.NextDouble() > (forest > 0.55f ? 0.035 : 0.006)) continue;
+                    double treeChance = type == 4 ? 0.06 : type == 1 ? 0.004 : (forest > 0.55f ? 0.035 : 0.006);
+                    if (rng.NextDouble() > treeChance) continue;
                     float dc = Vector2.Distance(new Vector2(x, z), new Vector2(SizeX / 2f, SizeZ / 2f));
                     if (dc < 5f) continue;
                     Tree(x, h + 1, z, 4 + rng.Next(3), rng);
@@ -371,9 +380,9 @@ namespace BlockForge.Voxel
         }
 
         // ───────────────────────── Sauvegarde ─────────────────────────
-        public void Save()
+        public void Save(bool force = false)
         {
-            if (!_changedSinceSave) return;
+            if (!_changedSinceSave && !force) return;
             try
             {
                 using (var fs = File.Create(SavePath))

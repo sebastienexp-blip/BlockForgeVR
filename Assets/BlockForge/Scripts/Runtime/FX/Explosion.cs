@@ -15,6 +15,7 @@ namespace BlockForge
 
         public static void Detonate(Vector3 pos, float radius, float power)
         {
+            Stats.Explosions++;
             FX.Explosion(pos, radius);
             Sfx.Play(Sfx.Explode, pos, 1f, Random.Range(0.85f, 1.05f));
             if (VoxelWorld.Instance != null) VoxelWorld.Instance.Blast(pos, radius * 0.75f);

@@ -1,0 +1,426 @@
+using System;
+using System.Collections.Generic;
+using BlockForge.Items;
+using BlockForge.Player;
+using BlockForge.Voxel;
+using UnityEngine;
+
+namespace BlockForge.UI
+{
+    /// <summary>
+    /// Menu principal en VR (bouton Menu de la manette gauche) : 10 onglets — Jeu, Déplacement, Mains &amp; combat,
+    /// Construction, Blocs, Créer, Graphismes, Audio, Monde, Infos. On vise au laser et on clique avec la gâchette.
+    /// </summary>
+    public sealed class GameMenu : MonoBehaviour
+    {
+        public static GameMenu Instance { get; private set; }
+        public static bool IsOpen => Instance != null && Instance._root.gameObject.activeSelf;
+
+        const float W = 1.02f, H = 0.74f;
+        const float RowH = 0.06f, RowTop = 0.215f;
+        const int RowsPerPage = 8;
+        const float LabelX = -0.255f, CtrlX = 0.27f;
+
+        Transform _root, _content;
+        readonly List<UIButton> _tabButtons = new List<UIButton>();
+        readonly List<Action> _refreshers = new List<Action>();
+        int _tab, _page;
+        TextMesh _title, _pageText;
+        UIButton _prev, _next;
+        float _nextRefresh;
+        readonly Dictionary<string, float> _confirm = new Dictionary<string, float>();
+
+        static readonly string[] Tabs = { "Jeu", "Déplacement", "Mains & combat", "Construction", "Blocs", "Créer", "Graphismes", "Audio", "Monde", "Infos" };
+
+        delegate void RowBuilder(Transform parent, float y);
+        readonly List<RowBuilder> _rows = new List<RowBuilder>();
+
+        public static GameMenu Create()
+        {
+            var go = new GameObject("GameMenu");
+            Instance = go.AddComponent<GameMenu>();
+            Instance.Build();
+            Instance._root.gameObject.SetActive(false);
+            var rig = VRRig.Instance;
+            UIPointer.Attach(rig.LeftHand);
+            UIPointer.Attach(rig.RightHand);
+            return Instance;
+        }
+
+        // ───────────────────────── Ouverture ─────────────────────────
+        void Update()
+        {
+            if (XRInput.Left.MenuDown) Toggle();
+            if (IsOpen && Time.unscaledTime > _nextRefresh)
+            {
+                _nextRefresh = Time.unscaledTime + 0.5f;
+                foreach (var r in _refreshers) r();
+            }
+        }
+
+        public void Toggle()
+        {
+            bool open = !IsOpen;
+            if (open)
+            {
+                var head = VRRig.Instance.Head;
+                var fwd = head.forward; fwd.y = 0f;
+                if (fwd.sqrMagnitude < 0.01f) fwd = VRRig.Instance.transform.forward;
+                fwd.Normalize();
+                _root.position = head.position + fwd * 0.8f - Vector3.up * 0.12f;
+                _root.rotation = Quaternion.LookRotation(fwd, Vector3.up) * Quaternion.Euler(8f, 0, 0);
+                _root.gameObject.SetActive(true);
+                ShowTab(_tab);
+                if (Settings.PauseInMenu) Time.timeScale = 0f;
+            }
+            else
+            {
+                _root.gameObject.SetActive(false);
+                Time.timeScale = Settings.TimeScale;
+            }
+            Sfx.Play(Sfx.Pop, VRRig.Instance.Head.position, 0.4f, open ? 1.2f : 0.9f);
+        }
+
+        // ───────────────────────── Construction du panneau ─────────────────────────
+        void Build()
+        {
+            _root = new GameObject("MenuRoot").transform;
+            _root.SetParent(transform, false);
+            VRUI.Quad(_root, "Fond", Vector2.zero, new Vector2(W, H), VRUI.Bg);
+            VRUI.Quad(_root, "Barre", new Vector2(0, H / 2f - 0.035f), new Vector2(W, 0.07f), VRUI.Panel, 0.5f);
+            VRUI.Quad(_root, "Liseré", new Vector2(0, H / 2f - 0.071f), new Vector2(W, 0.003f), VRUI.Accent, 0.6f);
+            VRUI.Label(_root, "BLOCKFORGE VR", new Vector2(-W / 2f + 0.03f, H / 2f - 0.035f), 0.0062f, VRUI.Accent);
+            _title = VRUI.Label(_root, "", new Vector2(-0.12f, H / 2f - 0.035f), 0.0055f, VRUI.Text);
+            VRUI.Button(_root, "Fermer", new Vector2(W / 2f - 0.075f, H / 2f - 0.035f), new Vector2(0.12f, 0.05f), Toggle, VRUI.Danger);
+
+            // Onglets
+            VRUI.Quad(_root, "Colonne", new Vector2(-W / 2f + 0.105f, -0.035f), new Vector2(0.21f, H - 0.07f), VRUI.Panel, 0.5f);
+            for (int i = 0; i < Tabs.Length; i++)
+            {
+                int idx = i;
+                var b = VRUI.Button(_root, Tabs[i], new Vector2(-W / 2f + 0.105f, 0.26f - i * 0.0585f), new Vector2(0.19f, 0.05f), () => ShowTab(idx), null, 0.0038f);
+                _tabButtons.Add(b);
+            }
+
+            _content = new GameObject("Contenu").transform;
+            _content.SetParent(_root, false);
+
+            _prev = VRUI.Button(_root, "< Page", new Vector2(0.18f, -0.325f), new Vector2(0.12f, 0.045f), () => { _page--; Rebuild(); }, null, 0.0036f);
+            _next = VRUI.Button(_root, "Page >", new Vector2(0.44f, -0.325f), new Vector2(0.12f, 0.045f), () => { _page++; Rebuild(); }, null, 0.0036f);
+            _pageText = VRUI.Label(_root, "", new Vector2(0.31f, -0.325f), 0.0036f, VRUI.TextDim, TextAnchor.MiddleCenter);
+        }
+
+        void ShowTab(int tab)
+        {
+            if (tab != _tab) _page = 0;
+            _tab = tab;
+            for (int i = 0; i < _tabButtons.Count; i++) _tabButtons[i].SetColor(i == tab ? VRUI.Accent : VRUI.Btn);
+            _title.text = Tabs[tab];
+            Rebuild();
+        }
+
+        void Rebuild()
+        {
+            foreach (Transform c in _content) Destroy(c.gameObject);
+            _refreshers.Clear();
+            _rows.Clear();
+            bool grid = false;
+            switch (_tab)
+            {
+                case 0: TabGame(); break;
+                case 1: TabMove(); break;
+                case 2: TabHands(); break;
+                case 3: TabBuild(); break;
+                case 4: TabBlocks(); grid = true; break;
+                case 5: TabSpawn(); grid = true; break;
+                case 6: TabGraphics(); break;
+                case 7: TabAudio(); break;
+                case 8: TabWorld(); break;
+                case 9: TabInfo(); grid = true; break;
+            }
+            int pages = Mathf.Max(1, Mathf.CeilToInt(_rows.Count / (float)RowsPerPage));
+            _page = Mathf.Clamp(_page, 0, pages - 1);
+            if (!grid)
+            {
+                for (int i = _page * RowsPerPage; i < Mathf.Min(_rows.Count, (_page + 1) * RowsPerPage); i++)
+                {
+                    float y = RowTop - (i - _page * RowsPerPage) * RowH;
+                    if (((i - _page * RowsPerPage) & 1) == 0)
+                        VRUI.Quad(_content, "Ligne", new Vector2(0.105f, y), new Vector2(0.79f, RowH - 0.004f), new Color(0.1f, 0.115f, 0.165f), 0.3f);
+                    _rows[i](_content, y);
+                }
+            }
+            bool multi = !grid && pages > 1;
+            _prev.gameObject.SetActive(multi && _page > 0);
+            _next.gameObject.SetActive(multi && _page < pages - 1);
+            _pageText.text = multi ? "Page " + (_page + 1) + " / " + pages : "";
+        }
+
+        // ───────────────────────── Types de lignes ─────────────────────────
+        void Toggle(string label, Func<bool> get, Action<bool> set, string hint = null)
+        {
+            _rows.Add((p, y) =>
+            {
+                RowLabel(p, label, hint, y);
+                UIButton b = null;
+                b = VRUI.Button(p, "", new Vector2(CtrlX + 0.12f, y), new Vector2(0.15f, 0.042f), () =>
+                {
+                    set(!get()); Settings.Notify(); Paint(b, get());
+                });
+                Paint(b, get());
+            });
+        }
+
+        static void Paint(UIButton b, bool on) { b.SetColor(on ? VRUI.On : VRUI.Off); b.SetLabel(on ? "OUI" : "NON"); }
+
+        void Slider(string label, float min, float max, float step, Func<float> get, Action<float> set, Func<float, string> fmt, string hint = null)
+        {
+            _rows.Add((p, y) =>
+            {
+                RowLabel(p, label, hint, y);
+                var val = VRUI.Label(p, fmt(get()), new Vector2(CtrlX + 0.19f, y), 0.0038f, VRUI.Text, TextAnchor.MiddleRight);
+                VRUI.Slider(p, new Vector2(CtrlX - 0.03f, y), 0.27f, min, max, step, get, v => { set(v); val.text = fmt(v); Settings.Notify(); });
+            });
+        }
+
+        void Choice(string label, string[] options, Func<int> get, Action<int> set, string hint = null)
+        {
+            _rows.Add((p, y) =>
+            {
+                RowLabel(p, label, hint, y);
+                var val = VRUI.Label(p, options[Mathf.Clamp(get(), 0, options.Length - 1)], new Vector2(CtrlX + 0.04f, y), 0.0038f, VRUI.Text, TextAnchor.MiddleCenter);
+                VRUI.Button(p, "<", new Vector2(CtrlX - 0.12f, y), new Vector2(0.05f, 0.042f), () =>
+                {
+                    set((get() - 1 + options.Length) % options.Length); val.text = options[get()]; Settings.Notify();
+                });
+                VRUI.Button(p, ">", new Vector2(CtrlX + 0.2f, y), new Vector2(0.05f, 0.042f), () =>
+                {
+                    set((get() + 1) % options.Length); val.text = options[get()]; Settings.Notify();
+                });
+            });
+        }
+
+        void ActionRow(string label, string button, Action act, bool danger = false, string hint = null)
+        {
+            _rows.Add((p, y) =>
+            {
+                RowLabel(p, label, hint, y);
+                UIButton b = null;
+                b = VRUI.Button(p, button, new Vector2(CtrlX + 0.04f, y), new Vector2(0.32f, 0.042f), () =>
+                {
+                    if (danger)
+                    {
+                        // Double clic de confirmation pour les actions irréversibles
+                        if (!_confirm.TryGetValue(label, out float t) || Time.unscaledTime - t > 3f)
+                        {
+                            _confirm[label] = Time.unscaledTime;
+                            b.SetLabel("Confirmer ?"); b.SetColor(new Color(0.85f, 0.45f, 0.1f));
+                            return;
+                        }
+                        _confirm.Remove(label);
+                        b.SetLabel(button); b.SetColor(VRUI.Danger);
+                    }
+                    act();
+                }, danger ? VRUI.Danger : VRUI.Btn, 0.0036f);
+            });
+        }
+
+        static void RowLabel(Transform p, string label, string hint, float y)
+        {
+            if (string.IsNullOrEmpty(hint)) VRUI.Label(p, label, new Vector2(LabelX, y), 0.0042f, VRUI.Text);
+            else
+            {
+                VRUI.Label(p, label, new Vector2(LabelX, y + 0.009f), 0.0042f, VRUI.Text);
+                VRUI.Label(p, hint, new Vector2(LabelX, y - 0.015f), 0.0027f, VRUI.TextDim);
+            }
+        }
+
+        static string Pct(float v) => Mathf.RoundToInt(v * 100f) + " %";
+        static string X(float v) => "x" + v.ToString("0.0#");
+        static string M(float v) => v.ToString("0.#") + " m";
+
+        // ───────────────────────── Onglets ─────────────────────────
+        void TabGame()
+        {
+            Choice("Difficulté", Settings.DifficultyNames, () => Settings.Difficulty, v => Settings.Difficulty = v, "Force et vie des ennemis");
+            Toggle("Invincible", () => Settings.Invincible, v => Settings.Invincible = v, "Ne prend plus aucun dégât");
+            Toggle("Les ennemis attaquent", () => Settings.EnemiesAttack, v => Settings.EnemiesAttack = v);
+            Choice("Apparition auto d'ennemis", Settings.AutoSpawnNames, () => Settings.AutoSpawn, v => Settings.AutoSpawn = v, "Deux fois plus la nuit");
+            Slider("Vitesse du temps (ralenti)", 0.1f, 1f, 0.05f, () => Settings.TimeScale, v => Settings.TimeScale = v, Pct, "Effet « bullet time »");
+            Slider("Gravité", 0.1f, 2f, 0.05f, () => Settings.Gravity, v => Settings.Gravity = v, X, "0,16 = Lune");
+            Slider("Objets maximum", 20f, 150f, 5f, () => Settings.MaxObjects, v => Settings.MaxObjects = Mathf.RoundToInt(v), v => Mathf.RoundToInt(v).ToString(), "Les plus anciens disparaissent");
+            Toggle("Pause quand le menu est ouvert", () => Settings.PauseInMenu, v => Settings.PauseInMenu = v);
+            ActionRow("Ennemis", "Éliminer tous", () => Sandbox.Instance.KillAllEnemies());
+            ActionRow("Objets créés", "Tout supprimer", () => Sandbox.Instance.ClearSpawned(), true);
+            ActionRow("Santé", "Soigner", () => VRRig.Instance.Heal());
+        }
+
+        void TabMove()
+        {
+            Slider("Vitesse de marche", 1f, 7f, 0.1f, () => Settings.MoveSpeed, v => Settings.MoveSpeed = v, v => v.ToString("0.0") + " m/s");
+            Slider("Course (clic joystick)", 1.2f, 3f, 0.05f, () => Settings.SprintMult, v => Settings.SprintMult = v, X);
+            Toggle("Rotation fluide", () => Settings.SmoothTurn, v => Settings.SmoothTurn = v, "Sinon : rotation par crans");
+            Choice("Angle des crans", Array.ConvertAll(Settings.SnapAngles, a => a + "°"), () => Math.Max(0, Array.IndexOf(Settings.SnapAngles, Settings.SnapAngle)), v => Settings.SnapAngle = Settings.SnapAngles[v]);
+            Slider("Vitesse de rotation fluide", 30f, 360f, 10f, () => Settings.TurnSpeed, v => Settings.TurnSpeed = v, v => Mathf.RoundToInt(v) + "°/s");
+            Toggle("Direction du regard", () => Settings.HeadRelativeMove, v => Settings.HeadRelativeMove = v, "Sinon : direction de la main gauche");
+            Toggle("Saut automatique", () => Settings.AutoJump, v => Settings.AutoJump = v, "Monte seul les marches d'un bloc");
+            Slider("Puissance du saut", 0.5f, 2.5f, 0.05f, () => Settings.JumpPower, v => Settings.JumpPower = v, X);
+            Choice("Vignette de confort", Settings.VignetteNames, () => Settings.Vignette, v => Settings.Vignette = v, "Assombrit les bords en mouvement");
+            Toggle("Mode assis", () => Settings.Seated, v => Settings.Seated = v, "Ajoute 50 cm de hauteur");
+            Slider("Ajuster la taille", -0.6f, 0.6f, 0.02f, () => Settings.HeightOffset, v => Settings.HeightOffset = v, v => (v >= 0 ? "+" : "") + Mathf.RoundToInt(v * 100f) + " cm");
+            Toggle("Bruits de pas", () => Settings.Footsteps, v => Settings.Footsteps = v);
+        }
+
+        void TabHands()
+        {
+            Slider("Force des mains", 0.3f, 3f, 0.05f, () => Settings.HandStrength, v => Settings.HandStrength = v, X, "Rapidité à suivre les manettes");
+            Toggle("Poids des objets ressenti", () => Settings.HeavyFeel, v => Settings.HeavyFeel = v, "Les objets lourds traînent");
+            Slider("Puissance de lancer", 0.5f, 4f, 0.05f, () => Settings.ThrowPower, v => Settings.ThrowPower = v, X);
+            Slider("Portée de saisie", 0.06f, 0.25f, 0.01f, () => Settings.GrabRadius, v => Settings.GrabRadius = v, v => Mathf.RoundToInt(v * 100f) + " cm");
+            Toggle("Escalade", () => Settings.Climbing, v => Settings.Climbing = v, "S'agripper aux blocs avec le grip");
+            Slider("Vibrations", 0f, 1f, 0.05f, () => Settings.Haptics, v => Settings.Haptics = v, Pct);
+            Slider("Dégâts des armes", 0.25f, 5f, 0.05f, () => Settings.WeaponDamage, v => Settings.WeaponDamage = v, X);
+            Toggle("Démembrement", () => Settings.Dismember, v => Settings.Dismember = v, "Les lames tranchent les membres");
+            Choice("Style des mains", Settings.HandNames, () => Settings.HandStyle, v => Settings.HandStyle = v);
+        }
+
+        void TabBuild()
+        {
+            Slider("Portée du laser", 3f, 20f, 0.5f, () => Settings.LaserRange, v => Settings.LaserRange = v, M);
+            Toggle("Aperçu du bloc", () => Settings.ShowGhost, v => Settings.ShowGhost = v, "Cube fantôme avant de poser");
+            Toggle("Retirer au laser (gauche)", () => Settings.LaserBreak, v => Settings.LaserBreak = v);
+            Slider("Force de minage", 0.25f, 6f, 0.05f, () => Settings.MiningPower, v => Settings.MiningPower = v, X, "Coups de poing et outils");
+            Toggle("Éclats en cassant", () => Settings.BreakEffects, v => Settings.BreakEffects = v);
+            ActionRow("Bloc en main", Blocks.Get(Sandbox.SelectedBlock).Name, () => ShowTab(4), false, "Choisir dans l'onglet Blocs");
+        }
+
+        void TabBlocks()
+        {
+            const int cols = 7;
+            var pal = Blocks.Palette;
+            for (int i = 0; i < pal.Length; i++)
+            {
+                int idx = i;
+                int cx = i % cols, cy = i / cols;
+                var pos = new Vector2(-0.235f + cx * 0.113f, 0.19f - cy * 0.16f);
+                var b = VRUI.Button(_content, "", pos, new Vector2(0.105f, 0.15f), () => { Sandbox.Instance.SelectBlock(idx); Rebuild(); },
+                    Sandbox.SelectedBlock == pal[i] ? VRUI.Accent : VRUI.Btn);
+                b.Text.transform.localPosition = new Vector3(0, -0.055f, -2f * VRUI.Z);
+                b.Text.characterSize = 0.0028f;
+                b.Text.text = Blocks.Get(pal[i]).Name;
+                var pv = new GameObject("Apercu");
+                pv.layer = Layers.UI;
+                pv.transform.SetParent(b.transform, false);
+                pv.transform.localPosition = new Vector3(0, 0.012f, -0.03f);
+                pv.transform.localRotation = Quaternion.Euler(-25f, 45f, 0f);
+                pv.transform.localScale = Vector3.one * 0.05f;
+                pv.AddComponent<MeshFilter>().sharedMesh = BlockMesh.Get(pal[i]);
+                var mr = pv.AddComponent<MeshRenderer>();
+                mr.sharedMaterial = Mats.Voxel(TextureAtlas.Build());
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            VRUI.Label(_content, "Clique sur un bloc pour le prendre en main (ou bouton B en jeu).", new Vector2(-0.285f, -0.31f), 0.0032f, VRUI.TextDim);
+        }
+
+        void TabSpawn()
+        {
+            var names = Sandbox.SpawnNames;
+            const int cols = 4;
+            for (int i = 0; i < names.Length; i++)
+            {
+                int idx = i;
+                int cx = i % cols, cy = i / cols;
+                bool enemy = i >= (int)ItemKind.Count;
+                var pos = new Vector2(-0.19f + cx * 0.195f, 0.2f - cy * 0.075f);
+                VRUI.Button(_content, names[i], pos, new Vector2(0.185f, 0.065f), () => Sandbox.Instance.Spawn(idx),
+                    enemy ? new Color(0.45f, 0.2f, 0.25f) : VRUI.Btn, 0.004f);
+            }
+            float y = 0.2f - Mathf.CeilToInt(names.Length / (float)cols) * 0.075f - 0.02f;
+            VRUI.Button(_content, "Supprimer tous les objets", new Vector2(-0.1f, y), new Vector2(0.36f, 0.055f), () => Sandbox.Instance.ClearSpawned(), VRUI.Danger, 0.0036f);
+            VRUI.Button(_content, "Éliminer les ennemis", new Vector2(0.3f, y), new Vector2(0.36f, 0.055f), () => Sandbox.Instance.KillAllEnemies(), VRUI.Danger, 0.0036f);
+            VRUI.Label(_content, "Les objets apparaissent devant toi. En jeu : Y = choisir, X = créer.", new Vector2(-0.285f, y - 0.06f), 0.0032f, VRUI.TextDim);
+        }
+
+        void TabGraphics()
+        {
+            Slider("Résolution de rendu", 0.7f, 1.5f, 0.05f, () => Settings.RenderScale, v => Settings.RenderScale = v, Pct, "Plus haut = plus net, moins fluide");
+            Choice("Anticrénelage (MSAA)", new[] { "Non", "2x", "4x" }, () => Math.Max(0, Array.IndexOf(Settings.MsaaValues, Settings.Msaa)), v => Settings.Msaa = Settings.MsaaValues[v]);
+            Choice("Ombres", new[] { "Non", "Oui" }, () => Settings.Shadows, v => Settings.Shadows = v);
+            Slider("Distance d'affichage", 40f, 200f, 5f, () => Settings.FogDistance, v => Settings.FogDistance = v, v => Mathf.RoundToInt(v) + " m", "Distance du brouillard");
+            Slider("Particules", 0f, 2f, 0.1f, () => Settings.Particles, v => Settings.Particles = v, Pct);
+            Toggle("Cycle jour / nuit", () => Settings.DayCycle, v => Settings.DayCycle = v);
+            Slider("Durée d'une journée", 2f, 60f, 1f, () => Settings.DayMinutes, v => Settings.DayMinutes = v, v => Mathf.RoundToInt(v) + " min");
+            Slider("Heure", 0f, 24f, 0.25f, () => Settings.TimeOfDay, v => Settings.TimeOfDay = v, v => Mathf.FloorToInt(v).ToString("00") + "h" + Mathf.RoundToInt((v % 1f) * 60f).ToString("00"));
+            Toggle("Montre au poignet", () => Settings.ShowWrist, v => Settings.ShowWrist = v);
+            Toggle("Compteur d'images (FPS)", () => Settings.ShowFps, v => Settings.ShowFps = v, "Affiché sur la montre");
+            Toggle("Panneau d'aide", () => Settings.ShowSign, v => Settings.ShowSign = v);
+        }
+
+        void TabAudio()
+        {
+            Slider("Volume général", 0f, 1f, 0.05f, () => Settings.MasterVolume, v => Settings.MasterVolume = v, Pct);
+            Slider("Effets sonores", 0f, 1f, 0.05f, () => Settings.SfxVolume, v => Settings.SfxVolume = v, Pct);
+            Slider("Ambiance (vent, oiseaux)", 0f, 1f, 0.05f, () => Settings.AmbienceVolume, v => Settings.AmbienceVolume = v, Pct);
+            Toggle("Bruits de pas", () => Settings.Footsteps, v => Settings.Footsteps = v);
+            ActionRow("Tester le son", "Jouer", () => Sfx.Play(Sfx.HitMetal, VRRig.Instance.Head.position + VRRig.Instance.Head.forward, 1f, 1f));
+        }
+
+        void TabWorld()
+        {
+            Choice("Type du prochain monde", Settings.WorldNames, () => Settings.WorldType, v => Settings.WorldType = v);
+            ActionRow("Nouveau monde", "Créer", () => { VoxelWorld.Instance.Regenerate(); Sandbox.Instance.ClearSpawned(); VRRig.Instance.Respawn(); Sandbox.Instance.RebuildStart(); Toggle(); }, true, "Efface le monde actuel");
+            ActionRow("Sauvegarde", "Sauvegarder", () => { VoxelWorld.Instance.Save(true); Stats.Save(); }, false, "Automatique en quittant");
+            ActionRow("Point de départ", "Y retourner", () => { VRRig.Instance.Respawn(); Toggle(); });
+            ActionRow("Armurerie de départ", "Refaire apparaître", () => Sandbox.Instance.RebuildStart());
+            ActionRow("Options", "Tout réinitialiser", () => { Settings.ResetAll(); Rebuild(); }, true);
+            ActionRow("Statistiques", "Remettre à zéro", () => { Stats.BlocksBroken = Stats.BlocksPlaced = Stats.Kills = Stats.ItemsSpawned = Stats.Explosions = Stats.Deaths = 0; Stats.PlaySeconds = 0f; Stats.Save(); }, true);
+        }
+
+        void TabInfo()
+        {
+            var t = VRUI.Label(_content, "", new Vector2(-0.285f, 0.22f), 0.0038f, VRUI.Text, TextAnchor.UpperLeft);
+            var help = VRUI.Label(_content,
+                "COMMANDES\n" +
+                "Joystick G : marcher (clic = courir)\n" +
+                "Joystick D : tourner   A : sauter\n" +
+                "Grip : attraper / grimper\n" +
+                "Gâchette main vide :\n  D = poser, G = retirer\n" +
+                "B : bloc suivant\n" +
+                "Y : choisir objet   X : créer\n" +
+                "Gâchette en tenant : utiliser\n" +
+                "Menu (G) : ce menu",
+                new Vector2(0.14f, 0.22f), 0.0034f, VRUI.TextDim, TextAnchor.UpperLeft);
+            Action refresh = () =>
+            {
+                int s = Mathf.FloorToInt(Stats.PlaySeconds);
+                t.text =
+                    "BlockForge VR  v" + Application.version + "\n\n" +
+                    "Images/s : " + Mathf.RoundToInt(FpsCounter.Fps) + "\n" +
+                    "Graine du monde : " + VoxelWorld.Instance.Seed + "\n" +
+                    "Objets en jeu : " + Sandbox.Instance.SpawnedCount + "\n" +
+                    "Ennemis en vie : " + Sandbox.Instance.AliveEnemies + "\n\n" +
+                    "STATISTIQUES\n" +
+                    "Temps de jeu : " + (s / 3600) + "h" + (s / 60 % 60).ToString("00") + "\n" +
+                    "Blocs cassés : " + Stats.BlocksBroken + "\n" +
+                    "Blocs posés : " + Stats.BlocksPlaced + "\n" +
+                    "Ennemis vaincus : " + Stats.Kills + "\n" +
+                    "Objets créés : " + Stats.ItemsSpawned + "\n" +
+                    "Explosions : " + Stats.Explosions + "\n" +
+                    "Morts : " + Stats.Deaths;
+            };
+            refresh();
+            _refreshers.Add(refresh);
+        }
+    }
+
+    /// <summary>Mesure des images par seconde (lissée).</summary>
+    public sealed class FpsCounter : MonoBehaviour
+    {
+        public static float Fps = 72f;
+        void Update()
+        {
+            float dt = Time.unscaledDeltaTime;
+            if (dt > 0f) Fps = Mathf.Lerp(Fps, 1f / dt, 0.05f);
+        }
+    }
+}

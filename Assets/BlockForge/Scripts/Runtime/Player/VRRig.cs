@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using BlockForge.UI;
 using BlockForge.Voxel;
 using UnityEngine;
 
@@ -19,7 +20,7 @@ namespace BlockForge.Player
         public float Health { get; private set; } = 100f;
         public bool Grounded => _cc.isGrounded;
 
-        const float MoveSpeed = 3.2f, SprintSpeed = 5.6f, Gravity = 22f, JumpSpeed = 7.4f, SnapAngle = 45f;
+        const float Gravity = 22f, JumpSpeed = 7.4f;
 
         CharacterController _cc;
         float _vy;
@@ -27,7 +28,6 @@ namespace BlockForge.Player
         bool _snapReady = true;
         bool _sprint;
         float _lastHurt = -10f;
-        float _menuHold;
         float _stepTimer;
         Material _flashMat;
         float _flash;
@@ -96,7 +96,8 @@ namespace BlockForge.Player
         void OnDestroy() => Application.onBeforeRender -= OnBeforeRender;
 
         /// <summary>Position d'une pose de l'espace de suivi (casque/manettes) dans le monde.</summary>
-        public Vector3 TrackingToWorld(Vector3 local) => transform.TransformPoint(local + Vector3.up * _yOffset);
+        public Vector3 TrackingToWorld(Vector3 local) => transform.TransformPoint(local + Vector3.up * TotalYOffset);
+        float TotalYOffset => _yOffset + Settings.HeightOffset + (Settings.Seated ? 0.5f : 0f);
         public Quaternion TrackingToWorld(Quaternion local) => transform.rotation * local;
 
         // Si le casque ne donne pas l'origine « sol » (tête près de 0 m), on ajoute une hauteur debout par défaut.
@@ -112,7 +113,7 @@ namespace BlockForge.Player
         void ApplyHead()
         {
             if (!XRInput.HeadTracked) return;
-            Head.localPosition = XRInput.HeadPosition + Vector3.up * _yOffset;
+            Head.localPosition = XRInput.HeadPosition + Vector3.up * TotalYOffset;
             Head.localRotation = XRInput.HeadRotation;
         }
 
@@ -139,10 +140,21 @@ namespace BlockForge.Player
 
             // Rotation par crans (joystick droit)
             float sx = R.Stick.x;
-            if (_snapReady && Mathf.Abs(sx) > 0.7f)
+            _turning = 0f;
+            if (Settings.SmoothTurn)
+            {
+                if (Mathf.Abs(sx) > 0.2f)
+                {
+                    float a = sx * Settings.TurnSpeed * Time.unscaledDeltaTime;
+                    transform.RotateAround(Head.position, Vector3.up, a);
+                    Physics.SyncTransforms();
+                    _turning = Mathf.Abs(sx);
+                }
+            }
+            else if (_snapReady && Mathf.Abs(sx) > 0.7f)
             {
                 _snapReady = false;
-                transform.RotateAround(Head.position, Vector3.up, Mathf.Sign(sx) * SnapAngle);
+                transform.RotateAround(Head.position, Vector3.up, Mathf.Sign(sx) * Settings.SnapAngle);
                 Physics.SyncTransforms();
                 LeftHand.Teleport(); RightHand.Teleport();
             }
@@ -177,23 +189,27 @@ namespace BlockForge.Player
             var stick = L.Stick;
             if (L.StickClickDown) _sprint = !_sprint;
             if (stick.sqrMagnitude < 0.02f) _sprint = false;
-            var fwd = Head.forward; fwd.y = 0; fwd = fwd.sqrMagnitude > 1e-4f ? fwd.normalized : transform.forward;
+            var fwd = Settings.HeadRelativeMove ? Head.forward : TrackingToWorld(L.Rotation) * Vector3.forward;
+            fwd.y = 0; fwd = fwd.sqrMagnitude > 1e-4f ? fwd.normalized : transform.forward;
             var right = Vector3.Cross(Vector3.up, fwd);
-            move = (fwd * stick.y + right * stick.x) * (_sprint ? SprintSpeed : MoveSpeed);
+            move = (fwd * stick.y + right * stick.x) * Settings.MoveSpeed * (_sprint ? Settings.SprintMult : 1f);
+            if (GameMenu.IsOpen) move = Vector3.zero;
+            MoveAmount = move.magnitude / Mathf.Max(0.1f, Settings.MoveSpeed);
 
             // Saut (A) et saut automatique sur une marche
             if (_cc.isGrounded)
             {
                 if (_vy < 0f) _vy = -2f;
-                if (R.PrimaryDown) _vy = JumpSpeed;
-                else if (move.sqrMagnitude > 0.5f && StepAhead(move)) _vy = JumpSpeed * 0.82f;
+                float jump = JumpSpeed * Mathf.Sqrt(Mathf.Max(0.05f, Settings.JumpPower * Settings.Gravity));
+                if (R.PrimaryDown && !GameMenu.IsOpen) _vy = jump;
+                else if (Settings.AutoJump && move.sqrMagnitude > 0.5f && StepAhead(move)) _vy = Mathf.Max(jump * 0.82f, JumpSpeed * 0.82f * Mathf.Sqrt(Settings.Gravity));
                 if (move.sqrMagnitude > 0.5f)
                 {
                     _stepTimer -= dt * (_sprint ? 1.6f : 1f);
-                    if (_stepTimer <= 0f) { _stepTimer = 0.42f; Sfx.Play(Sfx.Step, transform.position, 0.35f, Random.Range(0.8f, 1.2f)); }
+                    if (_stepTimer <= 0f) { _stepTimer = 0.42f; if (Settings.Footsteps) Sfx.Play(Sfx.Step, transform.position, 0.35f, Random.Range(0.8f, 1.2f)); }
                 }
             }
-            _vy -= Gravity * dt;
+            _vy -= Gravity * Settings.Gravity * dt;
             _knock = Vector3.MoveTowards(_knock, Vector3.zero, (_cc.isGrounded ? 18f : 3f) * dt);
             _cc.Move((move + _knock + Vector3.up * _vy) * dt);
             if ((_cc.collisionFlags & CollisionFlags.Above) != 0 && _vy > 0f) _vy = 0f;
@@ -214,22 +230,14 @@ namespace BlockForge.Player
                 _flashMat.SetColor("_BaseColor", new Color(0.8f, 0f, 0f, _flash * 0.55f));
             }
 
-            // Bouton menu gauche maintenu 3 s : nouveau monde
-            if (XRInput.Left.Menu)
-            {
-                _menuHold += dt;
-                if (_menuHold > 3f)
-                {
-                    _menuHold = -999f;
-                    VoxelWorld.Instance.Regenerate();
-                    Sandbox.Instance?.ClearSpawned();
-                    Respawn();
-                }
-            }
-            else _menuHold = 0f;
         }
 
-        public float MenuHoldProgress => Mathf.Clamp01(_menuHold / 3f);
+        /// <summary>0 = immobile, 1 = vitesse de marche (pour la vignette de confort).</summary>
+        public float MoveAmount { get; private set; }
+        public float TurnAmount => _turning;
+        float _turning;
+
+        public void Heal() { Health = 100f; _flash = 0f; }
 
         bool StepAhead(Vector3 move)
         {
@@ -246,13 +254,13 @@ namespace BlockForge.Player
 
         public void Damage(float amount)
         {
-            if (amount <= 0f) return;
+            if (amount <= 0f || Settings.Invincible) return;
             Health -= amount;
             _lastHurt = Time.time;
             _flash = Mathf.Clamp01(_flash + amount / 30f);
             Sfx.Play(Sfx.Hurt, Head.position, 0.8f, Random.Range(0.9f, 1.1f));
             XRInput.Left.Haptic(0.8f, 0.15f); XRInput.Right.Haptic(0.8f, 0.15f);
-            if (Health <= 0f) Respawn();
+            if (Health <= 0f) { Stats.Deaths++; Respawn(); }
         }
 
         public void Knockback(Vector3 v)

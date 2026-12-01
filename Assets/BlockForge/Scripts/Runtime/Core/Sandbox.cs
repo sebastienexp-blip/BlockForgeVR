@@ -18,7 +18,6 @@ namespace BlockForge
 
         static int _blockIndex;
         static readonly List<GameObject> Spawned = new List<GameObject>();
-        const int MaxSpawned = 70;
 
         public int SpawnIndex { get; private set; }
         public int Kills { get; private set; }
@@ -47,7 +46,7 @@ namespace BlockForge
         {
             Spawned.RemoveAll(g => g == null);
             Spawned.Add(go);
-            while (Spawned.Count > MaxSpawned)
+            while (Spawned.Count > Settings.MaxObjects)
             {
                 var old = Spawned[0];
                 Spawned.RemoveAt(0);
@@ -63,8 +62,56 @@ namespace BlockForge
 
         public void OnEnemyKilled() => Kills++;
 
+        public int SpawnedCount { get { Spawned.RemoveAll(g => g == null); return Spawned.Count; } }
+        public int AliveEnemies { get { int n = 0; foreach (var e in RagdollEnemy.All) if (e != null && e.Alive && e.Kind != EnemyKind.Dummy) n++; return n; } }
+
+        public void SelectBlock(int index) => _blockIndex = Mathf.Clamp(index, 0, Blocks.Palette.Length - 1);
+
+        public void Spawn(int index)
+        {
+            SpawnIndex = Mathf.Clamp(index, 0, SpawnNames.Length - 1);
+            SpawnSelected();
+        }
+
+        public void KillAllEnemies()
+        {
+            foreach (var e in RagdollEnemy.All.ToArray()) if (e != null) e.Kill();
+        }
+
+        /// <summary>Refait apparaître l'armurerie et le mannequin près du point de départ.</summary>
+        public void RebuildStart()
+        {
+            var spawn = VoxelWorld.Instance.SpawnPoint();
+            BuildArmory(spawn, Vector3.forward);
+        }
+
+        float _nextAutoSpawn = 20f;
+
+        /// <summary>Apparition automatique d'ennemis (réglage « Apparition auto »), deux fois plus la nuit.</summary>
+        void AutoSpawn()
+        {
+            if (Settings.AutoSpawn <= 0) return;
+            _nextAutoSpawn -= Time.deltaTime * (EnvironmentController.IsNight ? 2f : 1f);
+            if (_nextAutoSpawn > 0f) return;
+            float[] delays = { 0f, 40f, 20f, 8f };
+            int[] caps = { 0, 3, 6, 14 };
+            _nextAutoSpawn = delays[Settings.AutoSpawn] * Random.Range(0.7f, 1.3f);
+            if (AliveEnemies >= caps[Settings.AutoSpawn]) return;
+            var rig = VRRig.Instance;
+            var w = VoxelWorld.Instance;
+            var dir = Quaternion.Euler(0, Random.Range(0f, 360f), 0) * Vector3.forward;
+            var p = rig.Head.position + dir * Random.Range(12f, 20f);
+            int x = Mathf.Clamp(Mathf.FloorToInt(p.x), 1, VoxelWorld.SizeX - 2), z = Mathf.Clamp(Mathf.FloorToInt(p.z), 1, VoxelWorld.SizeZ - 2);
+            var feet = new Vector3(x + 0.5f, w.SurfaceY(x, z) + 0.05f, z + 0.5f);
+            var kind = Random.value < (Settings.Difficulty >= 2 ? 0.25f : 0.1f) ? EnemyKind.Golem : EnemyKind.Zombie;
+            RagdollEnemy.Spawn(kind, feet, Quaternion.LookRotation(-dir).eulerAngles.y);
+            FX.Poof(feet + Vector3.up, new Color(0.4f, 0.4f, 0.4f), 20);
+        }
+
         void Update()
         {
+            AutoSpawn();
+            if (UI.GameMenu.IsOpen) return;
             var L = XRInput.Left; var R = XRInput.Right;
             if (R.SecondaryDown)
             {
@@ -106,6 +153,7 @@ namespace BlockForge
             }
             Sfx.Play(Sfx.Pop, rig.Head.position + fwd, 0.6f, 0.9f);
             XRInput.Left.Haptic(0.4f, 0.05f);
+            Stats.ItemsSpawned++;
         }
 
         /// <summary>Armurerie de départ : quelques objets posés devant le joueur + un mannequin d'entraînement.</summary>

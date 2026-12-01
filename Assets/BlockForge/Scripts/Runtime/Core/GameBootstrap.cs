@@ -12,6 +12,8 @@ namespace BlockForge
         {
             if (Object.FindFirstObjectByType<VoxelWorld>() != null) return;
 
+            Settings.Load();
+            Stats.Load();
             Time.fixedDeltaTime = 1f / 90f;
             Physics.defaultSolverIterations = 8;
             Physics.defaultSolverVelocityIterations = 2;
@@ -48,13 +50,16 @@ namespace BlockForge
             var rig = VRRig.Create(spawn);
             if (sky == null) { rig.Cam.clearFlags = CameraClearFlags.SolidColor; rig.Cam.backgroundColor = RenderSettings.fogColor; }
             WristDisplay.Attach(rig.LeftHand);
+            ComfortVignette.Attach(rig);
             var sandbox = Sandbox.Create();
             sandbox.BuildArmory(spawn, Vector3.forward);
-            HelpSign(spawn + new Vector3(-2.2f, 0f, 2.2f), world);
+            var sign = HelpSign(spawn + new Vector3(-2.2f, 0f, 2.2f), world);
+            UI.GameMenu.Create();
+            EnvironmentController.Create(sun, sky, sign);
         }
 
         /// <summary>Panneau d'aide planté près du point de départ.</summary>
-        static void HelpSign(Vector3 pos, VoxelWorld world)
+        static GameObject HelpSign(Vector3 pos, VoxelWorld world)
         {
             int x = Mathf.FloorToInt(pos.x), z = Mathf.FloorToInt(pos.z);
             pos.y = world.SurfaceY(x, z);
@@ -89,7 +94,8 @@ namespace BlockForge
                 "Y : choisir objet/ennemi   X : créer\n" +
                 "Gâchette en tenant : utiliser (TNT…)\n" +
                 "Frappe les blocs pour les casser !\n" +
-                "Menu G (3 s) : nouveau monde";
+                "Bouton Menu (G) : menu et options";
+            return root;
         }
     }
 }

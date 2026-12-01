@@ -11,6 +11,7 @@ namespace BlockForge.Player
         Transform _panel;
         Block _shown = Block.Air;
         string _last;
+        GameObject _bgGo;
 
         public static Font UiFont
         {
@@ -57,6 +58,7 @@ namespace BlockForge.Player
             bg.transform.localPosition = new Vector3(0.02f, 0f, 0.002f);
             bg.transform.localScale = new Vector3(0.27f, 0.072f, 1f);
             bg.GetComponent<Renderer>().sharedMaterial = Mats.Transparent(new Color(0.05f, 0.06f, 0.1f, 0.75f));
+            w._bgGo = bg;
 
             w._text = MakeText(root.transform, "Text", 0.0022f, Color.white, TextAnchor.MiddleLeft);
             w._text.transform.localPosition = new Vector3(-0.083f, 0f, 0f);
@@ -76,6 +78,9 @@ namespace BlockForge.Player
         {
             var rig = VRRig.Instance;
             if (rig == null) return;
+            bool show = Settings.ShowWrist;
+            if (_bgGo.activeSelf != show) { _bgGo.SetActive(show); _text.gameObject.SetActive(show); _preview.gameObject.SetActive(show); }
+            if (!show) return;
             // Le panneau se tourne vers les yeux
             var toEye = rig.Head.position - _panel.position;
             if (toEye.sqrMagnitude > 0.0001f) _panel.rotation = Quaternion.LookRotation(-toEye.normalized, Vector3.up);
@@ -87,9 +92,9 @@ namespace BlockForge.Player
             var sb = Sandbox.Instance;
             string txt = "Bloc : " + Blocks.Get(b).Name + "   [B]\n" +
                          "Créer : " + (sb != null ? sb.SpawnName : "-") + "   [Y] [X]\n" +
-                         "Vie " + Mathf.CeilToInt(rig.Health) + "    Vaincus " + (sb != null ? sb.Kills : 0);
-            float hold = rig.MenuHoldProgress;
-            if (hold > 0.02f) txt = "Nouveau monde… " + Mathf.CeilToInt(3f - hold * 3f) + " s\n(relâcher pour annuler)";
+                         "Vie " + Mathf.CeilToInt(rig.Health) + "   Vaincus " + (sb != null ? sb.Kills : 0) + "   [Menu]";
+            if (Settings.ShowFps) txt += "    " + Mathf.RoundToInt(UI.FpsCounter.Fps) + " i/s";
+            if (Settings.Invincible) txt += "  (invincible)";
             if (txt != _last) { _last = txt; _text.text = txt; }
         }
     }

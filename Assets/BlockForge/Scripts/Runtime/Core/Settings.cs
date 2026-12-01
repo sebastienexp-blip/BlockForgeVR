@@ -1,0 +1,178 @@
+using System;
+using UnityEngine;
+
+namespace BlockForge
+{
+    /// <summary>Tous les réglages du jeu, sauvegardés automatiquement (PlayerPrefs).</summary>
+    public static class Settings
+    {
+        public static event Action Changed;
+
+        // ── Jeu
+        public static bool Invincible;
+        public static int Difficulty = 1;          // 0 facile, 1 normal, 2 difficile, 3 cauchemar
+        public static int AutoSpawn = 0;           // 0 aucun, 1 peu, 2 normal, 3 horde
+        public static float TimeScale = 1f;        // ralenti
+        public static float Gravity = 1f;
+        public static int MaxObjects = 70;
+        public static bool PauseInMenu;
+        public static bool EnemiesAttack = true;
+
+        // ── Déplacement
+        public static float MoveSpeed = 3.2f;
+        public static float SprintMult = 1.75f;
+        public static bool SmoothTurn;
+        public static int SnapAngle = 45;
+        public static float TurnSpeed = 120f;
+        public static bool AutoJump = true;
+        public static float JumpPower = 1f;
+        public static int Vignette = 1;            // 0 non, 1 légère, 2 forte
+        public static float HeightOffset;
+        public static bool Seated;
+        public static bool HeadRelativeMove = true;
+        public static bool Footsteps = true;
+
+        // ── Mains & combat
+        public static float HandStrength = 1f;
+        public static bool HeavyFeel = true;
+        public static float ThrowPower = 1.25f;
+        public static float Haptics = 1f;
+        public static bool Climbing = true;
+        public static float WeaponDamage = 1f;
+        public static bool Dismember = true;
+        public static int HandStyle;               // 0 peau, 1 gants, 2 robot, 3 or
+        public static float GrabRadius = 0.11f;
+
+        // ── Construction
+        public static float LaserRange = 9f;
+        public static bool ShowGhost = true;
+        public static bool LaserBreak = true;
+        public static float MiningPower = 1f;
+        public static bool BreakEffects = true;
+
+        // ── Graphismes
+        public static float RenderScale = 1f;
+        public static int Shadows = 1;             // 0 non, 1 oui
+        public static float FogDistance = 120f;
+        public static float Particles = 1f;
+        public static bool DayCycle;
+        public static float DayMinutes = 12f;
+        public static float TimeOfDay = 11f;       // heures
+        public static int Msaa = 4;
+        public static bool ShowFps;
+        public static bool ShowWrist = true;
+        public static bool ShowSign = true;
+
+        // ── Audio
+        public static float MasterVolume = 1f;
+        public static float SfxVolume = 1f;
+        public static float AmbienceVolume = 0.5f;
+
+        // ── Monde
+        public static int WorldType;               // 0 normal, 1 plat, 2 montagnes, 3 désert, 4 forêt
+
+        public static readonly string[] DifficultyNames = { "Facile", "Normal", "Difficile", "Cauchemar" };
+        public static readonly string[] AutoSpawnNames = { "Aucun", "Peu", "Normal", "Horde" };
+        public static readonly string[] VignetteNames = { "Non", "Légère", "Forte" };
+        public static readonly string[] HandNames = { "Peau", "Gants", "Robot", "Or" };
+        public static readonly string[] WorldNames = { "Normal", "Plat", "Montagnes", "Désert", "Forêt" };
+        public static readonly int[] SnapAngles = { 15, 30, 45, 60, 90 };
+        public static readonly int[] MsaaValues = { 1, 2, 4 };
+
+        public static float EnemyDamageMult => new[] { 0.5f, 1f, 1.6f, 2.5f }[Mathf.Clamp(Difficulty, 0, 3)];
+        public static float EnemyHealthMult => new[] { 0.7f, 1f, 1.5f, 2.2f }[Mathf.Clamp(Difficulty, 0, 3)];
+        public static float EnemySpeedMult => new[] { 0.8f, 1f, 1.2f, 1.45f }[Mathf.Clamp(Difficulty, 0, 3)];
+
+        const string P = "bf.";
+
+        public static void Load()
+        {
+            Invincible = B("inv", Invincible); Difficulty = I("diff", Difficulty); AutoSpawn = I("auto", AutoSpawn);
+            TimeScale = F("ts", TimeScale); Gravity = F("grav", Gravity); MaxObjects = I("maxobj", MaxObjects);
+            PauseInMenu = B("pause", PauseInMenu); EnemiesAttack = B("eatk", EnemiesAttack);
+            MoveSpeed = F("move", MoveSpeed); SprintMult = F("sprint", SprintMult); SmoothTurn = B("smooth", SmoothTurn);
+            SnapAngle = I("snap", SnapAngle); TurnSpeed = F("turn", TurnSpeed); AutoJump = B("autojump", AutoJump);
+            JumpPower = F("jump", JumpPower); Vignette = I("vig", Vignette); HeightOffset = F("height", HeightOffset);
+            Seated = B("seated", Seated); HeadRelativeMove = B("headmove", HeadRelativeMove); Footsteps = B("steps", Footsteps);
+            HandStrength = F("hand", HandStrength); HeavyFeel = B("heavy", HeavyFeel); ThrowPower = F("throw", ThrowPower);
+            Haptics = F("hapt", Haptics); Climbing = B("climb", Climbing); WeaponDamage = F("wdmg", WeaponDamage);
+            Dismember = B("dism", Dismember); HandStyle = I("hstyle", HandStyle); GrabRadius = F("grab", GrabRadius);
+            LaserRange = F("laser", LaserRange); ShowGhost = B("ghost", ShowGhost); LaserBreak = B("lbreak", LaserBreak);
+            MiningPower = F("mine", MiningPower); BreakEffects = B("bfx", BreakEffects);
+            RenderScale = F("rscale", RenderScale); Shadows = I("shadows", Shadows); FogDistance = F("fog", FogDistance);
+            Particles = F("parts", Particles); DayCycle = B("daycyc", DayCycle); DayMinutes = F("daymin", DayMinutes);
+            TimeOfDay = F("tod", TimeOfDay); Msaa = I("msaa", Msaa); ShowFps = B("fps", ShowFps);
+            ShowWrist = B("wrist", ShowWrist); ShowSign = B("sign", ShowSign);
+            MasterVolume = F("vol", MasterVolume); SfxVolume = F("sfx", SfxVolume); AmbienceVolume = F("amb", AmbienceVolume);
+            WorldType = I("wtype", WorldType);
+        }
+
+        public static void Save()
+        {
+            SB("inv", Invincible); SI("diff", Difficulty); SI("auto", AutoSpawn); SF("ts", TimeScale); SF("grav", Gravity);
+            SI("maxobj", MaxObjects); SB("pause", PauseInMenu); SB("eatk", EnemiesAttack);
+            SF("move", MoveSpeed); SF("sprint", SprintMult); SB("smooth", SmoothTurn); SI("snap", SnapAngle); SF("turn", TurnSpeed);
+            SB("autojump", AutoJump); SF("jump", JumpPower); SI("vig", Vignette); SF("height", HeightOffset); SB("seated", Seated);
+            SB("headmove", HeadRelativeMove); SB("steps", Footsteps);
+            SF("hand", HandStrength); SB("heavy", HeavyFeel); SF("throw", ThrowPower); SF("hapt", Haptics); SB("climb", Climbing);
+            SF("wdmg", WeaponDamage); SB("dism", Dismember); SI("hstyle", HandStyle); SF("grab", GrabRadius);
+            SF("laser", LaserRange); SB("ghost", ShowGhost); SB("lbreak", LaserBreak); SF("mine", MiningPower); SB("bfx", BreakEffects);
+            SF("rscale", RenderScale); SI("shadows", Shadows); SF("fog", FogDistance); SF("parts", Particles); SB("daycyc", DayCycle);
+            SF("daymin", DayMinutes); SF("tod", TimeOfDay); SI("msaa", Msaa); SB("fps", ShowFps); SB("wrist", ShowWrist); SB("sign", ShowSign);
+            SF("vol", MasterVolume); SF("sfx", SfxVolume); SF("amb", AmbienceVolume); SI("wtype", WorldType);
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>À appeler après chaque modification : applique et sauvegarde.</summary>
+        public static void Notify()
+        {
+            Save();
+            Changed?.Invoke();
+        }
+
+        public static void ResetAll()
+        {
+            PlayerPrefs.DeleteAll();
+            Invincible = false; Difficulty = 1; AutoSpawn = 0; TimeScale = 1f; Gravity = 1f; MaxObjects = 70; PauseInMenu = false; EnemiesAttack = true;
+            MoveSpeed = 3.2f; SprintMult = 1.75f; SmoothTurn = false; SnapAngle = 45; TurnSpeed = 120f; AutoJump = true; JumpPower = 1f;
+            Vignette = 1; HeightOffset = 0f; Seated = false; HeadRelativeMove = true; Footsteps = true;
+            HandStrength = 1f; HeavyFeel = true; ThrowPower = 1.25f; Haptics = 1f; Climbing = true; WeaponDamage = 1f; Dismember = true; HandStyle = 0; GrabRadius = 0.11f;
+            LaserRange = 9f; ShowGhost = true; LaserBreak = true; MiningPower = 1f; BreakEffects = true;
+            RenderScale = 1f; Shadows = 1; FogDistance = 120f; Particles = 1f; DayCycle = false; DayMinutes = 12f; TimeOfDay = 11f; Msaa = 4;
+            ShowFps = false; ShowWrist = true; ShowSign = true;
+            MasterVolume = 1f; SfxVolume = 1f; AmbienceVolume = 0.5f; WorldType = 0;
+            Notify();
+        }
+
+        static bool B(string k, bool d) => PlayerPrefs.GetInt(P + k, d ? 1 : 0) != 0;
+        static int I(string k, int d) => PlayerPrefs.GetInt(P + k, d);
+        static float F(string k, float d) => PlayerPrefs.GetFloat(P + k, d);
+        static void SB(string k, bool v) => PlayerPrefs.SetInt(P + k, v ? 1 : 0);
+        static void SI(string k, int v) => PlayerPrefs.SetInt(P + k, v);
+        static void SF(string k, float v) => PlayerPrefs.SetFloat(P + k, v);
+    }
+
+    /// <summary>Statistiques de jeu (cumulées, sauvegardées).</summary>
+    public static class Stats
+    {
+        public static int BlocksBroken, BlocksPlaced, Kills, ItemsSpawned, Explosions, Deaths;
+        public static float PlaySeconds;
+
+        public static void Load()
+        {
+            BlocksBroken = PlayerPrefs.GetInt("bfs.broken"); BlocksPlaced = PlayerPrefs.GetInt("bfs.placed");
+            Kills = PlayerPrefs.GetInt("bfs.kills"); ItemsSpawned = PlayerPrefs.GetInt("bfs.items");
+            Explosions = PlayerPrefs.GetInt("bfs.boom"); Deaths = PlayerPrefs.GetInt("bfs.deaths");
+            PlaySeconds = PlayerPrefs.GetFloat("bfs.time");
+        }
+
+        public static void Save()
+        {
+            PlayerPrefs.SetInt("bfs.broken", BlocksBroken); PlayerPrefs.SetInt("bfs.placed", BlocksPlaced);
+            PlayerPrefs.SetInt("bfs.kills", Kills); PlayerPrefs.SetInt("bfs.items", ItemsSpawned);
+            PlayerPrefs.SetInt("bfs.boom", Explosions); PlayerPrefs.SetInt("bfs.deaths", Deaths);
+            PlayerPrefs.SetFloat("bfs.time", PlaySeconds);
+            PlayerPrefs.Save();
+        }
+    }
+}

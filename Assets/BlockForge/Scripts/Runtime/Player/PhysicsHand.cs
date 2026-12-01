@@ -54,6 +54,7 @@ namespace BlockForge.Player
             // Main en cubes (style Minecraft) : manche, paume, doigts, pouce
             var skin = new Color(0.86f, 0.66f, 0.52f);
             var sleeve = left ? new Color(0.2f, 0.45f, 0.7f) : new Color(0.7f, 0.25f, 0.2f);
+            Settings.Changed += h.ApplyStyle;
             Box(go.transform, "Sleeve", new Vector3(0, 0, -0.1f), new Vector3(0.075f, 0.075f, 0.11f), sleeve, false);
             var palm = Box(go.transform, "Palm", new Vector3(0, 0, 0f), new Vector3(0.085f, 0.04f, 0.09f), skin, true);
             var fingers = new GameObject("Fingers").transform;
@@ -65,6 +66,9 @@ namespace BlockForge.Player
             var pm = new PhysicsMaterial("Hand") { dynamicFriction = 0.9f, staticFriction = 1f, bounciness = 0f, frictionCombine = PhysicsMaterialCombine.Maximum };
             palm.GetComponent<Collider>().sharedMaterial = pm;
             h._myColliders = go.GetComponentsInChildren<Collider>();
+            h._skinParts = new[] { palm.GetComponent<Renderer>(), fingers.GetComponentInChildren<Renderer>(), go.transform.Find("Thumb").GetComponent<Renderer>() };
+            h._sleeve = go.transform.Find("Sleeve").GetComponent<Renderer>();
+            h.ApplyStyle();
 
             var dealer = go.AddComponent<ImpactDealer>();
             dealer.DamagePerSpeed = 3.5f;
@@ -87,6 +91,29 @@ namespace BlockForge.Player
             g.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             if (!collider) Destroy(g.GetComponent<Collider>());
             return g;
+        }
+
+        Renderer[] _skinParts;
+        Renderer _sleeve;
+        int _style = -1;
+
+        void OnDestroy() => Settings.Changed -= ApplyStyle;
+
+        /// <summary>Style des mains choisi dans le menu (peau, gants, robot, or).</summary>
+        public void ApplyStyle()
+        {
+            if (_skinParts == null || _style == Settings.HandStyle) return;
+            _style = Settings.HandStyle;
+            Color skin, sleeve; float smooth = 0.2f, metal = 0f;
+            switch (_style)
+            {
+                case 1: skin = new Color(0.12f, 0.12f, 0.13f); sleeve = new Color(0.25f, 0.25f, 0.28f); break;
+                case 2: skin = new Color(0.7f, 0.74f, 0.8f); sleeve = new Color(0.2f, 0.6f, 0.95f); smooth = 0.7f; metal = 0.8f; break;
+                case 3: skin = new Color(1f, 0.8f, 0.3f); sleeve = new Color(0.85f, 0.65f, 0.2f); smooth = 0.8f; metal = 1f; break;
+                default: skin = new Color(0.86f, 0.66f, 0.52f); sleeve = IsLeft ? new Color(0.2f, 0.45f, 0.7f) : new Color(0.7f, 0.25f, 0.2f); break;
+            }
+            foreach (var r in _skinParts) if (r != null) r.sharedMaterial = Mats.Lit(skin, smooth, metal);
+            if (_sleeve != null) _sleeve.sharedMaterial = Mats.Lit(sleeve, smooth, metal);
         }
 
         public void Teleport()
@@ -132,8 +159,8 @@ namespace BlockForge.Player
                 if (Held != null && toTarget.magnitude > 1.2f) ReleaseAll();
                 if (Held == null) { Teleport(); return; }
             }
-            float heldMass = Held != null ? Held.mass : 0f;
-            float accel = 900f / (1f + heldMass * 0.35f);
+            float heldMass = Held != null ? Held.mass * (Settings.HeavyFeel ? 1f : 0.12f) : 0f;
+            float accel = 900f * Settings.HandStrength / (1f + heldMass * 0.35f);
             var desired = Vector3.ClampMagnitude(toTarget / dt, 25f);
             Body.linearVelocity = Vector3.MoveTowards(Body.linearVelocity, desired, accel * dt);
 
@@ -143,7 +170,7 @@ namespace BlockForge.Player
             if (Mathf.Abs(ang) > 0.01f && !float.IsNaN(axis.x) && !float.IsInfinity(axis.x))
             {
                 var wDesired = Vector3.ClampMagnitude(axis * (ang * Mathf.Deg2Rad / dt), 50f);
-                float angAccel = 4000f / (1f + heldMass * 0.6f);
+                float angAccel = 4000f * Settings.HandStrength / (1f + heldMass * 0.6f);
                 Body.angularVelocity = Vector3.MoveTowards(Body.angularVelocity, wDesired, angAccel * dt);
             }
             else Body.angularVelocity = Vector3.zero;
@@ -154,7 +181,7 @@ namespace BlockForge.Player
         {
             if (Busy) return;
             var palm = transform.position + transform.forward * 0.03f;
-            int n = Physics.OverlapSphereNonAlloc(palm, 0.11f, Overlaps, Layers.GrabMask, QueryTriggerInteraction.Ignore);
+            int n = Physics.OverlapSphereNonAlloc(palm, Settings.GrabRadius, Overlaps, Layers.GrabMask, QueryTriggerInteraction.Ignore);
             Rigidbody best = null; float bestD = float.MaxValue;
             for (int i = 0; i < n; i++)
             {
@@ -168,7 +195,7 @@ namespace BlockForge.Player
             if (best != null) { Grab(best); return; }
 
             // Rien à attraper : si la main touche le décor, on s'y agrippe (escalade)
-            if (Physics.CheckSphere(palm, 0.09f, Layers.WorldMask, QueryTriggerInteraction.Ignore))
+            if (Settings.Climbing && Physics.CheckSphere(palm, Mathf.Max(0.07f, Settings.GrabRadius * 0.8f), Layers.WorldMask, QueryTriggerInteraction.Ignore))
             {
                 Climbing = true;
                 _climbAnchor = Body.position;
@@ -226,7 +253,8 @@ namespace BlockForge.Player
                 // Lancer : les objets légers prennent la vitesse de la manette (plus naturel)
                 var v = WorldVelocity;
                 if (rb.mass < 5f && v.sqrMagnitude > 1f)
-                    rb.linearVelocity = Vector3.Lerp(rb.linearVelocity, v * 1.25f, Mathf.InverseLerp(5f, 0.5f, rb.mass));
+                    rb.linearVelocity = Vector3.Lerp(rb.linearVelocity, v * Settings.ThrowPower, Mathf.InverseLerp(5f, 0.5f, rb.mass));
+                else if (Settings.ThrowPower > 1.3f) rb.linearVelocity *= Mathf.Lerp(1f, Settings.ThrowPower / 1.25f, 0.5f);
                 var g = rb.GetComponent<Grabbable>();
                 if (g != null) g.OnRelease(this);
             }

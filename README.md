@@ -30,7 +30,15 @@ un monde en cubes façon Minecraft où l'on fait ce qu'on veut, avec des **mains
 | Choisir objet / ennemi | Y |
 | Faire apparaître | X |
 | Utiliser l'objet tenu | Gâchette (allumer la TNT, tirer…) |
-| Nouveau monde | Bouton menu gauche maintenu 3 s |
+| Menu et options | Bouton Menu (manette gauche), viser au laser + gâchette |
+
+## Menu (10 onglets)
+
+Jeu (difficulté, invincible, ennemis automatiques, ralenti, gravité…), Déplacement (vitesse, rotation fluide ou par crans,
+saut auto, vignette de confort, mode assis, taille), Mains & combat (force, poids ressenti, lancer, escalade, vibrations,
+dégâts, démembrement, style des mains), Construction, Blocs (choix visuel), Créer (objets et ennemis), Graphismes
+(résolution, MSAA, ombres, distance, particules, cycle jour/nuit, heure), Audio, Monde (type de monde, nouveau monde,
+sauvegarde…), Infos (statistiques, FPS, commandes). Tout est sauvegardé automatiquement.
 
 Le poignet gauche affiche le bloc choisi, l'objet à créer, la vie et le nombre d'ennemis vaincus.
 

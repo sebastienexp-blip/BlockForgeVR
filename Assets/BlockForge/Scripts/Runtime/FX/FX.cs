@@ -80,9 +80,12 @@ namespace BlockForge
             ps.Emit(e, 1);
         }
 
+        static int Scale(int n) => Mathf.RoundToInt(n * Settings.Particles);
+
         public static void BlockBurst(Vector3 center, Color c, int count = 14)
         {
-            if (_debris == null) return;
+            if (_debris == null || !Settings.BreakEffects) return;
+            count = Scale(count);
             for (int i = 0; i < count; i++)
             {
                 var off = Random.insideUnitSphere * 0.4f;
@@ -93,8 +96,8 @@ namespace BlockForge
 
         public static void Dust(Vector3 center, Color c, int count)
         {
-            if (_debris == null) return;
-            count = Mathf.Min(count, 20);
+            if (_debris == null || !Settings.BreakEffects) return;
+            count = Scale(Mathf.Min(count, 20));
             for (int i = 0; i < count; i++)
             {
                 var off = Random.insideUnitSphere * 0.5f;
@@ -106,6 +109,7 @@ namespace BlockForge
         public static void Sparks(Vector3 pos, int count)
         {
             if (_fire == null) return;
+            count = Scale(count);
             for (int i = 0; i < count; i++)
                 Emit(_fire, pos, Random.insideUnitSphere * 3f, new Color(1f, 0.8f, 0.4f), Random.Range(0.02f, 0.05f), Random.Range(0.15f, 0.35f));
         }
@@ -114,6 +118,7 @@ namespace BlockForge
         public static void Poof(Vector3 pos, Color c, int count = 18)
         {
             if (_smoke == null) return;
+            count = Scale(count);
             for (int i = 0; i < count; i++)
             {
                 var col = Color.Lerp(c, Color.white, Random.Range(0f, 0.4f)); col.a = 0.9f;
@@ -124,13 +129,13 @@ namespace BlockForge
         public static void Explosion(Vector3 pos, float radius)
         {
             if (_fire == null) return;
-            for (int i = 0; i < 70; i++)
+            for (int i = 0; i < Scale(70); i++)
             {
                 var d = Random.insideUnitSphere;
                 Emit(_fire, pos + d * radius * 0.3f, d * radius * 2.2f, Color.Lerp(new Color(1f, 0.85f, 0.3f), new Color(1f, 0.3f, 0.05f), Random.value),
                      Random.Range(0.4f, 1.1f), Random.Range(0.25f, 0.6f));
             }
-            for (int i = 0; i < 45; i++)
+            for (int i = 0; i < Scale(45); i++)
             {
                 var d = Random.insideUnitSphere;
                 float g = Random.Range(0.15f, 0.4f);
@@ -145,7 +150,7 @@ namespace BlockForge
         /// <summary>Quelques vrais petits cubes physiques projetés (limités en nombre).</summary>
         public static void PhysicalDebris(Vector3 pos, Color c, Vector3 from)
         {
-            if (_physCount > 30 || _cube == null) return;
+            if (_physCount > 30 * Settings.Particles || _cube == null) return;
             var go = new GameObject("Debris");
             go.layer = Layers.Debris;
             go.transform.position = pos;

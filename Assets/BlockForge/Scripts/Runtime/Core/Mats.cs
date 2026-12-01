@@ -64,9 +64,12 @@ namespace BlockForge
             return m;
         }
 
+        static Material _voxel;
+
         public static Material Voxel(Texture2D atlas)
         {
-            var m = new Material(Template("BF_Voxel", "Universal Render Pipeline/Simple Lit"));
+            if (_voxel != null) return _voxel;
+            var m = _voxel = new Material(Template("BF_Voxel", "Universal Render Pipeline/Simple Lit"));
             if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", atlas);
             if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", atlas);
             SetColor(m, Color.white);

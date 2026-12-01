@@ -5,7 +5,9 @@ namespace BlockForge
     /// <summary>Sons synthétisés par code (aucun fichier audio) et joués en 3D via un petit groupe de sources.</summary>
     public sealed class Sfx : MonoBehaviour
     {
-        public static AudioClip Hit, HitMetal, Break, Place, Explode, Whoosh, Hurt, Pop, Slash, Fuse, Step;
+        public static AudioClip Hit, HitMetal, Break, Place, Explode, Whoosh, Hurt, Pop, Slash, Fuse, Step, Wind, Bird;
+        static AudioSource _amb;
+        float _nextBird = 5f;
 
         static Sfx _inst;
         AudioSource[] _pool;
@@ -42,6 +44,21 @@ namespace BlockForge
             Slash = Make("slash", 0.18f, rng, (t, n, r) => n * Mathf.Exp(-t * 18f) * 0.9f, lowpass: 0.7f);
             Fuse = Make("fuse", 0.5f, rng, (t, n, r) => n * 0.35f * (0.6f + 0.4f * Mathf.Sin(t * 90f)), lowpass: 0.9f);
             Step = Make("step", 0.08f, rng, (t, n, r) => n * Mathf.Exp(-t * 50f) * 0.5f, lowpass: 0.2f);
+            // Ambiance : vent en boucle (fondu aux extrémités) et chants d'oiseaux
+            Wind = Make("wind", 8f, rng, (t, n, r) => n * (0.55f + 0.45f * Mathf.Sin(t * 0.785f) * Mathf.Sin(t * 1.9f)) * Mathf.Clamp01(Mathf.Min(t, 8f - t) / 0.5f), lowpass: 0.02f, gain: 3f);
+            Bird = Make("bird", 0.5f, rng, (t, n, r) =>
+            {
+                float k = (t * 6f) % 1f;
+                return Mathf.Sin(t * 2f * Mathf.PI * (2600f + 900f * Mathf.Sin(k * Mathf.PI))) * Mathf.Sin(k * Mathf.PI) * 0.35f * (t < 0.45f ? 1f : 0f);
+            });
+            var a = new GameObject("Ambiance");
+            a.transform.SetParent(go.transform, false);
+            _amb = a.AddComponent<AudioSource>();
+            _amb.clip = Wind;
+            _amb.loop = true;
+            _amb.spatialBlend = 0f;
+            _amb.volume = 0.15f;
+            _amb.Play();
         }
 
         delegate float Wave(float t, float noise, System.Random rng);
@@ -70,9 +87,26 @@ namespace BlockForge
             _inst._next = (_inst._next + 1) % _inst._pool.Length;
             s.transform.position = pos;
             s.pitch = pitch;
-            s.volume = Mathf.Clamp01(volume);
+            s.volume = Mathf.Clamp01(volume * Settings.SfxVolume);
             s.clip = clip;
             s.Play();
+        }
+
+        public static void SetAmbienceVolume(float v)
+        {
+            if (_amb != null) _amb.volume = v * 0.3f;
+        }
+
+        void Update()
+        {
+            // Oiseaux le jour
+            _nextBird -= Time.deltaTime;
+            if (_nextBird > 0f) return;
+            _nextBird = Random.Range(4f, 12f);
+            if (Settings.AmbienceVolume <= 0.01f || EnvironmentController.IsNight || Player.VRRig.Instance == null) return;
+            var p = Player.VRRig.Instance.Head.position + Random.onUnitSphere * 12f; p.y = Mathf.Abs(p.y) + 4f;
+            var s = _pool[_next]; _next = (_next + 1) % _pool.Length;
+            s.transform.position = p; s.pitch = Random.Range(0.85f, 1.25f); s.volume = Settings.AmbienceVolume * 0.5f; s.clip = Bird; s.Play();
         }
 
         /// <summary>Son d'impact selon la force (choix du son et volume automatiques).</summary>

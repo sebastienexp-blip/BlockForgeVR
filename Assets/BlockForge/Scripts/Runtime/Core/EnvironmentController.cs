@@ -1,0 +1,102 @@
+using BlockForge.Player;
+using BlockForge.UI;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.XR;
+
+namespace BlockForge
+{
+    /// <summary>
+    /// Applique les réglages (temps, gravité, graphismes, son) et gère le cycle jour / nuit
+    /// (soleil, lumière ambiante, ciel, brouillard).
+    /// </summary>
+    public sealed class EnvironmentController : MonoBehaviour
+    {
+        public static EnvironmentController Instance { get; private set; }
+        public static bool IsNight => Instance != null && Instance._night > 0.5f;
+
+        Light _sun;
+        Material _sky;
+        GameObject _sign;
+        float _night;
+        float _saveTimer;
+
+        static readonly Color DaySky = new Color(0.62f, 0.7f, 0.85f), NightSky = new Color(0.08f, 0.1f, 0.2f);
+        static readonly Color DayEq = new Color(0.5f, 0.5f, 0.52f), NightEq = new Color(0.06f, 0.07f, 0.12f);
+        static readonly Color DayGround = new Color(0.28f, 0.25f, 0.22f), NightGround = new Color(0.03f, 0.03f, 0.05f);
+        static readonly Color DayFog = new Color(0.72f, 0.8f, 0.93f), NightFog = new Color(0.04f, 0.05f, 0.1f), DuskFog = new Color(0.95f, 0.6f, 0.4f);
+
+        public static EnvironmentController Create(Light sun, Material sky, GameObject sign)
+        {
+            var go = new GameObject("Environment");
+            var e = go.AddComponent<EnvironmentController>();
+            go.AddComponent<FpsCounter>();
+            e._sun = sun; e._sky = sky; e._sign = sign;
+            Instance = e;
+            Settings.Changed += e.Apply;
+            e.Apply();
+            e.ApplyTime();
+            return e;
+        }
+
+        void OnDestroy() => Settings.Changed -= Apply;
+
+        public void Apply()
+        {
+            if (!GameMenu.IsOpen || !Settings.PauseInMenu) Time.timeScale = Settings.TimeScale;
+            Time.fixedDeltaTime = (1f / 90f) * Mathf.Clamp(Settings.TimeScale, 0.1f, 1f);
+            Physics.gravity = new Vector3(0, -9.81f * Settings.Gravity, 0);
+            AudioListener.volume = Settings.MasterVolume;
+            XRSettings.eyeTextureResolutionScale = Mathf.Clamp(Settings.RenderScale, 0.5f, 2f);
+            if (_sun != null) _sun.shadows = Settings.Shadows > 0 ? LightShadows.Hard : LightShadows.None;
+            RenderSettings.fogEndDistance = Settings.FogDistance;
+            RenderSettings.fogStartDistance = Settings.FogDistance * 0.45f;
+            var urp = GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+            if (urp != null) urp.msaaSampleCount = Settings.Msaa;
+            if (VRRig.Instance != null) VRRig.Instance.Cam.farClipPlane = Settings.FogDistance + 30f;
+            if (_sign != null) _sign.SetActive(Settings.ShowSign);
+            Sfx.SetAmbienceVolume(Settings.AmbienceVolume);
+        }
+
+        void Update()
+        {
+            if (Settings.DayCycle && Time.timeScale > 0f)
+            {
+                Settings.TimeOfDay += Time.deltaTime * 24f / (Mathf.Max(1f, Settings.DayMinutes) * 60f);
+                if (Settings.TimeOfDay >= 24f) Settings.TimeOfDay -= 24f;
+            }
+            ApplyTime();
+            Stats.PlaySeconds += Time.unscaledDeltaTime;
+            _saveTimer += Time.unscaledDeltaTime;
+            if (_saveTimer > 60f) { _saveTimer = 0f; Stats.Save(); Settings.Save(); }
+        }
+
+        void OnApplicationPause(bool p) { if (p) { Stats.Save(); Settings.Save(); } }
+
+        void ApplyTime()
+        {
+            float t = Settings.TimeOfDay / 24f;                 // 0 = minuit, 0,5 = midi
+            float elev = Mathf.Sin((t - 0.25f) * Mathf.PI * 2f); // -1 minuit … 1 midi
+            float day = Mathf.Clamp01(elev * 3f + 0.35f);
+            _night = 1f - day;
+            float dusk = Mathf.Clamp01(1f - Mathf.Abs(elev) * 4f) * (elev > -0.25f ? 1f : 0f);
+            if (_sun != null)
+            {
+                _sun.transform.rotation = Quaternion.Euler(Mathf.Lerp(-10f, 85f, Mathf.Clamp01(elev)) + (elev < 0 ? elev * 40f : 0f), (t * 360f) - 35f, 0f);
+                _sun.intensity = Mathf.Lerp(0.06f, 1.15f, day);
+                _sun.color = Color.Lerp(new Color(1f, 0.96f, 0.88f), new Color(1f, 0.6f, 0.4f), dusk);
+                if (_night > 0.9f) { _sun.color = new Color(0.55f, 0.65f, 1f); _sun.intensity = 0.12f; }
+            }
+            RenderSettings.ambientSkyColor = Color.Lerp(NightSky, DaySky, day);
+            RenderSettings.ambientEquatorColor = Color.Lerp(NightEq, DayEq, day);
+            RenderSettings.ambientGroundColor = Color.Lerp(NightGround, DayGround, day);
+            var fog = Color.Lerp(NightFog, DayFog, day);
+            RenderSettings.fogColor = Color.Lerp(fog, DuskFog, dusk * 0.5f);
+            if (_sky != null)
+            {
+                if (_sky.HasProperty("_Exposure")) _sky.SetFloat("_Exposure", Mathf.Lerp(0.08f, 1.25f, day));
+            }
+            else if (VRRig.Instance != null) VRRig.Instance.Cam.backgroundColor = RenderSettings.fogColor;
+        }
+    }
+}

@@ -9,7 +9,6 @@ namespace BlockForge.Player
     /// </summary>
     public sealed class BuildTool : MonoBehaviour
     {
-        const float Range = 9f;
         PhysicsHand _hand;
         LineRenderer _line;
         GameObject _ghost;
@@ -45,7 +44,7 @@ namespace BlockForge.Player
             var c = _hand.Ctrl;
             var w = VoxelWorld.Instance;
             if (w == null) return;
-            if (_hand.Busy) { Hide(); _active = false; return; }
+            if (_hand.Busy || UI.GameMenu.IsOpen) { Hide(); _active = false; return; }
 
             if (c.TriggerDown) _active = true;
             if (!_active) { Hide(); return; }
@@ -53,14 +52,16 @@ namespace BlockForge.Player
             var rig = VRRig.Instance;
             var origin = rig.TrackingToWorld(c.PointerPosition);
             var dir = rig.TrackingToWorld(c.PointerRotation) * Vector3.forward;
-            _hasTarget = w.Raycast(origin, dir, Range, out var hit, out var normal);
-            Vector3 end = origin + dir * Range;
+            float range = Settings.LaserRange;
+            _hasTarget = w.Raycast(origin, dir, range, out var hit, out var normal);
+            if (_hand.IsLeft && !Settings.LaserBreak) _hasTarget = false;
+            Vector3 end = origin + dir * range;
             if (_hasTarget)
             {
                 _target = _hand.IsLeft ? hit : hit + normal;
                 end = VoxelWorld.Center(hit) + (Vector3)normal * 0.5f;
-                if (Physics.Raycast(origin, dir, out var rh, Range, Layers.WorldMask, QueryTriggerInteraction.Ignore)) end = rh.point;
-                _ghost.SetActive(true);
+                if (Physics.Raycast(origin, dir, out var rh, range, Layers.WorldMask, QueryTriggerInteraction.Ignore)) end = rh.point;
+                _ghost.SetActive(Settings.ShowGhost || _hand.IsLeft);
                 _ghost.transform.position = VoxelWorld.Center(_target);
                 _ghost.transform.localScale = Vector3.one * (_hand.IsLeft ? 1.02f : 0.98f);
             }

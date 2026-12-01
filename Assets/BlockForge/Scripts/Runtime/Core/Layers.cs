@@ -12,8 +12,10 @@ namespace BlockForge
         public const int Enemy = 11;  // ragdolls
         public const int Props = 12;  // objets libres (armes posées, caisses, TNT…)
         public const int Debris = 13; // petits éclats physiques
+        public const int UI = 14;     // menus en VR (visés au laser)
 
         public const int WorldMask = 1 << World;
+        public const int UIMask = 1 << UI;
         public const int GrabMask = (1 << Props) | (1 << Enemy) | (1 << Held) | (1 << Debris);
 
         public static void Setup()
@@ -25,6 +27,7 @@ namespace BlockForge
             Physics.IgnoreLayerCollision(Debris, Player, true);
             Physics.IgnoreLayerCollision(Debris, Debris, true);
             Physics.IgnoreLayerCollision(Debris, Hands, true);
+            for (int i = 0; i < 32; i++) Physics.IgnoreLayerCollision(UI, i, true);
         }
 
         public static void SetRecursive(GameObject go, int layer)

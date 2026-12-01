@@ -125,7 +125,7 @@ namespace BlockForge.Player
 
         public void Haptic(float amplitude, float duration)
         {
-            if (_dev.isValid) _dev.SendHapticImpulse(0, Mathf.Clamp01(amplitude), duration);
+            if (_dev.isValid && Settings.Haptics > 0.001f) _dev.SendHapticImpulse(0, Mathf.Clamp01(amplitude * Settings.Haptics), duration);
         }
     }
 

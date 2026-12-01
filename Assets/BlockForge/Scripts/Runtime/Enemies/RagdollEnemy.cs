@@ -14,6 +14,7 @@ namespace BlockForge.Enemies
     /// </summary>
     public sealed class RagdollEnemy : MonoBehaviour
     {
+        public static readonly List<RagdollEnemy> All = new List<RagdollEnemy>();
         public EnemyKind Kind;
         public float Health { get; private set; }
         public bool Alive => Health > 0f;
@@ -24,6 +25,12 @@ namespace BlockForge.Enemies
         float _stunUntil, _nextAttack, _attackT = -1f, _walkPhase, _deadTime, _nextGroan;
         float _spring = 900f, _damper = 45f;
         Color _poofColor;
+
+        void Awake() => All.Add(this);
+        void OnDestroy() => All.Remove(this);
+
+        /// <summary>Élimine l'ennemi (menu).</summary>
+        public void Kill() { if (Kind == EnemyKind.Dummy) { FX.Poof(_chest.transform.position, _poofColor, 30); Destroy(gameObject); return; } Die(); }
 
         // ───────────────────────── Création ─────────────────────────
         public static RagdollEnemy Spawn(EnemyKind kind, Vector3 feet, float yaw)
@@ -52,6 +59,7 @@ namespace BlockForge.Enemies
                     break;
             }
             e._scale = s;
+            if (kind != EnemyKind.Dummy) { e.Health *= Settings.EnemyHealthMult; e._speed *= Settings.EnemySpeedMult; }
             var rot = Quaternion.Euler(0, yaw, 0);
 
             e._pelvis = e.Part("Pelvis", root, feet, rot, new Vector3(0, 0.92f, 0), new Vector3(0.36f, 0.2f, 0.2f), 8f, pants, null, Vector3.zero, 0, 0, 0, 0);
@@ -252,7 +260,7 @@ namespace BlockForge.Enemies
             Pose(_head, _attackT >= 0f ? 15f : Mathf.Sin(Time.time * 1.3f) * 6f);
 
             // Attaque à portée
-            if (!stunned && _hitDamage > 0f && dist < 1.1f * s && Time.time > _nextAttack && Mathf.Abs(target.y - _head.transform.position.y) < 1.2f * s)
+            if (!stunned && Settings.EnemiesAttack && _hitDamage > 0f && dist < 1.1f * s && Time.time > _nextAttack && Mathf.Abs(target.y - _head.transform.position.y) < 1.2f * s)
             {
                 _nextAttack = Time.time + Random.Range(1.1f, 1.7f);
                 _attackT = 0f;
@@ -329,6 +337,7 @@ namespace BlockForge.Enemies
             FX.Poof(_chest.transform.position, _poofColor, 30);
             Sfx.Play(Sfx.Hurt, _chest.transform.position, 0.8f, 0.45f);
             Sandbox.Instance?.OnEnemyKilled();
+            Stats.Kills++;
         }
 
         /// <summary>Appelé quand un membre touche la tête du joueur.</summary>
@@ -339,7 +348,7 @@ namespace BlockForge.Enemies
             if (rig == null) return;
             if (part.LastPlayerHit + 0.8f > Time.time) return;
             part.LastPlayerHit = Time.time;
-            rig.Damage(_hitDamage);
+            rig.Damage(_hitDamage * Settings.EnemyDamageMult);
             var push = rig.Head.position - _chest.transform.position; push.y = 0f;
             rig.Knockback(push.normalized * 3.5f * _scale + Vector3.up * 2f);
             Sfx.Play(Sfx.Hit, rig.Head.position, 1f, 0.8f);
