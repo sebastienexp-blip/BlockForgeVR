@@ -31,7 +31,7 @@ namespace BlockForge.UI
         float _nextRefresh;
         readonly Dictionary<string, float> _confirm = new Dictionary<string, float>();
 
-        static readonly string[] Tabs = { "Jeu", "Déplacement", "Mains & combat", "Construction", "Blocs", "Créer", "Animaux", "Météo & heure", "Graphismes", "Audio", "Monde", "Infos" };
+        static readonly string[] Tabs = { "Jeu", "Déplacement", "Mains & combat", "Construction", "Blocs", "Créer", "Personnages", "Animaux", "Météo & heure", "Graphismes", "Audio", "Monde", "Infos" };
 
         delegate void RowBuilder(Transform parent, float y);
         readonly List<RowBuilder> _rows = new List<RowBuilder>();
@@ -99,7 +99,7 @@ namespace BlockForge.UI
             for (int i = 0; i < Tabs.Length; i++)
             {
                 int idx = i;
-                var b = VRUI.Button(_root, Tabs[i], new Vector2(-W / 2f + 0.105f, 0.27f - i * 0.0505f), new Vector2(0.19f, 0.044f), () => ShowTab(idx), null, 0.0038f);
+                var b = VRUI.Button(_root, Tabs[i], new Vector2(-W / 2f + 0.105f, 0.272f - i * 0.0475f), new Vector2(0.19f, 0.042f), () => ShowTab(idx), null, 0.0038f);
                 _tabButtons.Add(b);
             }
 
@@ -135,12 +135,13 @@ namespace BlockForge.UI
                 case 3: TabBuild(); break;
                 case 4: TabBlocks(); grid = true; break;
                 case 5: TabSpawn(); grid = true; break;
-                case 6: TabAnimals(); grid = true; break;
-                case 7: TabWeather(); break;
-                case 8: TabGraphics(); break;
-                case 9: TabAudio(); break;
-                case 10: TabWorld(); break;
-                case 11: TabInfo(); grid = true; break;
+                case 6: TabCharacters(); grid = true; break;
+                case 7: TabAnimals(); grid = true; break;
+                case 8: TabWeather(); break;
+                case 9: TabGraphics(); break;
+                case 10: TabAudio(); break;
+                case 11: TabWorld(); break;
+                case 12: TabInfo(); grid = true; break;
             }
             int pages = grid ? Mathf.Max(1, _gridPages) : Mathf.Max(1, Mathf.CeilToInt(_rows.Count / (float)RowsPerPage));
             _page = Mathf.Clamp(_page, 0, pages - 1);
@@ -285,6 +286,7 @@ namespace BlockForge.UI
             Slider("Vibrations", 0f, 1f, 0.05f, () => Settings.Haptics, v => Settings.Haptics = v, Pct);
             Slider("Dégâts des armes", 0.25f, 5f, 0.05f, () => Settings.WeaponDamage, v => Settings.WeaponDamage = v, X);
             Toggle("Démembrement", () => Settings.Dismember, v => Settings.Dismember = v, "Les lames tranchent les membres");
+            Toggle("Sang", () => Settings.Blood, v => Settings.Blood = v, "Gouttes rouges au lieu de poussière");
             Choice("Style des mains", Settings.HandNames, () => Settings.HandStyle, v => Settings.HandStyle = v);
         }
 
@@ -340,6 +342,31 @@ namespace BlockForge.UI
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
             VRUI.Label(_content, list.Count + " blocs. Clique pour le prendre en main (B en jeu = suivant).", new Vector2(-0.285f, -0.325f), 0.0028f, VRUI.TextDim);
+        }
+
+        void TabCharacters()
+        {
+            var list = CharacterSpec.All;
+            int total = list.Count + 3;
+            const int cols = 4;
+            for (int i = 0; i < total; i++)
+            {
+                int idx = i;
+                string name; Color col;
+                if (i < list.Count)
+                {
+                    var sp = list[i];
+                    name = sp.Name;
+                    col = sp.Faction == Faction.Villager ? new Color(0.2f, 0.42f, 0.25f) : sp.Faction == Faction.Ally ? new Color(0.2f, 0.35f, 0.6f) : new Color(0.5f, 0.18f, 0.18f);
+                }
+                else { name = new[] { "Zombie", "Golem", "Mannequin" }[i - list.Count]; col = i - list.Count == 2 ? VRUI.Btn : new Color(0.5f, 0.18f, 0.18f); }
+                int cx = i % cols, cy = i / cols;
+                VRUI.Button(_content, name, new Vector2(-0.19f + cx * 0.195f, 0.25f - cy * 0.066f), new Vector2(0.185f, 0.056f), () => Sandbox.Instance.SpawnCharacter(idx), col, 0.0034f);
+            }
+            float y = 0.25f - Mathf.CeilToInt(total / (float)cols) * 0.066f - 0.01f;
+            VRUI.Button(_content, "Faire revenir les villageois", new Vector2(-0.1f, y), new Vector2(0.36f, 0.05f), () => Sandbox.Instance.SpawnVillagers(), VRUI.Btn, 0.0034f);
+            VRUI.Button(_content, "Éliminer les ennemis", new Vector2(0.3f, y), new Vector2(0.36f, 0.05f), () => Sandbox.Instance.KillAllEnemies(), VRUI.Danger, 0.0034f);
+            VRUI.Label(_content, "Vert = villageois, bleu = alliés (ils combattent avec toi), rouge = ennemis.", new Vector2(-0.285f, y - 0.05f), 0.0028f, VRUI.TextDim);
         }
 
         static readonly string[] AnimalCats = { "Tous les animaux", "Terrestres", "Marins", "Volants", "Prédateurs & dangereux", "Compagnons & paisibles" };

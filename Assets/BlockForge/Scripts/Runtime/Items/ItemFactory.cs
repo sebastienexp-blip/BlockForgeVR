@@ -58,6 +58,7 @@ namespace BlockForge.Items
                     g.SetGrip(Vector3.zero, Vector3.zero);
                     d = Dealer(root, 9f, 1.2f, true, ToolKind.None);
                     d.Sharp.Add(blade.GetComponent<Collider>());
+                    var imp = root.AddComponent<Impaler>(); imp.Blade = blade.GetComponent<Collider>(); imp.Length = 0.8f;
                     break;
                 }
                 case ItemKind.Axe:
@@ -109,6 +110,7 @@ namespace BlockForge.Items
                     g.SetGrip(new Vector3(0, 0, -0.1f), Vector3.zero);
                     d = Dealer(root, 11f, 0.9f, true, ToolKind.None);
                     d.Sharp.Add(tip.GetComponent<Collider>());
+                    var imp2 = root.AddComponent<Impaler>(); imp2.Blade = tip.GetComponent<Collider>(); imp2.Length = 0.9f; imp2.MinSpeed = 1.8f;
                     break;
                 }
                 case ItemKind.Blaster:

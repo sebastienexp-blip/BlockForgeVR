@@ -75,6 +75,12 @@ namespace BlockForge.Voxel
 
         public bool Set(Vector3Int p, Block b) => Set(p.x, p.y, p.z, b);
 
+        /// <summary>Écriture directe pendant la génération (sans reconstruction ni statistiques).</summary>
+        public void SetRaw(int x, int y, int z, Block b) { if (InBounds(x, y, z)) _blocks[Idx(x, y, z)] = (byte)b; }
+
+        public bool HasVillage { get; private set; }
+        public Vector3Int VillageCenter { get; private set; }
+
         public bool Set(int x, int y, int z, Block b)
         {
             if (!InBounds(x, y, z)) return false;
@@ -405,6 +411,14 @@ namespace BlockForge.Voxel
                     else if (pick < 0.34) Tree(x, h + 1, z, 4 + rng.Next(2), rng, bCherryLog, bCherryLeaves);
                     else Tree(x, h + 1, z, 4 + rng.Next(3), rng, Block.Log, Block.Leaves);
                 }
+            // Village
+            HasVillage = false;
+            if (VillageBuilder.FindSite(this, heights, out var vc))
+            {
+                VillageBuilder.Build(this, vc);
+                HasVillage = true;
+                VillageCenter = vc;
+            }
             _changedSinceSave = true;
         }
 
@@ -477,9 +491,10 @@ namespace BlockForge.Voxel
                 using (var fs = File.Create(SavePath))
                 using (var bw = new BinaryWriter(fs))
                 {
-                    bw.Write(0x31574642); // « BFW1 »
+                    bw.Write(0x32574642); // « BFW2 »
                     bw.Write(SizeX); bw.Write(Height); bw.Write(SizeZ);
                     bw.Write(Seed);
+                    bw.Write(HasVillage ? 1 : 0); bw.Write(VillageCenter.x); bw.Write(VillageCenter.y); bw.Write(VillageCenter.z);
                     using (var ms = new MemoryStream())
                     {
                         using (var gz = new GZipStream(ms, System.IO.Compression.CompressionLevel.Fastest, true))
@@ -501,9 +516,15 @@ namespace BlockForge.Voxel
                 using (var fs = File.OpenRead(SavePath))
                 using (var br = new BinaryReader(fs))
                 {
-                    if (br.ReadInt32() != 0x31574642) return false;
+                    int magic = br.ReadInt32();
+                    if (magic != 0x31574642 && magic != 0x32574642) return false;
                     if (br.ReadInt32() != SizeX || br.ReadInt32() != Height || br.ReadInt32() != SizeZ) return false;
                     Seed = br.ReadInt32();
+                    if (magic == 0x32574642)
+                    {
+                        HasVillage = br.ReadInt32() != 0;
+                        VillageCenter = new Vector3Int(br.ReadInt32(), br.ReadInt32(), br.ReadInt32());
+                    }
                     int len = br.ReadInt32();
                     var data = br.ReadBytes(len);
                     using (var ms = new MemoryStream(data))

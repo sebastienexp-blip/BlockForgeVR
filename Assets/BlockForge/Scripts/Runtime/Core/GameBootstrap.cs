@@ -56,6 +56,7 @@ namespace BlockForge
             var sandbox = Sandbox.Create();
             sandbox.BuildArmory(spawn, Vector3.forward);
             sandbox.SpawnAnimals(40);
+            sandbox.SpawnVillagers();
             var sign = HelpSign(spawn + new Vector3(-2.2f, 0f, 2.2f), world);
             UI.GameMenu.Create();
             EnvironmentController.Create(sun, sky, sign);

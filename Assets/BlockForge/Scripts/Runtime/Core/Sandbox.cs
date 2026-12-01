@@ -29,7 +29,6 @@ namespace BlockForge
         {
             var list = new List<string>();
             for (int i = 0; i < (int)ItemKind.Count; i++) list.Add(ItemFactory.Name((ItemKind)i));
-            list.Add("Zombie"); list.Add("Golem"); list.Add("Mannequin");
             SpawnNames = list.ToArray();
         }
 
@@ -89,7 +88,44 @@ namespace BlockForge
         }
 
         public int SpawnedCount { get { Spawned.RemoveAll(g => g == null); return Spawned.Count; } }
-        public int AliveEnemies { get { int n = 0; foreach (var e in RagdollEnemy.All) if (e != null && e.Alive && e.Kind != EnemyKind.Dummy) n++; return n; } }
+        public int AliveEnemies { get { int n = 0; foreach (var e in RagdollEnemy.All) if (e != null && e.Alive && e.IsHostile) n++; return n; } }
+
+        /// <summary>Les habitants du village : villageois de tous les métiers et deux gardes.</summary>
+        public void SpawnVillagers()
+        {
+            var w = VoxelWorld.Instance;
+            if (w == null || !w.HasVillage) return;
+            var c = w.VillageCenter;
+            var home = new Vector3(c.x + 0.5f, c.y, c.z + 0.5f);
+            string[] people = { "Fermier", "Forgeron", "Bibliothécaire", "Marchand", "Boulanger", "Pêcheur", "Bûcheron", "Médecin", "Garde du village", "Garde du village" };
+            for (int i = 0; i < people.Length; i++)
+            {
+                var sp = CharacterSpec.Find(people[i]);
+                if (sp == null) continue;
+                float a = i * 36f;
+                var p = home + Quaternion.Euler(0, a, 0) * Vector3.forward * Random.Range(3.5f, 7f);
+                int x = Mathf.FloorToInt(p.x), z = Mathf.FloorToInt(p.z);
+                RagdollEnemy.SpawnCharacter(sp, new Vector3(x + 0.5f, w.SurfaceY(x, z) + 0.05f, z + 0.5f), Random.Range(0f, 360f), home);
+            }
+        }
+
+        /// <summary>Fait apparaître un personnage (ou un monstre) devant le joueur.</summary>
+        public void SpawnCharacter(int index)
+        {
+            var rig = VRRig.Instance;
+            var w = VoxelWorld.Instance;
+            var fwd = rig.Head.forward; fwd.y = 0; fwd = fwd.sqrMagnitude > 0.001f ? fwd.normalized : Vector3.forward;
+            var p = rig.Head.position + fwd * 3.5f;
+            int x = Mathf.Clamp(Mathf.FloorToInt(p.x), 1, VoxelWorld.SizeX - 2), z = Mathf.Clamp(Mathf.FloorToInt(p.z), 1, VoxelWorld.SizeZ - 2);
+            var feet = new Vector3(x + 0.5f, w.SurfaceY(x, z) + 0.05f, z + 0.5f);
+            float yaw = Quaternion.LookRotation(-fwd).eulerAngles.y;
+            int n = CharacterSpec.All.Count;
+            if (index < n) RagdollEnemy.SpawnCharacter(CharacterSpec.All[index], feet, yaw);
+            else RagdollEnemy.Spawn((EnemyKind)(index - n), feet, yaw);
+            FX.Poof(feet + Vector3.up, Color.white, 25);
+            Sfx.Play(Sfx.Pop, feet, 0.6f, 0.9f);
+            Stats.ItemsSpawned++;
+        }
 
         public void SelectBlock(int index) => _blockIndex = Mathf.Clamp(index, 0, Blocks.Palette.Length - 1);
 
@@ -101,7 +137,7 @@ namespace BlockForge
 
         public void KillAllEnemies()
         {
-            foreach (var e in RagdollEnemy.All.ToArray()) if (e != null) e.Kill();
+            foreach (var e in RagdollEnemy.All.ToArray()) if (e != null && (e.IsHostile || e.Kind == EnemyKind.Dummy)) e.Kill();
         }
 
         /// <summary>Refait apparaître l'armurerie et le mannequin près du point de départ.</summary>
@@ -110,6 +146,7 @@ namespace BlockForge
             var spawn = VoxelWorld.Instance.SpawnPoint();
             BuildArmory(spawn, Vector3.forward);
             SpawnAnimals(40);
+            SpawnVillagers();
         }
 
         float _nextAutoSpawn = 20f;
@@ -130,8 +167,13 @@ namespace BlockForge
             var p = rig.Head.position + dir * Random.Range(12f, 20f);
             int x = Mathf.Clamp(Mathf.FloorToInt(p.x), 1, VoxelWorld.SizeX - 2), z = Mathf.Clamp(Mathf.FloorToInt(p.z), 1, VoxelWorld.SizeZ - 2);
             var feet = new Vector3(x + 0.5f, w.SurfaceY(x, z) + 0.05f, z + 0.5f);
-            var kind = Random.value < (Settings.Difficulty >= 2 ? 0.25f : 0.1f) ? EnemyKind.Golem : EnemyKind.Zombie;
-            RagdollEnemy.Spawn(kind, feet, Quaternion.LookRotation(-dir).eulerAngles.y);
+            float yaw = Quaternion.LookRotation(-dir).eulerAngles.y;
+            float r = Random.value;
+            bool night = EnvironmentController.IsNight;
+            if (night && r < 0.25f) RagdollEnemy.SpawnCharacter(CharacterSpec.Find("Squelette archer"), feet, yaw);
+            else if (!night && r < 0.2f) RagdollEnemy.SpawnCharacter(CharacterSpec.Find("Bandit"), feet, yaw);
+            else if (r < 0.28f && Settings.Difficulty >= 2) RagdollEnemy.SpawnCharacter(CharacterSpec.Find("Mage noir"), feet, yaw);
+            else RagdollEnemy.Spawn(Random.value < (Settings.Difficulty >= 2 ? 0.25f : 0.1f) ? EnemyKind.Golem : EnemyKind.Zombie, feet, yaw);
             FX.Poof(feet + Vector3.up, new Color(0.4f, 0.4f, 0.4f), 20);
         }
 

@@ -324,7 +324,11 @@ namespace BlockForge.Player
     {
         void OnTriggerEnter(Collider other)
         {
-            var part = other.GetComponent<Enemies.RagdollPart>();
+            var arrow = other.GetComponentInParent<Items.Arrow>();
+            if (arrow != null) { arrow.HitPlayer(); return; }
+            var orb = other.GetComponentInParent<Items.MagicOrb>();
+            if (orb != null) { orb.HitPlayer(); return; }
+            var part = other.GetComponentInParent<Enemies.RagdollPart>();
             if (part == null || part.Owner == null) return;
             part.Owner.OnTouchPlayer(part);
         }

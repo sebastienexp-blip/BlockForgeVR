@@ -5,14 +5,14 @@ using UnityEngine;
 
 namespace BlockForge.Enemies
 {
-    public enum EnemyKind { Zombie, Golem, Dummy }
+    public enum EnemyKind { Zombie, Golem, Dummy, Human }
 
     /// <summary>
     /// Ennemi « ragdoll actif » en cubes : un vrai corps physique (10 morceaux articulés) maintenu debout par des forces,
     /// qui marche vers le joueur et frappe. On peut le frapper, l'attraper, le lancer, lui trancher un membre (pas de sang :
     /// des nuages de poussière). Mort = il devient tout mou.
     /// </summary>
-    public sealed class RagdollEnemy : MonoBehaviour
+    public sealed partial class RagdollEnemy : MonoBehaviour
     {
         public static readonly List<RagdollEnemy> All = new List<RagdollEnemy>();
         public EnemyKind Kind;
@@ -24,6 +24,7 @@ namespace BlockForge.Enemies
         float _scale, _speed, _hitDamage, _totalMass;
         float _stunUntil, _nextAttack, _attackT = -1f, _walkPhase, _deadTime, _nextGroan;
         float _spring = 900f, _damper = 45f;
+        bool _attackHitDone;
         Color _poofColor;
 
         void Awake() => All.Add(this);
@@ -61,7 +62,19 @@ namespace BlockForge.Enemies
             e._scale = s;
             if (kind != EnemyKind.Dummy) { e.Health *= Settings.EnemyHealthMult; e._speed *= Settings.EnemySpeedMult; }
             var rot = Quaternion.Euler(0, yaw, 0);
+            e.BuildBody(root, feet, rot, skin, shirt, pants, arm, pants * 0.85f);
+            foreach (var p in new[] { e._head, e._uArmL, e._uArmR, e._uLegL, e._uLegR, e._lArmL, e._lArmR, e._lLegL, e._lLegR }) p.CanSever = kind != EnemyKind.Golem || p == e._head;
+            e.AddEyes(kind == EnemyKind.Dummy ? new Color(0.08f, 0.08f, 0.08f) : new Color(0.9f, 0.15f, 0.1f));
+            if (kind == EnemyKind.Dummy) { e._spring = 1500f; e._damper = 60f; }
+            e.FinishBody();
+            Sandbox.Register(root);
+            return e;
+        }
 
+        /// <summary>Squelette physique commun (10 morceaux articulés) aux monstres et aux personnages.</summary>
+        void BuildBody(GameObject root, Vector3 feet, Quaternion rot, Color skin, Color shirt, Color pants, Color arm, Color shoes)
+        {
+            var e = this;
             e._pelvis = e.Part("Pelvis", root, feet, rot, new Vector3(0, 0.92f, 0), new Vector3(0.36f, 0.2f, 0.2f), 8f, pants, null, Vector3.zero, 0, 0, 0, 0);
             e._chest = e.Part("Chest", root, feet, rot, new Vector3(0, 1.28f, 0), new Vector3(0.42f, 0.52f, 0.24f), 10f, shirt, e._pelvis, new Vector3(0, 1.03f, 0), -45, 30, 25, 20);
             e._head = e.Part("Head", root, feet, rot, new Vector3(0, 1.72f, 0), new Vector3(0.34f, 0.34f, 0.34f), 4f, skin, e._chest, new Vector3(0, 1.55f, 0), -40, 40, 50, 25);
@@ -70,35 +83,38 @@ namespace BlockForge.Enemies
             e._uArmR = e.Part("UpperArmR", root, feet, rot, new Vector3(0.29f, 1.36f, 0), new Vector3(0.13f, 0.34f, 0.13f), 2.5f, arm, e._chest, new Vector3(0.29f, 1.51f, 0), -50, 160, 60, 70);
             e._lArmR = e.Part("LowerArmR", root, feet, rot, new Vector3(0.29f, 1.03f, 0), new Vector3(0.12f, 0.32f, 0.12f), 2f, arm, e._uArmR, new Vector3(0.29f, 1.19f, 0), -5, 140, 10, 10);
             e._uLegL = e.Part("UpperLegL", root, feet, rot, new Vector3(-0.1f, 0.62f, 0), new Vector3(0.16f, 0.4f, 0.16f), 5f, pants, e._pelvis, new Vector3(-0.1f, 0.82f, 0), -40, 90, 15, 30);
-            e._lLegL = e.Part("LowerLegL", root, feet, rot, new Vector3(-0.1f, 0.21f, 0), new Vector3(0.15f, 0.42f, 0.15f), 4f, pants * 0.85f, e._uLegL, new Vector3(-0.1f, 0.42f, 0), -130, 5, 10, 10);
+            e._lLegL = e.Part("LowerLegL", root, feet, rot, new Vector3(-0.1f, 0.21f, 0), new Vector3(0.15f, 0.42f, 0.15f), 4f, shoes, e._uLegL, new Vector3(-0.1f, 0.42f, 0), -130, 5, 10, 10);
             e._uLegR = e.Part("UpperLegR", root, feet, rot, new Vector3(0.1f, 0.62f, 0), new Vector3(0.16f, 0.4f, 0.16f), 5f, pants, e._pelvis, new Vector3(0.1f, 0.82f, 0), -40, 90, 15, 30);
-            e._lLegR = e.Part("LowerLegR", root, feet, rot, new Vector3(0.1f, 0.21f, 0), new Vector3(0.15f, 0.42f, 0.15f), 4f, pants * 0.85f, e._uLegR, new Vector3(0.1f, 0.42f, 0), -130, 5, 10, 10);
-
+            e._lLegR = e.Part("LowerLegR", root, feet, rot, new Vector3(0.1f, 0.21f, 0), new Vector3(0.15f, 0.42f, 0.15f), 4f, shoes, e._uLegR, new Vector3(0.1f, 0.42f, 0), -130, 5, 10, 10);
             e._head.IsHead = true;
             e._lArmL.IsHand = e._lArmR.IsHand = true;
-            foreach (var p in new[] { e._head, e._uArmL, e._uArmR, e._uLegL, e._uLegR, e._lArmL, e._lArmR, e._lLegL, e._lLegR }) p.CanSever = kind != EnemyKind.Golem || p == e._head;
+        }
 
-            // Yeux
-            var eyeC = kind == EnemyKind.Dummy ? new Color(0.08f, 0.08f, 0.08f) : new Color(0.9f, 0.15f, 0.1f);
+        void AddEyes(Color eyeC)
+        {
+            float s = _scale;
             foreach (var x in new[] { -0.075f, 0.075f })
             {
                 var eye = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 DestroyImmediate(eye.GetComponent<Collider>());
-                eye.transform.SetParent(e._head.transform, false);
+                eye.transform.SetParent(_head.transform, false);
                 eye.transform.localPosition = new Vector3(x, 0.03f, 0.171f) * s;
                 eye.transform.localScale = new Vector3(0.06f, 0.05f, 0.01f) * s;
                 eye.GetComponent<Renderer>().sharedMaterial = Mats.Unlit(eyeC);
             }
+        }
 
-            foreach (var p in e._parts) e._totalMass += p.Body.mass;
-            // Pas de collisions entre morceaux voisins (stabilité)
-            for (int i = 0; i < e._parts.Count; i++)
-                for (int j = i + 1; j < e._parts.Count; j++)
-                    Physics.IgnoreCollision(e._parts[i].Col, e._parts[j].Col, true);
-            if (kind == EnemyKind.Dummy) { e._spring = 1500f; e._damper = 60f; }
-            e.SetDrives(e._spring, e._damper);
-            Sandbox.Register(root);
-            return e;
+        void FinishBody()
+        {
+            _totalMass = 0f;
+            foreach (var p in _parts) _totalMass += p.Body.mass;
+            // Pas de collisions entre morceaux (stabilité), y compris les armes tenues
+            var cols = new List<Collider>();
+            foreach (var p in _parts) cols.AddRange(p.GetComponentsInChildren<Collider>());
+            for (int i = 0; i < cols.Count; i++)
+                for (int j = i + 1; j < cols.Count; j++)
+                    Physics.IgnoreCollision(cols[i], cols[j], true);
+            SetDrives(_spring, _damper);
         }
 
         RagdollPart Part(string name, GameObject root, Vector3 feet, Quaternion rot, Vector3 center, Vector3 size, float mass, Color color,
@@ -153,6 +169,9 @@ namespace BlockForge.Enemies
                 j.rotationDriveMode = RotationDriveMode.Slerp;
                 j.projectionMode = JointProjectionMode.PositionAndRotation;
                 j.enablePreprocessing = false;
+                // Arracher un membre en tirant très fort dessus (style Blade & Sorcery)
+                float s3 = s * s * s;
+                if (Settings.Dismember) { j.breakForce = (name == "Head" ? 7000f : name.StartsWith("Lower") ? 5000f : 6500f) * s3; j.breakTorque = 4000f * s3; }
                 part.Joint = j;
             }
             _parts.Add(part);
@@ -190,10 +209,16 @@ namespace BlockForge.Enemies
             if (!legsOk) { Die(); return; }
 
             var rig = VRRig.Instance;
-            Vector3 target = rig != null ? rig.Head.position : _pelvis.transform.position + _pelvis.transform.forward;
+            ChooseGoal(rig, out Vector3 target, out float stopDist, out float speedMul, out bool aggressive);
             var toT = target - _pelvis.transform.position; toT.y = 0f;
             float dist = toT.magnitude;
             var dir = dist > 0.01f ? toT / dist : _chest.transform.forward;
+            if (!aggressive && dist <= stopDist && Spec != null && rig != null && Vector3.Distance(rig.Head.position, _head.transform.position) < 4f)
+            {
+                // Se tourner vers le joueur pour lui parler
+                var tp = rig.Head.position - _pelvis.transform.position; tp.y = 0f;
+                if (tp.sqrMagnitude > 0.01f) dir = tp.normalized;
+            }
 
             float dt = Time.fixedDeltaTime;
             float s = _scale;
@@ -224,7 +249,7 @@ namespace BlockForge.Enemies
                     _pelvis.Body.AddForce(Vector3.up * up * _totalMass * 0.85f, ForceMode.Force);
 
                     // Marcher vers le joueur (s'arrête à portée de coup)
-                    float want = dist > 0.85f * s ? _speed : 0f;
+                    float want = dist > stopDist * s ? _speed * speedMul : 0f;
                     var v = _pelvis.Body.linearVelocity; v.y = 0f;
                     var acc = (dir * want - v) * 5f;
                     _pelvis.Body.AddForce(acc * _totalMass * 0.6f, ForceMode.Force);
@@ -242,6 +267,7 @@ namespace BlockForge.Enemies
             {
                 Pose(_uArmL, 0, 0, -25); Pose(_uArmR, 0, 0, 25);
             }
+            else if (Spec != null) AnimateCharacter(swing, dt, aggressive, dist);
             else if (_attackT >= 0f)
             {
                 _attackT += dt;
@@ -260,11 +286,14 @@ namespace BlockForge.Enemies
             Pose(_head, _attackT >= 0f ? 15f : Mathf.Sin(Time.time * 1.3f) * 6f);
 
             // Attaque à portée
-            if (!stunned && Settings.EnemiesAttack && _hitDamage > 0f && dist < 1.1f * s && Time.time > _nextAttack && Mathf.Abs(target.y - _head.transform.position.y) < 1.2f * s)
+            if (Spec != null) { if (!stunned) CharacterAttack(rig, target, dist, aggressive); }
+            else if (!stunned && Settings.EnemiesAttack && _hitDamage > 0f && dist < 1.1f * s && Time.time > _nextAttack && Mathf.Abs(target.y - _head.transform.position.y) < 1.2f * s)
             {
                 _nextAttack = Time.time + Random.Range(1.1f, 1.7f);
                 _attackT = 0f;
+                _attackHitDone = false;
             }
+            if (Spec == null && _attackT > 0.25f && !_attackHitDone) { _attackHitDone = true; HitTargetNpc(); }
             if (Time.time > _nextGroan && Kind == EnemyKind.Zombie && dist < 10f)
             {
                 _nextGroan = Time.time + Random.Range(3f, 7f);
@@ -288,8 +317,8 @@ namespace BlockForge.Enemies
             if (damage <= 0f) return;
             if (part.Detached) { FX.Poof(point, _poofColor, 4); return; }
             if (part.IsHead) damage *= 1.6f;
-            FX.Poof(point, _poofColor, Mathf.Clamp((int)(damage / 4f), 3, 14));
-            if (sever && part.CanSever && !part.Detached && damage > 14f) Sever(part);
+            FX.Hit(point, _poofColor, Mathf.Clamp((int)(damage / 4f), 3, 14));
+            if (sever && part.CanSever && !part.Detached && damage > 9f) Sever(part);
             ApplyDamage(damage, damage > 16f ? Mathf.Clamp(damage / 40f, 0.4f, 1.6f) : 0f);
         }
 
@@ -316,13 +345,26 @@ namespace BlockForge.Enemies
 
         void RestoreDrives() { if (Alive) SetDrives(_spring, _damper); }
 
+        /// <summary>Un membre a été arraché (articulation cassée par une traction trop forte).</summary>
+        public void OnLimbRipped(RagdollPart p)
+        {
+            if (p.Detached) return;
+            p.Joint = null;
+            p.Detached = true;
+            FX.Hit(p.transform.position, _poofColor, 26);
+            Sfx.Play(Sfx.Break, p.transform.position, 1f, 0.6f);
+            if (p.gameObject.GetComponent<Items.Grabbable>() == null) p.gameObject.AddComponent<Items.Grabbable>().DisplayName = "Morceau";
+            if (Kind != EnemyKind.Dummy) ApplyDamage(p.IsHead ? 9999f : 35f, 1.5f);
+            else if (p.IsHead) Health = 0f;
+        }
+
         void Sever(RagdollPart p)
         {
             if (p.Joint == null) return;
             Destroy(p.Joint);
             p.Joint = null;
             p.Detached = true;
-            FX.Poof(p.transform.position, _poofColor, 24);
+            FX.Hit(p.transform.position, _poofColor, 24);
             Sfx.Play(Sfx.Break, p.transform.position, 0.9f, 0.7f);
             p.gameObject.AddComponent<Items.Grabbable>().DisplayName = "Morceau";
             if (p.IsHead) Die();
@@ -336,18 +378,19 @@ namespace BlockForge.Enemies
             SetDrives(0f, 2f);
             FX.Poof(_chest.transform.position, _poofColor, 30);
             Sfx.Play(Sfx.Hurt, _chest.transform.position, 0.8f, 0.45f);
-            Sandbox.Instance?.OnEnemyKilled();
-            Stats.Kills++;
+            if (IsHostile) { Sandbox.Instance?.OnEnemyKilled(); Stats.Kills++; }
         }
 
         /// <summary>Appelé quand un membre touche la tête du joueur.</summary>
         public void OnTouchPlayer(RagdollPart part)
         {
             if (!Alive || !part.IsHand || _attackT < 0f || Time.time < _stunUntil || part.Detached) return;
+            if (!IsHostile) return;
             var rig = VRRig.Instance;
             if (rig == null) return;
             if (part.LastPlayerHit + 0.8f > Time.time) return;
             part.LastPlayerHit = Time.time;
+            if (_targetChar != null || _targetAnimal != null) return; // il frappe quelqu'un d'autre
             rig.Damage(_hitDamage * Settings.EnemyDamageMult);
             var push = rig.Head.position - _chest.transform.position; push.y = 0f;
             rig.Knockback(push.normalized * 3.5f * _scale + Vector3.up * 2f);
@@ -365,6 +408,11 @@ namespace BlockForge.Enemies
         public bool IsHead, IsHand, CanSever, Detached;
         public float LastPlayerHit = -10f;
         float _nextSelfHit;
+
+        void OnJointBreak(float force)
+        {
+            if (Owner != null) Owner.OnLimbRipped(this);
+        }
 
         void OnCollisionEnter(Collision c)
         {

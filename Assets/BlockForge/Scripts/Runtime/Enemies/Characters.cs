@@ -1,0 +1,482 @@
+using System.Collections.Generic;
+using BlockForge.Items;
+using BlockForge.Player;
+using BlockForge.Voxel;
+using UnityEngine;
+
+namespace BlockForge.Enemies
+{
+    public enum Faction { Monster, Villager, Ally, Bandit }
+    public enum NpcWeapon { None, Sword, Axe, Hammer, Bow, Staff, Pitchfork, Book, Rod, Spear, Shield }
+    public enum NpcHat { None, Straw, Cap, Hood, Helmet, KnightHelm, Wizard, Crown, Bandana, Chef, Pirate }
+
+    /// <summary>Fiche d'un personnage humain en cubes (design original) : tenue, accessoires, arme et comportement.</summary>
+    public sealed class CharacterSpec
+    {
+        public string Name;
+        public Faction Faction = Faction.Villager;
+        public Color? Skin;                          // null = teinte de peau au hasard
+        public Color Shirt = new Color(0.5f, 0.5f, 0.5f), Pants = new Color(0.3f, 0.3f, 0.35f), Shoes = new Color(0.25f, 0.18f, 0.12f);
+        public Color Hair = new Color(0.25f, 0.17f, 0.1f);
+        public bool Bald, LongHair, Beard, Glasses, Skeleton;
+        public NpcHat Hat;
+        public Color HatColor = new Color(0.5f, 0.5f, 0.5f);
+        public Color Apron = new Color(0, 0, 0, 0), Cape = new Color(0, 0, 0, 0), Armor = new Color(0, 0, 0, 0);
+        public NpcWeapon Weapon, OffHand;
+        public float Health = 80f, Speed = 1.4f, Damage = 12f;
+        public bool FollowPlayer;
+        public string[] Phrases;
+
+        static Color C(float r, float g, float b) => new Color(r, g, b);
+        static readonly string[] VillagerLines = { "Bonjour, voyageur !", "Belle journée, hein ?", "Attention aux zombies la nuit !", "Bienvenue au village !", "Tu as vu mes moutons ?", "Hmm…", "Prends garde à toi." };
+
+        public static readonly List<CharacterSpec> All = new List<CharacterSpec>
+        {
+            // ── Villageois
+            new CharacterSpec { Name = "Fermier", Shirt = C(0.85f, 0.75f, 0.55f), Pants = C(0.25f, 0.35f, 0.6f), Hat = NpcHat.Straw, HatColor = C(0.9f, 0.8f, 0.4f), Weapon = NpcWeapon.Pitchfork, Phrases = new[] { "Les récoltes sont bonnes cette année !", "Tu veux une citrouille ?", "Ne piétine pas mon champ !" } },
+            new CharacterSpec { Name = "Forgeron", Shirt = C(0.35f, 0.3f, 0.28f), Pants = C(0.25f, 0.22f, 0.2f), Apron = C(0.4f, 0.25f, 0.15f), Bald = true, Beard = true, Hair = C(0.2f, 0.12f, 0.08f), Weapon = NpcWeapon.Hammer, Health = 110f, Phrases = new[] { "Il te faut une épée ?", "Le fer, c'est la vie !", "Attention, c'est chaud !" } },
+            new CharacterSpec { Name = "Bibliothécaire", Shirt = C(0.85f, 0.85f, 0.8f), Pants = C(0.2f, 0.22f, 0.3f), Glasses = true, Hair = C(0.6f, 0.6f, 0.6f), Weapon = NpcWeapon.None, OffHand = NpcWeapon.Book, Speed = 1.1f, Phrases = new[] { "Chut, je lis.", "Connais-tu l'histoire des cubes ?", "Un livre, c'est un monde." } },
+            new CharacterSpec { Name = "Marchand", Shirt = C(0.55f, 0.15f, 0.35f), Pants = C(0.2f, 0.2f, 0.22f), Hat = NpcHat.Cap, HatColor = C(0.85f, 0.65f, 0.15f), Beard = true, Phrases = new[] { "Approche, j'ai de belles affaires !", "Tout est à vendre !", "Des émeraudes ? J'adore !" } },
+            new CharacterSpec { Name = "Boulanger", Shirt = C(0.95f, 0.95f, 0.95f), Pants = C(0.85f, 0.85f, 0.85f), Hat = NpcHat.Chef, HatColor = Color.white, Apron = C(0.9f, 0.9f, 0.88f), Phrases = new[] { "Le pain est tout chaud !", "Une baguette ?", "Ça sent bon, non ?" } },
+            new CharacterSpec { Name = "Pêcheur", Shirt = C(0.2f, 0.45f, 0.4f), Pants = C(0.35f, 0.3f, 0.2f), Hat = NpcHat.Bandana, HatColor = C(0.85f, 0.75f, 0.2f), Weapon = NpcWeapon.Rod, Beard = true, Phrases = new[] { "Ça mord aujourd'hui !", "J'ai vu un requin dans le lac…", "Rien de tel que le calme de l'eau." } },
+            new CharacterSpec { Name = "Bûcheron", Shirt = C(0.7f, 0.15f, 0.12f), Pants = C(0.2f, 0.25f, 0.4f), Beard = true, Hair = C(0.45f, 0.25f, 0.1f), Weapon = NpcWeapon.Axe, Health = 100f, Phrases = new[] { "Encore un arbre à abattre !", "Le bois de chêne, c'est le meilleur.", "Hop, une bûche !" } },
+            new CharacterSpec { Name = "Médecin", Shirt = Color.white, Pants = C(0.3f, 0.6f, 0.65f), Glasses = true, Hair = C(0.15f, 0.1f, 0.08f), LongHair = true, OffHand = NpcWeapon.Book, Phrases = new[] { "Tu es blessé ?", "Bois de l'eau et repose-toi.", "Fais attention aux chutes !" } },
+            // ── Alliés
+            new CharacterSpec { Name = "Garde du village", Faction = Faction.Ally, Shirt = C(0.25f, 0.35f, 0.6f), Pants = C(0.2f, 0.2f, 0.25f), Armor = C(0.7f, 0.72f, 0.75f), Hat = NpcHat.Helmet, HatColor = C(0.7f, 0.72f, 0.75f), Weapon = NpcWeapon.Spear, Health = 160f, Speed = 1.8f, Damage = 22f, Phrases = new[] { "Je protège le village.", "Rien à signaler.", "Reste derrière moi !" } },
+            new CharacterSpec { Name = "Chevalier", Faction = Faction.Ally, Shirt = C(0.6f, 0.15f, 0.15f), Pants = C(0.5f, 0.5f, 0.52f), Armor = C(0.82f, 0.84f, 0.88f), Hat = NpcHat.KnightHelm, HatColor = C(0.82f, 0.84f, 0.88f), Cape = C(0.65f, 0.12f, 0.12f), Weapon = NpcWeapon.Sword, OffHand = NpcWeapon.Shield, Health = 220f, Speed = 2f, Damage = 30f, FollowPlayer = true, Phrases = new[] { "À ton service !", "Pour l'honneur !", "Je te suis partout." } },
+            new CharacterSpec { Name = "Archère", Faction = Faction.Ally, Shirt = C(0.25f, 0.5f, 0.2f), Pants = C(0.35f, 0.28f, 0.18f), Hat = NpcHat.Hood, HatColor = C(0.2f, 0.42f, 0.18f), LongHair = true, Hair = C(0.85f, 0.65f, 0.3f), Weapon = NpcWeapon.Bow, Health = 110f, Speed = 2f, Damage = 18f, FollowPlayer = true, Phrases = new[] { "Je couvre tes arrières.", "Aucune cible ne m'échappe.", "En avant !" } },
+            new CharacterSpec { Name = "Roi", Faction = Faction.Ally, Shirt = C(0.5f, 0.12f, 0.45f), Pants = C(0.2f, 0.15f, 0.3f), Hat = NpcHat.Crown, HatColor = C(1f, 0.82f, 0.2f), Cape = C(0.7f, 0.1f, 0.15f), Beard = true, Hair = C(0.85f, 0.85f, 0.85f), Weapon = NpcWeapon.Staff, Health = 150f, Speed = 1.1f, Damage = 10f, Phrases = new[] { "Bienvenue dans mon royaume !", "Mes gardes veillent sur toi.", "Construis-moi un château !" } },
+            // ── Ennemis
+            new CharacterSpec { Name = "Bandit", Faction = Faction.Bandit, Shirt = C(0.3f, 0.25f, 0.22f), Pants = C(0.18f, 0.16f, 0.15f), Hat = NpcHat.Bandana, HatColor = C(0.6f, 0.1f, 0.1f), Beard = true, Weapon = NpcWeapon.Axe, Health = 100f, Speed = 2f, Damage = 16f, Phrases = new[] { "Ta bourse ou ta vie !", "Hé hé hé…", "Attrapez-le !" } },
+            new CharacterSpec { Name = "Chef bandit", Faction = Faction.Bandit, Shirt = C(0.15f, 0.15f, 0.15f), Pants = C(0.1f, 0.1f, 0.1f), Armor = C(0.35f, 0.3f, 0.28f), Hat = NpcHat.Hood, HatColor = C(0.12f, 0.12f, 0.12f), Cape = C(0.12f, 0.12f, 0.12f), Weapon = NpcWeapon.Sword, Health = 200f, Speed = 2.1f, Damage = 26f, Phrases = new[] { "Personne ne m'échappe.", "Tu vas le regretter !" } },
+            new CharacterSpec { Name = "Pirate", Faction = Faction.Bandit, Shirt = C(0.85f, 0.85f, 0.8f), Pants = C(0.2f, 0.2f, 0.35f), Hat = NpcHat.Pirate, HatColor = C(0.1f, 0.1f, 0.1f), Beard = true, Hair = C(0.1f, 0.08f, 0.06f), Weapon = NpcWeapon.Sword, Health = 110f, Speed = 1.9f, Damage = 18f, Phrases = new[] { "À l'abordage !", "Où est mon trésor ?" } },
+            new CharacterSpec { Name = "Ninja", Faction = Faction.Bandit, Shirt = C(0.1f, 0.1f, 0.12f), Pants = C(0.1f, 0.1f, 0.12f), Shoes = C(0.1f, 0.1f, 0.1f), Hat = NpcHat.Hood, HatColor = C(0.1f, 0.1f, 0.12f), Weapon = NpcWeapon.Sword, Health = 80f, Speed = 3.2f, Damage = 20f, Phrases = new[] { "…" } },
+            new CharacterSpec { Name = "Squelette archer", Faction = Faction.Monster, Skin = C(0.88f, 0.88f, 0.82f), Shirt = C(0.85f, 0.85f, 0.8f), Pants = C(0.82f, 0.82f, 0.76f), Shoes = C(0.8f, 0.8f, 0.74f), Skeleton = true, Bald = true, Weapon = NpcWeapon.Bow, Health = 70f, Speed = 1.6f, Damage = 14f },
+            new CharacterSpec { Name = "Mage noir", Faction = Faction.Monster, Shirt = C(0.2f, 0.1f, 0.3f), Pants = C(0.15f, 0.08f, 0.22f), Hat = NpcHat.Wizard, HatColor = C(0.18f, 0.08f, 0.28f), Cape = C(0.25f, 0.1f, 0.35f), Beard = true, Hair = C(0.6f, 0.6f, 0.6f), Weapon = NpcWeapon.Staff, Health = 120f, Speed = 1.3f, Damage = 18f, Phrases = new[] { "Mwahaha !", "Ma magie est sans limite !" } },
+        };
+
+        public static CharacterSpec Find(string name) => All.Find(c => c.Name == name);
+        public string RandomPhrase() => Phrases != null && Phrases.Length > 0 && Random.value < 0.7f ? Phrases[Random.Range(0, Phrases.Length)] : VillagerLines[Random.Range(0, VillagerLines.Length)];
+        public bool Ranged => Weapon == NpcWeapon.Bow;
+        public bool Mage => Weapon == NpcWeapon.Staff && Faction == Faction.Monster;
+    }
+
+    public sealed partial class RagdollEnemy
+    {
+        public CharacterSpec Spec { get; private set; }
+        public Faction Faction { get; private set; } = Faction.Monster;
+        public bool IsHostile => Kind != EnemyKind.Dummy && (Faction == Faction.Monster || Faction == Faction.Bandit);
+
+        Vector3 _home, _wander;
+        float _nextWander, _nextShot, _nextTalk, _bubbleUntil;
+        RagdollEnemy _targetChar;
+        Animal _targetAnimal;
+        TextMesh _bubble;
+        Transform _bubbleRoot;
+
+        static readonly Color[] SkinTones = { new Color(0.96f, 0.8f, 0.65f), new Color(0.87f, 0.66f, 0.5f), new Color(0.72f, 0.5f, 0.35f), new Color(0.5f, 0.33f, 0.22f), new Color(0.36f, 0.24f, 0.16f) };
+
+        // ───────────────────────── Fabrication ─────────────────────────
+        public static RagdollEnemy SpawnCharacter(CharacterSpec spec, Vector3 feet, float yaw, Vector3? home = null)
+        {
+            var root = new GameObject(spec.Name);
+            var e = root.AddComponent<RagdollEnemy>();
+            e.Kind = EnemyKind.Human;
+            e.Spec = spec;
+            e.Faction = spec.Faction;
+            e._scale = 1f;
+            bool hostile = spec.Faction == Faction.Monster || spec.Faction == Faction.Bandit;
+            e.Health = spec.Health * (hostile ? Settings.EnemyHealthMult : 1f);
+            e._speed = spec.Speed * (hostile ? Settings.EnemySpeedMult : 1f);
+            e._hitDamage = spec.Damage;
+            e._home = home ?? feet;
+            var skin = spec.Skin ?? SkinTones[Random.Range(0, SkinTones.Length)];
+            e._poofColor = spec.Skeleton ? new Color(0.9f, 0.9f, 0.85f) : new Color(0.75f, 0.72f, 0.68f);
+            e.BuildBody(root, feet, Quaternion.Euler(0, yaw, 0), skin, spec.Shirt, spec.Pants, spec.Armor.a > 0 ? spec.Shirt : skin, spec.Shoes);
+            foreach (var p in new[] { e._head, e._uArmL, e._uArmR, e._uLegL, e._uLegR, e._lArmL, e._lArmR, e._lLegL, e._lLegR }) p.CanSever = true;
+            e.Dress(spec, skin);
+            e.FinishBody();
+            Sandbox.Register(root);
+            return e;
+        }
+
+        static GameObject Acc(Transform part, Vector3 pos, Vector3 size, Color c, bool collider = false, bool unlit = false)
+        {
+            var g = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            if (!collider) DestroyImmediate(g.GetComponent<Collider>());
+            g.layer = Layers.Enemy;
+            g.transform.SetParent(part, false);
+            g.transform.localPosition = pos;
+            g.transform.localScale = size;
+            c.a = 1f;
+            g.GetComponent<Renderer>().sharedMaterial = unlit ? Mats.Unlit(c) : Mats.Lit(c, 0.2f);
+            return g;
+        }
+
+        void Dress(CharacterSpec sp, Color skin)
+        {
+            var h = _head.transform; var ch = _chest.transform; var pel = _pelvis.transform;
+            // Visage
+            AddEyes(sp.Skeleton ? new Color(0.05f, 0.05f, 0.05f) : new Color(0.12f, 0.2f, 0.45f));
+            if (sp.Skeleton)
+            {
+                Acc(h, new Vector3(0, -0.09f, 0.172f), new Vector3(0.2f, 0.035f, 0.01f), new Color(0.15f, 0.15f, 0.15f));
+                for (int i = 0; i < 4; i++) Acc(ch, new Vector3(0, 0.15f - i * 0.1f, 0.123f), new Vector3(0.34f, 0.03f, 0.01f), new Color(0.3f, 0.3f, 0.28f));
+            }
+            else
+            {
+                Acc(h, new Vector3(0, -0.02f, 0.175f), new Vector3(0.05f, 0.06f, 0.02f), skin * 0.9f);              // nez
+                Acc(h, new Vector3(0, -0.09f, 0.172f), new Vector3(0.1f, 0.02f, 0.01f), new Color(0.45f, 0.2f, 0.18f)); // bouche
+            }
+            if (!sp.Bald && !sp.Skeleton)
+            {
+                Acc(h, new Vector3(0, 0.185f, -0.01f), new Vector3(0.36f, 0.05f, 0.37f), sp.Hair);
+                Acc(h, new Vector3(0, 0.07f, -0.18f), new Vector3(0.36f, 0.22f, 0.03f), sp.Hair);
+                if (sp.LongHair) Acc(h, new Vector3(0, -0.12f, -0.19f), new Vector3(0.36f, 0.4f, 0.04f), sp.Hair);
+            }
+            if (sp.Beard) Acc(h, new Vector3(0, -0.12f, 0.178f), new Vector3(0.3f, 0.12f, 0.03f), sp.Bald ? new Color(0.35f, 0.2f, 0.12f) : sp.Hair);
+            if (sp.Glasses)
+            {
+                Acc(h, new Vector3(0, 0.03f, 0.182f), new Vector3(0.28f, 0.02f, 0.01f), new Color(0.1f, 0.1f, 0.1f));
+                foreach (var x in new[] { -0.075f, 0.075f }) Acc(h, new Vector3(x, 0.03f, 0.18f), new Vector3(0.09f, 0.07f, 0.008f), new Color(0.6f, 0.8f, 0.95f), false, true);
+            }
+            // Chapeaux
+            var hc = sp.HatColor;
+            switch (sp.Hat)
+            {
+                case NpcHat.Straw: Acc(h, new Vector3(0, 0.19f, 0), new Vector3(0.6f, 0.025f, 0.6f), hc); Acc(h, new Vector3(0, 0.25f, 0), new Vector3(0.36f, 0.11f, 0.36f), hc); Acc(h, new Vector3(0, 0.215f, 0), new Vector3(0.37f, 0.03f, 0.37f), new Color(0.6f, 0.2f, 0.15f)); break;
+                case NpcHat.Cap: Acc(h, new Vector3(0, 0.2f, 0), new Vector3(0.37f, 0.08f, 0.37f), hc); Acc(h, new Vector3(0, 0.175f, 0.24f), new Vector3(0.3f, 0.02f, 0.14f), hc * 0.85f); break;
+                case NpcHat.Hood:
+                    Acc(h, new Vector3(0, 0.2f, 0), new Vector3(0.4f, 0.05f, 0.4f), hc);
+                    foreach (var x in new[] { -0.2f, 0.2f }) Acc(h, new Vector3(x, 0.02f, -0.01f), new Vector3(0.04f, 0.38f, 0.39f), hc);
+                    Acc(h, new Vector3(0, 0.02f, -0.2f), new Vector3(0.4f, 0.38f, 0.04f), hc);
+                    break;
+                case NpcHat.Helmet: Acc(h, new Vector3(0, 0.13f, 0), new Vector3(0.39f, 0.15f, 0.39f), hc); Acc(h, new Vector3(0, 0.0f, 0.19f), new Vector3(0.04f, 0.14f, 0.02f), hc * 0.9f); break;
+                case NpcHat.KnightHelm:
+                    Acc(h, new Vector3(0, 0.01f, 0), new Vector3(0.39f, 0.39f, 0.39f), hc);
+                    Acc(h, new Vector3(0, 0.04f, 0.197f), new Vector3(0.3f, 0.035f, 0.01f), new Color(0.05f, 0.05f, 0.05f), false, true);
+                    Acc(h, new Vector3(0, 0.27f, -0.05f), new Vector3(0.05f, 0.14f, 0.25f), new Color(0.75f, 0.1f, 0.1f));
+                    break;
+                case NpcHat.Wizard:
+                    Acc(h, new Vector3(0, 0.19f, 0), new Vector3(0.55f, 0.03f, 0.55f), hc);
+                    Acc(h, new Vector3(0, 0.27f, 0), new Vector3(0.32f, 0.14f, 0.32f), hc);
+                    Acc(h, new Vector3(0, 0.39f, -0.02f), new Vector3(0.2f, 0.12f, 0.2f), hc);
+                    Acc(h, new Vector3(0, 0.49f, -0.05f), new Vector3(0.1f, 0.1f, 0.1f), hc);
+                    break;
+                case NpcHat.Crown:
+                    Acc(h, new Vector3(0, 0.22f, 0), new Vector3(0.38f, 0.09f, 0.38f), hc, false, true);
+                    foreach (var p in new[] { new Vector3(-0.15f, 0.29f, 0.15f), new Vector3(0.15f, 0.29f, 0.15f), new Vector3(0, 0.29f, 0.19f), new Vector3(-0.15f, 0.29f, -0.15f), new Vector3(0.15f, 0.29f, -0.15f) })
+                        Acc(h, p, new Vector3(0.06f, 0.06f, 0.06f), hc, false, true);
+                    Acc(h, new Vector3(0, 0.22f, 0.192f), new Vector3(0.05f, 0.05f, 0.01f), new Color(0.85f, 0.1f, 0.2f), false, true);
+                    break;
+                case NpcHat.Bandana: Acc(h, new Vector3(0, 0.12f, 0), new Vector3(0.365f, 0.09f, 0.365f), hc); Acc(h, new Vector3(0.05f, 0.08f, -0.2f), new Vector3(0.06f, 0.12f, 0.04f), hc); break;
+                case NpcHat.Chef: Acc(h, new Vector3(0, 0.3f, 0), new Vector3(0.33f, 0.25f, 0.33f), hc); Acc(h, new Vector3(0, 0.44f, 0), new Vector3(0.38f, 0.06f, 0.38f), hc); break;
+                case NpcHat.Pirate: Acc(h, new Vector3(0, 0.22f, 0), new Vector3(0.52f, 0.12f, 0.3f), hc); Acc(h, new Vector3(0, 0.22f, 0.152f), new Vector3(0.1f, 0.06f, 0.01f), Color.white, false, true); break;
+            }
+            // Tenue
+            if (sp.Apron.a > 0f)
+            {
+                Acc(ch, new Vector3(0, -0.04f, 0.125f), new Vector3(0.36f, 0.44f, 0.02f), sp.Apron);
+                Acc(pel, new Vector3(0, -0.08f, 0.105f), new Vector3(0.34f, 0.3f, 0.02f), sp.Apron);
+            }
+            if (sp.Armor.a > 0f)
+            {
+                Acc(ch, new Vector3(0, 0.03f, 0), new Vector3(0.46f, 0.42f, 0.29f), sp.Armor);
+                foreach (var ua in new[] { _uArmL.transform, _uArmR.transform }) Acc(ua, new Vector3(0, 0.12f, 0), new Vector3(0.17f, 0.12f, 0.17f), sp.Armor * 0.92f);
+                Acc(pel, new Vector3(0, 0, 0), new Vector3(0.38f, 0.16f, 0.22f), sp.Armor * 0.85f);
+            }
+            if (sp.Cape.a > 0f) Acc(ch, new Vector3(0, -0.25f, -0.135f), new Vector3(0.44f, 0.95f, 0.025f), sp.Cape);
+            Acc(pel, new Vector3(0, 0.07f, 0), new Vector3(0.37f, 0.05f, 0.21f), new Color(0.3f, 0.2f, 0.12f)); // ceinture
+
+            // Armes : main droite (avant-bras droit), main gauche (avant-bras gauche)
+            Weapon(_lArmR.transform, sp.Weapon, sp.Faction);
+            Weapon(_lArmL.transform, sp.OffHand, sp.Faction);
+            if (sp.Weapon == NpcWeapon.Bow) { Weapon(_lArmL.transform, NpcWeapon.Bow, sp.Faction); DestroyBowFromRight(); }
+        }
+
+        void DestroyBowFromRight()
+        {
+            var t = _lArmR.transform.Find("Arme_Bow");
+            if (t != null) Destroy(t.gameObject);
+        }
+
+        void Weapon(Transform arm, NpcWeapon w, Faction f)
+        {
+            if (w == NpcWeapon.None) return;
+            var root = new GameObject("Arme_" + w).transform;
+            root.SetParent(arm, false);
+            root.localPosition = new Vector3(0, -0.17f, 0.02f);   // dans le poing (bout de l'avant-bras)
+            root.gameObject.layer = Layers.Enemy;
+            var wood = new Color(0.45f, 0.3f, 0.16f); var iron = new Color(0.75f, 0.77f, 0.8f);
+            switch (w)
+            {
+                // L'arme sort du poing vers l'avant (+Z) quand le bras pend
+                case NpcWeapon.Sword:
+                    Acc(root, new Vector3(0, 0, -0.03f), new Vector3(0.035f, 0.035f, 0.14f), wood);
+                    Acc(root, new Vector3(0, 0, 0.05f), new Vector3(0.17f, 0.03f, 0.03f), new Color(0.85f, 0.7f, 0.2f));
+                    Acc(root, new Vector3(0, 0, 0.4f), new Vector3(0.05f, 0.014f, 0.66f), f == Faction.Bandit || f == Faction.Monster ? new Color(0.45f, 0.45f, 0.5f) : iron, true);
+                    break;
+                case NpcWeapon.Axe:
+                    Acc(root, new Vector3(0, 0, 0.22f), new Vector3(0.035f, 0.035f, 0.6f), wood, true);
+                    Acc(root, new Vector3(0, 0.07f, 0.46f), new Vector3(0.03f, 0.17f, 0.14f), iron, true);
+                    break;
+                case NpcWeapon.Hammer:
+                    Acc(root, new Vector3(0, 0, 0.2f), new Vector3(0.04f, 0.04f, 0.55f), wood, true);
+                    Acc(root, new Vector3(0, 0, 0.47f), new Vector3(0.12f, 0.12f, 0.2f), iron * 0.8f, true);
+                    break;
+                case NpcWeapon.Spear:
+                    Acc(root, new Vector3(0, 0, 0.35f), new Vector3(0.035f, 0.035f, 1.5f), wood, true);
+                    Acc(root, new Vector3(0, 0, 1.15f), new Vector3(0.06f, 0.02f, 0.18f), iron, true);
+                    break;
+                case NpcWeapon.Pitchfork:
+                    root.localRotation = Quaternion.Euler(-80f, 0, 0); // tenue verticale
+                    Acc(root, new Vector3(0, 0, 0.3f), new Vector3(0.035f, 0.035f, 1.3f), wood, true);
+                    Acc(root, new Vector3(0, 0, 0.95f), new Vector3(0.2f, 0.025f, 0.03f), iron);
+                    foreach (var x in new[] { -0.09f, 0f, 0.09f }) Acc(root, new Vector3(x, 0, 1.05f), new Vector3(0.025f, 0.025f, 0.18f), iron);
+                    break;
+                case NpcWeapon.Staff:
+                    root.localRotation = Quaternion.Euler(-80f, 0, 0);
+                    Acc(root, new Vector3(0, 0, 0.35f), new Vector3(0.045f, 0.045f, 1.5f), new Color(0.3f, 0.2f, 0.12f), true);
+                    Acc(root, new Vector3(0, 0, 1.12f), new Vector3(0.12f, 0.12f, 0.12f), f == Faction.Monster ? new Color(0.7f, 0.2f, 1f) : new Color(0.3f, 0.8f, 1f), false, true);
+                    break;
+                case NpcWeapon.Rod:
+                    root.localRotation = Quaternion.Euler(-40f, 0, 0);
+                    Acc(root, new Vector3(0, 0, 0.6f), new Vector3(0.02f, 0.02f, 1.3f), wood);
+                    break;
+                case NpcWeapon.Book:
+                    Acc(root, new Vector3(0, 0.02f, 0.05f), new Vector3(0.05f, 0.18f, 0.14f), new Color(0.5f, 0.15f, 0.12f));
+                    break;
+                case NpcWeapon.Shield:
+                    root.localPosition = new Vector3(-0.08f, -0.05f, 0.04f);
+                    Acc(root, Vector3.zero, new Vector3(0.04f, 0.5f, 0.38f), new Color(0.55f, 0.35f, 0.18f), true);
+                    Acc(root, new Vector3(-0.025f, 0, 0), new Vector3(0.01f, 0.2f, 0.16f), new Color(0.85f, 0.7f, 0.2f));
+                    break;
+                case NpcWeapon.Bow:
+                    // Arc vertical dans la main gauche quand le bras vise vers l'avant
+                    root.localPosition = new Vector3(0, -0.18f, 0);
+                    Acc(root, Vector3.zero, new Vector3(0.04f, 0.04f, 0.14f), new Color(0.3f, 0.2f, 0.12f));
+                    foreach (var sz in new[] { -1f, 1f })
+                    {
+                        var limb = Acc(root, new Vector3(0, -0.04f, sz * 0.25f), new Vector3(0.03f, 0.03f, 0.34f), wood);
+                        limb.transform.localRotation = Quaternion.Euler(sz * 12f, 0, 0);
+                    }
+                    Acc(root, new Vector3(0, -0.12f, 0), new Vector3(0.006f, 0.006f, 0.8f), new Color(0.9f, 0.88f, 0.8f), false, true);
+                    break;
+            }
+        }
+
+        // ───────────────────────── Décisions ─────────────────────────
+        void ChooseGoal(VRRig rig, out Vector3 target, out float stopDist, out float speedMul, out bool aggressive)
+        {
+            var me = _pelvis.transform.position;
+            target = me; stopDist = 0.85f; speedMul = 1f; aggressive = false;
+            _targetChar = null; _targetAnimal = null;
+            if (Kind == EnemyKind.Dummy || _speed <= 0f) { stopDist = 99f; return; }
+            bool ranged = Spec != null && (Spec.Ranged || Spec.Mage);
+
+            if (IsHostile)
+            {
+                float best = 16f;
+                bool playerOk = rig != null && Settings.EnemiesAttack;
+                if (playerOk) { float d = Vector3.Distance(rig.Head.position, me); if (d < 30f) { best = Mathf.Min(d, 30f); target = rig.Head.position; aggressive = true; } }
+                foreach (var o in All)
+                {
+                    if (o == this || o == null || !o.Alive || o.IsHostile || o.Kind == EnemyKind.Dummy) continue;
+                    float d = Vector3.Distance(o._chest.transform.position, me);
+                    if (d < best - 0.5f) { best = d; target = o._chest.transform.position; _targetChar = o; aggressive = true; }
+                }
+                stopDist = ranged ? 8f : 0.85f;
+                if (!aggressive) Wander(ref target, 12f, ref speedMul);
+                return;
+            }
+
+            if (Faction == Faction.Ally)
+            {
+                float best = 18f;
+                foreach (var o in All)
+                {
+                    if (o == this || o == null || !o.Alive || !o.IsHostile) continue;
+                    float d = Vector3.Distance(o._chest.transform.position, me);
+                    if (d < best) { best = d; target = o._chest.transform.position; _targetChar = o; aggressive = true; }
+                }
+                foreach (var a in Animal.All)
+                {
+                    if (a == null || a.Sp.Temper != Temper.Hostile) continue;
+                    float d = Vector3.Distance(a.transform.position, me);
+                    if (d < best) { best = d; target = a.transform.position; _targetChar = null; _targetAnimal = a; aggressive = true; }
+                }
+                if (aggressive) { stopDist = ranged ? 7f : 1f; speedMul = 1.3f; return; }
+                if (Spec != null && Spec.FollowPlayer && rig != null && Vector3.Distance(rig.Head.position, me) < 40f)
+                {
+                    target = rig.Head.position; stopDist = 3f;
+                    speedMul = Vector3.Distance(rig.Head.position, me) > 8f ? 1.6f : 1f;
+                    return;
+                }
+                Wander(ref target, 9f, ref speedMul);
+                return;
+            }
+
+            // Villageois : fuit les dangers, sinon se promène autour de chez lui
+            RagdollEnemy threat = null; float tb = 8f;
+            foreach (var o in All)
+            {
+                if (o == null || !o.Alive || !o.IsHostile) continue;
+                float d = Vector3.Distance(o._chest.transform.position, me);
+                if (d < tb) { tb = d; threat = o; }
+            }
+            if (threat != null)
+            {
+                var away = me - threat._chest.transform.position; away.y = 0f;
+                target = me + away.normalized * 6f; stopDist = 0.2f; speedMul = 1.9f;
+                return;
+            }
+            Wander(ref target, 10f, ref speedMul);
+        }
+
+        void Wander(ref Vector3 target, float radius, ref float speedMul)
+        {
+            var me = _pelvis.transform.position;
+            if (Time.time > _nextWander || _wander == Vector3.zero)
+            {
+                _nextWander = Time.time + Random.Range(4f, 10f);
+                if (Random.value < 0.35f) _wander = me; // pause
+                else
+                {
+                    var p = _home + new Vector3(Random.Range(-radius, radius), 0, Random.Range(-radius, radius));
+                    var w = VoxelWorld.Instance;
+                    if (w != null && !w.IsWater(new Vector3(p.x, VoxelWorld.SeaLevel + 0.5f, p.z))) _wander = p;
+                    else _wander = me;
+                }
+            }
+            target = _wander;
+            speedMul = 0.55f;
+        }
+
+        // ───────────────────────── Animation et attaques ─────────────────────────
+        void AnimateCharacter(float swing, float dt, bool aggressive, float dist)
+        {
+            bool ranged = Spec.Ranged || Spec.Mage;
+            if (_attackT >= 0f)
+            {
+                _attackT += dt;
+                float k = Mathf.Clamp01(_attackT / 0.32f);
+                Pose(_uArmR, Mathf.Lerp(-165f, -40f, k), 0, 10f);
+                Pose(_lArmR, Mathf.Lerp(-40f, 0f, k));
+                Pose(_uArmL, -20f + swing * 0.2f); Pose(_lArmL, -15f);
+                if (_attackT > 0.22f && !_attackHitDone) { _attackHitDone = true; HitTargetNpc(); }
+                if (_attackT > 0.6f) _attackT = -1f;
+            }
+            else if (aggressive && ranged && dist < 26f)
+            {
+                // Viser : bras gauche tendu (arc ou bâton), bras droit qui tire la corde
+                Pose(_uArmL, -88f, 0, 0); Pose(_lArmL, 0f);
+                Pose(_uArmR, Spec.Ranged ? -88f : -60f, Spec.Ranged ? -25f : 0f, 0); Pose(_lArmR, Spec.Ranged ? -70f : -10f);
+            }
+            else if (Time.time < _bubbleUntil)
+            {
+                // Salue en parlant
+                Pose(_uArmR, -160f + Mathf.Sin(Time.time * 8f) * 15f, 0, 20f); Pose(_lArmR, -20f);
+                Pose(_uArmL, swing * 0.4f); Pose(_lArmL, -10f);
+            }
+            else
+            {
+                // Bras qui balancent en marchant ; arme pointée devant si en garde
+                float guard = aggressive && !ranged ? -35f : 0f;
+                Pose(_uArmL, -swing * 0.5f); Pose(_lArmL, -12f);
+                Pose(_uArmR, guard + swing * 0.5f); Pose(_lArmR, aggressive && !ranged ? -60f : -12f);
+            }
+        }
+
+        void CharacterAttack(VRRig rig, Vector3 target, float dist, bool aggressive)
+        {
+            if (!aggressive || _hitDamage <= 0f) return;
+            if (IsHostile && _targetChar == null && _targetAnimal == null && !Settings.EnemiesAttack) return;
+            var sp = Spec;
+            if (sp.Ranged || sp.Mage)
+            {
+                if (Time.time < _nextShot || dist > 26f || dist < 1.5f) return;
+                var from = _chest.transform.position + Vector3.up * 0.3f + _chest.transform.forward * 0.55f;
+                if (Physics.Linecast(from, target, Layers.WorldMask, QueryTriggerInteraction.Ignore)) return; // pas de vue
+                _nextShot = Time.time + (sp.Mage ? Random.Range(2.5f, 3.5f) : Random.Range(1.8f, 2.6f));
+                var aim = target + Vector3.up * (dist * 0.025f) + Random.insideUnitSphere * 0.25f;
+                var dir = (aim - from).normalized;
+                if (sp.Mage) MagicOrb.Cast(from, dir * 12f, _hitDamage, IsHostile, this);
+                else Arrow.Shoot(from, Quaternion.LookRotation(dir), dir * 30f, IsHostile, _hitDamage, _parts);
+                Sfx.Play(sp.Mage ? Sfx.Whoosh : Sfx.Pop, from, 0.7f, sp.Mage ? 0.7f : 0.6f);
+                return;
+            }
+            float reach = (sp.Weapon == NpcWeapon.Spear ? 1.9f : sp.Weapon == NpcWeapon.None ? 1f : 1.35f) * _scale;
+            if (dist < reach && Time.time > _nextAttack && Mathf.Abs(target.y - _head.transform.position.y) < 1.4f)
+            {
+                _nextAttack = Time.time + Random.Range(1f, 1.5f);
+                _attackT = 0f;
+                _attackHitDone = false;
+                Sfx.Play(Sfx.Whoosh, _chest.transform.position, 0.4f, 1.2f);
+            }
+        }
+
+        /// <summary>Coup porté à un autre personnage ou à un animal (le joueur, lui, est touché physiquement).</summary>
+        void HitTargetNpc()
+        {
+            var me = _chest.transform.position;
+            float reach = (Spec != null && Spec.Weapon == NpcWeapon.Spear ? 2.2f : 1.7f) * _scale;
+            if (_targetChar != null && _targetChar.Alive && Vector3.Distance(_targetChar._chest.transform.position, me) < reach)
+            {
+                _targetChar.TakeDamage(_hitDamage, _targetChar._chest, false);
+                _targetChar._chest.Body.AddForce((_targetChar._chest.transform.position - me).normalized * 6f + Vector3.up * 2f, ForceMode.VelocityChange);
+                FX.Poof(_targetChar._chest.transform.position, _targetChar._poofColor, 8);
+                Sfx.Play(Spec != null && Spec.Weapon != NpcWeapon.None ? Sfx.HitMetal : Sfx.Hit, me, 0.7f, Random.Range(0.9f, 1.1f));
+            }
+            else if (_targetAnimal != null && Vector3.Distance(_targetAnimal.transform.position, me) < reach + _targetAnimal.Sp.Body.z * 0.5f)
+            {
+                _targetAnimal.Hurt(_hitDamage, _targetAnimal.transform.position + Vector3.up * 0.5f);
+                Sfx.Play(Sfx.Hit, me, 0.7f, 1f);
+            }
+        }
+
+        // ───────────────────────── Bulles de dialogue ─────────────────────────
+        void Update()
+        {
+            if (Spec == null || !Alive || _head == null) { if (_bubbleRoot != null) _bubbleRoot.gameObject.SetActive(false); return; }
+            var rig = VRRig.Instance;
+            if (rig == null) return;
+            float d = Vector3.Distance(rig.Head.position, _head.transform.position);
+            if (!IsHostile && d < 3.2f && Time.time > _nextTalk) Say(Spec.RandomPhrase());
+            else if (IsHostile && d < 7f && Time.time > _nextTalk && Spec.Phrases != null && Random.value < 0.01f) Say(Spec.RandomPhrase());
+            if (_bubbleRoot != null)
+            {
+                bool on = Time.time < _bubbleUntil;
+                if (_bubbleRoot.gameObject.activeSelf != on) _bubbleRoot.gameObject.SetActive(on);
+                if (on)
+                {
+                    _bubbleRoot.position = _head.transform.position + Vector3.up * 0.42f;
+                    var look = _bubbleRoot.position - rig.Head.position;
+                    if (look.sqrMagnitude > 0.001f) _bubbleRoot.rotation = Quaternion.LookRotation(look.normalized, Vector3.up);
+                }
+            }
+        }
+
+        void Say(string text)
+        {
+            _nextTalk = Time.time + Random.Range(8f, 14f);
+            _bubbleUntil = Time.time + 3.5f;
+            if (_bubbleRoot == null)
+            {
+                _bubbleRoot = new GameObject("Bulle").transform;
+                _bubbleRoot.SetParent(transform, false);
+                var bg = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                DestroyImmediate(bg.GetComponent<Collider>());
+                bg.transform.SetParent(_bubbleRoot, false);
+                bg.transform.localPosition = new Vector3(0, 0, 0.003f);
+                bg.name = "Fond";
+                bg.GetComponent<Renderer>().sharedMaterial = Mats.Unlit(new Color(0.97f, 0.97f, 0.95f));
+                _bubble = WristDisplay.MakeText(_bubbleRoot, "Texte", 0.0045f, new Color(0.1f, 0.1f, 0.12f), TextAnchor.MiddleCenter);
+                _bubble.alignment = TextAlignment.Center;
+            }
+            _bubble.text = text;
+            var bgT = _bubbleRoot.Find("Fond");
+            if (bgT != null) bgT.localScale = new Vector3(Mathf.Max(0.3f, text.Length * 0.024f + 0.06f), 0.1f, 1f);
+            Sfx.Play(Sfx.Pop, _head.transform.position, 0.3f, Random.Range(1.3f, 1.7f));
+        }
+    }
+}

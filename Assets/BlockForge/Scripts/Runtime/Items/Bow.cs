@@ -150,7 +150,34 @@ namespace BlockForge.Items
             p.layer = parent.gameObject.layer;
         }
 
-        public static void Shoot(Vector3 pos, Quaternion rot, Vector3 velocity)
+        bool _hostile;
+        float _damage = -1f;
+        bool _hitPlayer;
+
+        /// <summary>Flèche tirée par un personnage : ignore son tireur, blesse le joueur si elle est hostile.</summary>
+        public static void Shoot(Vector3 pos, Quaternion rot, Vector3 velocity, bool hostile, float damage, List<RagdollPart> shooter)
+        {
+            var go = Shoot(pos, rot, velocity);
+            var a = go.GetComponent<Arrow>();
+            a._hostile = hostile;
+            a._damage = damage;
+            if (shooter != null)
+                foreach (var c in go.GetComponentsInChildren<Collider>())
+                    foreach (var p in shooter)
+                        if (p != null) foreach (var pc in p.GetComponentsInChildren<Collider>()) Physics.IgnoreCollision(c, pc);
+        }
+
+        /// <summary>La flèche touche la tête du joueur.</summary>
+        public void HitPlayer()
+        {
+            if (!_hostile || _stuck || _hitPlayer || _rb == null || _rb.linearVelocity.magnitude < 6f) return;
+            _hitPlayer = true;
+            VRRig.Instance?.Damage((_damage > 0 ? _damage : 12f) * Settings.EnemyDamageMult);
+            Sfx.Play(Sfx.Slash, transform.position, 0.8f, 1.2f);
+            Destroy(gameObject);
+        }
+
+        public static GameObject Shoot(Vector3 pos, Quaternion rot, Vector3 velocity)
         {
             var go = new GameObject("Flèche tirée");
             go.layer = Layers.Props;
@@ -168,6 +195,7 @@ namespace BlockForge.Items
             var rig = VRRig.Instance;
             if (rig != null) foreach (var c in go.GetComponentsInChildren<Collider>()) { foreach (var hc in rig.LeftHand.GetComponentsInChildren<Collider>()) Physics.IgnoreCollision(c, hc); foreach (var hc in rig.RightHand.GetComponentsInChildren<Collider>()) Physics.IgnoreCollision(c, hc); }
             Sandbox.Register(go);
+            return go;
         }
 
         void FixedUpdate()
@@ -186,7 +214,8 @@ namespace BlockForge.Items
             var part = c.collider.GetComponent<RagdollPart>();
             if (part != null && part.Owner != null)
             {
-                part.Owner.TakeHit(part, speed * 1.6f * Settings.WeaponDamage, false, c.relativeVelocity, contact.point);
+                if (_hostile && part.Owner.IsHostile) { Destroy(gameObject); return; } // pas de tir ami
+                part.Owner.TakeHit(part, (_damage > 0 ? _damage * speed / 30f : speed * 1.6f) * Settings.WeaponDamage, false, c.relativeVelocity, contact.point);
                 Stick(part.Body, contact.point);
                 Sfx.Play(Sfx.Slash, contact.point, 0.8f, 1.3f);
                 return;

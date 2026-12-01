@@ -125,6 +125,18 @@ namespace BlockForge
                 Emit(_fire, pos, Random.insideUnitSphere * 3f, new Color(1f, 0.8f, 0.4f), Random.Range(0.02f, 0.05f), Random.Range(0.15f, 0.35f));
         }
 
+        /// <summary>Impact sur un corps : poussière, ou gouttes rouges si l'option « Sang » est activée.</summary>
+        public static void Hit(Vector3 pos, Color c, int count)
+        {
+            if (!Settings.Blood) { Poof(pos, c, count); return; }
+            if (_debris == null) return;
+            for (int i = 0; i < Scale(count + 6); i++)
+            {
+                var v = Random.insideUnitSphere * 2.2f; v.y = Mathf.Abs(v.y) + 0.8f;
+                Emit(_debris, pos + Random.insideUnitSphere * 0.06f, v, new Color(Random.Range(0.45f, 0.7f), 0.02f, 0.02f), Random.Range(0.025f, 0.06f), Random.Range(0.5f, 1.1f));
+            }
+        }
+
         /// <summary>Petits « pouf » quand un ennemi perd un membre ou meurt (pas de sang : nuages de poussière).</summary>
         public static void Poof(Vector3 pos, Color c, int count = 18)
         {

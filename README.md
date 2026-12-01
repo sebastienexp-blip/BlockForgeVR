@@ -24,6 +24,12 @@ un monde en cubes façon Minecraft où l'on fait ce qu'on veut, avec des **mains
   (poissons, calamar, méduse, axolotl, dauphin, requin, orque, baleine, raie manta). Paisibles, neutres, prédateurs ou compagnon (le chien suit).
 - **256 blocs** aux textures originales dessinées par code : pierres, minerais (jeu de base + mods), métaux, gemmes, 17 essences de bois,
   nature, terres, 16 couleurs de laine/béton/terre cuite/verre, décoration, mondes étranges, matériaux de mods.
+- **Personnages** (18, designs originaux) : villageois (fermier, forgeron, bibliothécaire, marchand, boulanger, pêcheur,
+  bûcheron, médecin) qui parlent et fuient le danger ; alliés (garde, chevalier et archère qui te suivent, roi) qui combattent ;
+  ennemis (bandit, chef bandit, pirate, ninja, squelette archer qui tire des flèches, mage noir qui lance des orbes).
+- **Village** généré près du départ : maisons, forge, puits, champ, chemins, lampadaires.
+- **Physique façon Blade & Sorcery / Bonelab** : estoc (la lame s'enfonce et reste plantée, on la ressort d'un coup sec),
+  décapitation et démembrement à la lame, membres arrachés en tirant fort, option « Sang ».
 - **Météo** (soleil, nuages, pluie, orage, neige, brouillard) et **heure** réglables, cycle jour/nuit.
 - Sons et textures générés par code (aucun fichier externe).
 

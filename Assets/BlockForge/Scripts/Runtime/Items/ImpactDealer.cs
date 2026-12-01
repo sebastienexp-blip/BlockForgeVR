@@ -64,7 +64,7 @@ namespace BlockForge.Items
                 if (!Ready(part.Owner, 0.18f)) return;
                 bool sharp = Sharp.Contains(contact.thisCollider);
                 float dmg = eff * DamagePerSpeed * mult * Settings.WeaponDamage;
-                part.Owner.TakeHit(part, dmg, Settings.Dismember && sharp && speed > 4.5f && wielded, c.relativeVelocity, contact.point);
+                part.Owner.TakeHit(part, dmg, Settings.Dismember && sharp && speed > 3.5f && wielded, c.relativeVelocity, contact.point);
                 if (sharp) Sfx.Play(Sfx.Slash, contact.point, 0.8f, Random.Range(0.9f, 1.2f));
                 return;
             }
