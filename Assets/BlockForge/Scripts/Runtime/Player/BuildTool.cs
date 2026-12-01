@@ -30,7 +30,7 @@ namespace BlockForge.Player
             _line.enabled = false;
 
             _ghost = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            Destroy(_ghost.GetComponent<Collider>());
+            DestroyImmediate(_ghost.GetComponent<Collider>());
             _ghost.name = "Ghost";
             _ghostMat = Mats.Transparent(hand.IsLeft ? new Color(1f, 0.25f, 0.2f, 0.35f) : new Color(1f, 1f, 1f, 0.3f));
             var r = _ghost.GetComponent<Renderer>();

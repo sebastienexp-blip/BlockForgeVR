@@ -83,7 +83,7 @@ namespace BlockForge.Enemies
             foreach (var x in new[] { -0.075f, 0.075f })
             {
                 var eye = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                Destroy(eye.GetComponent<Collider>());
+                DestroyImmediate(eye.GetComponent<Collider>());
                 eye.transform.SetParent(e._head.transform, false);
                 eye.transform.localPosition = new Vector3(x, 0.03f, 0.171f) * s;
                 eye.transform.localScale = new Vector3(0.06f, 0.05f, 0.01f) * s;
@@ -120,7 +120,7 @@ namespace BlockForge.Enemies
             rb.maxAngularVelocity = 25f;
 
             var vis = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            Destroy(vis.GetComponent<Collider>());
+            DestroyImmediate(vis.GetComponent<Collider>());
             vis.name = "Visual";
             vis.layer = Layers.Enemy;
             vis.transform.SetParent(go.transform, false);

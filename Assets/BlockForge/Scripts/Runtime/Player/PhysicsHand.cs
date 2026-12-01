@@ -65,7 +65,7 @@ namespace BlockForge.Player
             Box(go.transform, "Thumb", new Vector3(left ? 0.05f : -0.05f, 0.012f, 0.015f), new Vector3(0.025f, 0.025f, 0.06f), skin * 0.92f, false);
             var pm = new PhysicsMaterial("Hand") { dynamicFriction = 0.9f, staticFriction = 1f, bounciness = 0f, frictionCombine = PhysicsMaterialCombine.Maximum };
             palm.GetComponent<Collider>().sharedMaterial = pm;
-            h._myColliders = go.GetComponentsInChildren<Collider>();
+            h._myColliders = new[] { palm.GetComponent<Collider>() };
             h._skinParts = new[] { palm.GetComponent<Renderer>(), fingers.GetComponentInChildren<Renderer>(), go.transform.Find("Thumb").GetComponent<Renderer>() };
             h._sleeve = go.transform.Find("Sleeve").GetComponent<Renderer>();
             h.ApplyStyle();
@@ -89,7 +89,7 @@ namespace BlockForge.Player
             g.transform.localScale = size;
             g.GetComponent<Renderer>().sharedMaterial = Mats.Lit(c, 0.2f);
             g.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            if (!collider) Destroy(g.GetComponent<Collider>());
+            if (!collider) DestroyImmediate(g.GetComponent<Collider>());
             return g;
         }
 
@@ -224,7 +224,7 @@ namespace BlockForge.Player
             foreach (var col in rb.GetComponentsInChildren<Collider>())
             {
                 if (col.attachedRigidbody != rb) continue;
-                foreach (var mine in _myColliders) Physics.IgnoreCollision(mine, col, true);
+                foreach (var mine in _myColliders) if (mine != null) Physics.IgnoreCollision(mine, col, true);
                 _ignored.Add(col);
             }
             _joint = rb.gameObject.AddComponent<FixedJoint>();
@@ -262,7 +262,7 @@ namespace BlockForge.Player
                 if (g != null) g.OnRelease(this);
             }
             foreach (var col in _ignored)
-                if (col != null) foreach (var mine in _myColliders) Physics.IgnoreCollision(mine, col, false);
+                if (col != null) foreach (var mine in _myColliders) if (mine != null) Physics.IgnoreCollision(mine, col, false);
             _ignored.Clear();
         }
 

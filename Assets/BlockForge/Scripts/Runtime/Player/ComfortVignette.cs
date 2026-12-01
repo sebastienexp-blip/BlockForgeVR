@@ -12,7 +12,7 @@ namespace BlockForge.Player
         public static void Attach(VRRig rig)
         {
             var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            Destroy(q.GetComponent<Collider>());
+            DestroyImmediate(q.GetComponent<Collider>());
             q.name = "Vignette";
             q.transform.SetParent(rig.Head, false);
             q.transform.localPosition = new Vector3(0, 0, 0.06f);

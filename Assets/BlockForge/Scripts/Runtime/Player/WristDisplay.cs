@@ -53,7 +53,7 @@ namespace BlockForge.Player
             w._panel = root.transform;
 
             var bg = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            Destroy(bg.GetComponent<Collider>());
+            DestroyImmediate(bg.GetComponent<Collider>());
             bg.transform.SetParent(root.transform, false);
             bg.transform.localPosition = new Vector3(0.02f, 0f, 0.002f);
             bg.transform.localScale = new Vector3(0.27f, 0.072f, 1f);

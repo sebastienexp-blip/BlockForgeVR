@@ -31,7 +31,7 @@ namespace BlockForge.UI
         public static Renderer Quad(Transform parent, string name, Vector2 pos, Vector2 size, Color c, float layer = 0f)
         {
             var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            UnityEngine.Object.Destroy(q.GetComponent<Collider>());
+            UnityEngine.Object.DestroyImmediate(q.GetComponent<Collider>());
             q.name = name;
             q.layer = Layers.UI;
             q.transform.SetParent(parent, false);
@@ -168,7 +168,7 @@ namespace BlockForge.UI
             p._line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             p._line.enabled = false;
             var dot = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            Destroy(dot.GetComponent<Collider>());
+            DestroyImmediate(dot.GetComponent<Collider>());
             dot.transform.localScale = Vector3.one * 0.012f;
             dot.GetComponent<Renderer>().sharedMaterial = Mats.Unlit(Color.white);
             dot.transform.SetParent(go.transform, false);

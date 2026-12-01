@@ -77,7 +77,7 @@ namespace BlockForge.Player
 
             // Voile rouge quand on prend un coup
             var flash = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            Destroy(flash.GetComponent<Collider>());
+            DestroyImmediate(flash.GetComponent<Collider>());
             flash.name = "HurtFlash";
             flash.transform.SetParent(head.transform, false);
             flash.transform.localPosition = new Vector3(0, 0, 0.08f);

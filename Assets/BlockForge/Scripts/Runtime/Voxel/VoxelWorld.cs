@@ -155,7 +155,7 @@ namespace BlockForge.Voxel
             {
                 cr = new Crack();
                 cr.Go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                Destroy(cr.Go.GetComponent<Collider>());
+                DestroyImmediate(cr.Go.GetComponent<Collider>());
                 cr.Go.name = "Crack";
                 cr.Go.transform.position = Center(p);
                 cr.Go.transform.localScale = Vector3.one * 1.012f;

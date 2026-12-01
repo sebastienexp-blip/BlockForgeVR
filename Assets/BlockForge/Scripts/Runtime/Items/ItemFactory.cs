@@ -124,9 +124,9 @@ namespace BlockForge.Items
                 {
                     Part(root, Vector3.zero, new Vector3(0.36f, 0.36f, 0.36f), new Color(0.85f, 0.2f, 0.15f));
                     var band = Part(root, Vector3.zero, new Vector3(0.37f, 0.14f, 0.37f), new Color(0.95f, 0.95f, 0.92f));
-                    Object.Destroy(band.GetComponent<Collider>());
+                    Object.DestroyImmediate(band.GetComponent<Collider>());
                     var fuse = Part(root, new Vector3(0, 0.22f, 0), new Vector3(0.03f, 0.08f, 0.03f), new Color(0.2f, 0.2f, 0.2f));
-                    Object.Destroy(fuse.GetComponent<Collider>());
+                    Object.DestroyImmediate(fuse.GetComponent<Collider>());
                     rb.mass = 3f;
                     root.AddComponent<TntItem>();
                     break;
@@ -137,7 +137,7 @@ namespace BlockForge.Items
                     foreach (var s in new[] { -1f, 1f })
                     {
                         var e = Part(root, new Vector3(0, 0, s * 0.301f), new Vector3(0.62f, 0.1f, 0.01f), new Color(0.45f, 0.3f, 0.16f));
-                        Object.Destroy(e.GetComponent<Collider>());
+                        Object.DestroyImmediate(e.GetComponent<Collider>());
                     }
                     rb.mass = 8f;
                     d = Dealer(root, 3f, 0.8f, false, ToolKind.None);
