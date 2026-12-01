@@ -75,7 +75,7 @@ namespace BlockForge
         {
             float t = Settings.TimeOfDay / 24f;                 // 0 = minuit, 0,5 = midi
             float elev = Mathf.Sin((t - 0.25f) * Mathf.PI * 2f); // -1 minuit … 1 midi
-            float day = Mathf.Clamp01(elev * 3f + 0.35f);
+            float day = Mathf.Clamp01(elev * 2.6f + 0.62f); // encore clair au coucher du soleil
             _night = 1f - day;
             float dusk = Mathf.Clamp01(1f - Mathf.Abs(elev) * 4f) * (elev > -0.25f ? 1f : 0f);
             if (_sun != null)
@@ -99,7 +99,8 @@ namespace BlockForge
             if (_sky != null)
             {
                 if (_sky.HasProperty("_Exposure")) _sky.SetFloat("_Exposure", Mathf.Lerp(0.08f, 1.25f, day) * Mathf.Lerp(1f, 0.55f, WeatherSystem.Gray) + WeatherSystem.LightningFlash);
-                if (_sky.HasProperty("_AtmosphereThickness")) _sky.SetFloat("_AtmosphereThickness", Mathf.Lerp(0.9f, 2.2f, WeatherSystem.Gray));
+                if (_sky.HasProperty("_AtmosphereThickness")) _sky.SetFloat("_AtmosphereThickness", Mathf.Lerp(1f, 0.6f, WeatherSystem.Gray));
+                if (_sky.HasProperty("_SkyTint")) _sky.SetColor("_SkyTint", Color.Lerp(new Color(0.5f, 0.5f, 0.5f), new Color(0.3f, 0.3f, 0.32f), WeatherSystem.Gray));
             }
             else if (VRRig.Instance != null) VRRig.Instance.Cam.backgroundColor = RenderSettings.fogColor;
         }

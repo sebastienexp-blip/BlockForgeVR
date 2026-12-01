@@ -150,8 +150,8 @@ namespace BlockForge.EditorTools
             {
                 var s = Mat("BF_Sky", sky);
                 s.SetFloat("_SunSize", 0.04f);
-                s.SetFloat("_AtmosphereThickness", 0.9f);
-                s.SetColor("_SkyTint", new Color(0.45f, 0.62f, 0.95f));
+                s.SetFloat("_AtmosphereThickness", 1f);
+                s.SetColor("_SkyTint", new Color(0.5f, 0.5f, 0.5f));
                 s.SetColor("_GroundColor", new Color(0.42f, 0.45f, 0.5f));
                 s.SetFloat("_Exposure", 1.25f);
             }

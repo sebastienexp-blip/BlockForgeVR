@@ -54,7 +54,7 @@ namespace BlockForge.Enemies
                     break;
                 default:
                     s = 1f; e.Health = 100f; e._speed = 1.5f; e._hitDamage = 12f;
-                    skin = new Color(0.33f, 0.58f, 0.3f); shirt = new Color(0.2f, 0.62f, 0.66f); pants = new Color(0.27f, 0.27f, 0.6f); arm = skin;
+                    skin = new Color(0.55f, 0.6f, 0.5f); shirt = new Color(0.45f, 0.18f, 0.16f); pants = new Color(0.3f, 0.24f, 0.18f); arm = skin;
                     e._poofColor = new Color(0.5f, 0.55f, 0.45f);
                     break;
             }
@@ -79,7 +79,7 @@ namespace BlockForge.Enemies
             foreach (var p in new[] { e._head, e._uArmL, e._uArmR, e._uLegL, e._uLegR, e._lArmL, e._lArmR, e._lLegL, e._lLegR }) p.CanSever = kind != EnemyKind.Golem || p == e._head;
 
             // Yeux
-            var eyeC = kind == EnemyKind.Golem ? new Color(0.7f, 0.1f, 0.1f) : new Color(0.08f, 0.08f, 0.08f);
+            var eyeC = kind == EnemyKind.Dummy ? new Color(0.08f, 0.08f, 0.08f) : new Color(0.9f, 0.15f, 0.1f);
             foreach (var x in new[] { -0.075f, 0.075f })
             {
                 var eye = GameObject.CreatePrimitive(PrimitiveType.Cube);
