@@ -365,7 +365,7 @@ namespace BlockForge.Enemies
                 float k = Mathf.Clamp01(_attackT / 0.32f);
                 Pose(_uArmR, Mathf.Lerp(-165f, -40f, k), 0, 10f);
                 Pose(_lArmR, Mathf.Lerp(-40f, 0f, k));
-                Pose(_uArmL, -20f + swing * 0.2f); Pose(_lArmL, -15f);
+                Pose(_uArmL, -20f - swing * 0.2f); Pose(_lArmL, -15f);
                 if (_attackT > 0.22f && !_attackHitDone) { _attackHitDone = true; HitTargetNpc(); }
                 if (_attackT > 0.6f) _attackT = -1f;
             }
@@ -379,7 +379,7 @@ namespace BlockForge.Enemies
             {
                 // Salue en parlant
                 Pose(_uArmR, -160f + Mathf.Sin(Time.time * 8f) * 15f, 0, 20f); Pose(_lArmR, -20f);
-                Pose(_uArmL, swing * 0.4f); Pose(_lArmL, -10f);
+                Pose(_uArmL, -swing * 0.4f); Pose(_lArmL, -10f);
             }
             else
             {

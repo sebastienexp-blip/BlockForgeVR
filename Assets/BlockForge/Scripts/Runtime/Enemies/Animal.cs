@@ -33,7 +33,8 @@ namespace BlockForge.Enemies
         Vector3 _dir, _target;
         float _nextDecision, _angryUntil, _fleeUntil, _phase, _nextSound, _lastHit, _nextBite;
         bool _dead;
-        float _bodyBottom, _height;
+        float _bodyBottom, _height, _amount;
+        Quaternion _tailBase = Quaternion.identity;
 
         // ───────────────────────── Fabrication ─────────────────────────
         public static Animal Spawn(int speciesIndex, Vector3 pos) => Spawn(Species.All[Mathf.Clamp(speciesIndex, 0, Species.All.Count - 1)], pos);
@@ -200,6 +201,7 @@ namespace BlockForge.Enemies
                 if (sp.FluffyTail) Box(pivot, new Vector3(0, 0, -sp.Tail * 0.9f), new Vector3(tw * 1.05f, tw * 1.05f, sp.Tail * 0.25f), sp.TailColor.a > 0 ? sp.TailColor : Color.white, false);
                 if (sp.TailTuft) Box(pivot, new Vector3(0, 0, -sp.Tail), new Vector3(tw * 2f, tw * 2f, tw * 2.2f), sp.Mane ? sp.MarkColor : bodyC * 0.4f, false);
                 _tail = pivot;
+                _tailBase = pivot.localRotation;
             }
 
             // Nageoires
@@ -297,7 +299,7 @@ namespace BlockForge.Enemies
             if (rig == null) return;
             float dt = Time.fixedDeltaTime;
             float dist = Vector3.Distance(transform.position, rig.Head.position);
-            if (Held()) { _phase += dt * 14f; Animate(1f); return; } // il gigote
+            if (Held()) { Unfreeze(0.6f); _phase += dt * 14f; Animate(1f); return; } // il gigote
             if (dist > 70f) { if (!_rb.IsSleeping() && _rb.linearVelocity.sqrMagnitude < 0.01f) _rb.Sleep(); return; }
 
             var w = VoxelWorld.Instance;
@@ -308,7 +310,9 @@ namespace BlockForge.Enemies
                 case Habitat.Air: Fly(rig, dt); break;
                 default: Walk(rig, inWater, dist, dt); break;
             }
-            Animate(Mathf.Clamp01(_rb.linearVelocity.magnitude / Mathf.Max(0.5f, Sp.Speed)));
+            var hv = _rb.linearVelocity; if (Sp.Habitat != Habitat.Air && Sp.Habitat != Habitat.Water) hv.y = 0f;
+            _amount = Mathf.Lerp(_amount, Mathf.Clamp01(hv.magnitude / Mathf.Max(0.5f, Sp.Speed)), dt * 8f);
+            Animate(_amount);
 
             if (Time.time > _nextSound && dist < 14f)
             {
@@ -330,9 +334,7 @@ namespace BlockForge.Enemies
 
         void Walk(VRRig rig, bool inWater, float dist, float dt)
         {
-            var torque = Vector3.Cross(transform.up, Vector3.up) * 60f - _rb.angularVelocity * 6f;
-            torque.y = 0f;
-            _rb.AddTorque(torque, ForceMode.Acceleration);
+            KeepUpright(dt);
             bool grounded = Physics.Raycast(transform.position + Vector3.up * 0.25f, Vector3.down, 0.45f, Layers.WorldMask, QueryTriggerInteraction.Ignore);
             var toPlayer = rig.Head.position - transform.position; toPlayer.y = 0f;
             float speed = Sp.Speed;
@@ -380,8 +382,46 @@ namespace BlockForge.Enemies
             if (_head != null && Sp.Neck <= 0f)
             {
                 float graze = _dir.sqrMagnitude < 0.01f && Sp.Temper != Temper.Hostile ? Mathf.Clamp01(Mathf.Sin(Time.time * 0.7f + GetInstanceID()) * 2f) : 0f;
-                _head.localRotation = Quaternion.Euler(graze * 35f, 0, 0);
+                _grazeS = Mathf.Lerp(_grazeS, graze, dt * 3f);
+                // La tête dodeline au rythme des pas, et broute à l'arrêt
+                float nod = Mathf.Sin(_phase * 2f) * 6f * _amount;
+                _head.localRotation = Quaternion.Euler(_grazeS * 35f + nod, Mathf.Sin(Time.time * 0.4f + GetInstanceID()) * 8f * (1f - _amount), 0);
             }
+        }
+
+        // ── Équilibre : un animal vivant reste parfaitement droit (rotation X/Z bloquée) ;
+        //    s'il est projeté ou frappé fort, il bascule librement puis se remet sur ses pattes en douceur.
+        float _freeUntil, _grazeS;
+        bool _frozen;
+
+        void Unfreeze(float seconds)
+        {
+            _freeUntil = Mathf.Max(_freeUntil, Time.time + seconds);
+            if (_frozen) { _frozen = false; _rb.constraints = RigidbodyConstraints.None; }
+        }
+
+        void KeepUpright(float dt)
+        {
+            if (_frozen) return;
+            float tilt = Vector3.Angle(transform.up, Vector3.up);
+            if (Time.time < _freeUntil) return;
+            if (tilt < 6f)
+            {
+                var f = transform.forward; f.y = 0f;
+                if (f.sqrMagnitude < 0.001f) f = Vector3.forward;
+                _rb.MoveRotation(Quaternion.LookRotation(f.normalized, Vector3.up));
+                var w = _rb.angularVelocity; _rb.angularVelocity = new Vector3(0f, w.y, 0f);
+                _rb.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
+                _frozen = true;
+                return;
+            }
+            // Se redresser : rotation pilotée (sans ressort qui oscille), plus vite s'il est très penché
+            var fw = transform.forward; fw.y = 0f;
+            if (fw.sqrMagnitude < 0.01f) fw = Vector3.ProjectOnPlane(transform.up, Vector3.up);
+            if (fw.sqrMagnitude < 0.0001f) fw = Vector3.forward;
+            var upright = Quaternion.LookRotation(fw.normalized, Vector3.up);
+            _rb.MoveRotation(Quaternion.RotateTowards(_rb.rotation, upright, (120f + tilt * 2f) * dt));
+            _rb.angularVelocity *= 0.8f;
         }
 
         void Swim(VRRig rig, bool inWater, float dt)
@@ -480,6 +520,7 @@ namespace BlockForge.Enemies
             float flap = Sp.Habitat == Habitat.Air ? Mathf.Sin(_phase) * 55f : Mathf.Sin(_phase * 0.5f) * 10f;
             for (int i = 0; i < _wings.Count; i++) _wings[i].localRotation = Quaternion.Euler(0, 0, (i == 0 ? 1 : -1) * flap);
             if (_tail != null && (Sp.Habitat == Habitat.Water || Sp.TailFin)) _tail.localRotation = Quaternion.Euler(Sp.VerticalTailFin ? 0 : Mathf.Sin(_phase) * 20f, Sp.VerticalTailFin ? Mathf.Sin(_phase) * 25f : 0, 0);
+            else if (_tail != null) _tail.localRotation = Quaternion.Euler(0, Mathf.Sin(Time.time * (Sp.Temper == Temper.Companion ? 9f : 2.2f) + GetInstanceID()) * (Sp.Temper == Temper.Companion ? 25f : 10f), 0) * _tailBase;
             for (int i = 0; i < _tentacles.Count; i++) _tentacles[i].localRotation = Quaternion.Euler(Mathf.Sin(_phase + i) * 20f, Mathf.Cos(_phase * 0.8f + i) * 15f, 0);
         }
 
@@ -492,6 +533,7 @@ namespace BlockForge.Enemies
             var dealer = c.collider.GetComponentInParent<Items.ImpactDealer>();
             if (dealer == null && c.collider.GetComponent<Chunk>() != null && speed < 8f) return; // simple pas sur le sol
             _lastHit = Time.time;
+            if (speed > 6f) Unfreeze(Mathf.Clamp(speed * 0.08f, 0.5f, 1.5f));
             float dmg = dealer != null ? (speed - 1f) * dealer.DamagePerSpeed * Settings.WeaponDamage : (speed - 6f) * 5f;
             Hurt(dmg, c.GetContact(0).point);
         }
@@ -500,6 +542,7 @@ namespace BlockForge.Enemies
         {
             if (_dead || dmg <= 0f) return;
             _health -= dmg;
+            if (dmg > 15f && _rb != null) Unfreeze(0.8f);
             if (Sp.Temper == Temper.Neutral || Sp.Temper == Temper.Hostile) _angryUntil = Time.time + 25f;
             else _fleeUntil = Time.time + 7f;
             FX.Poof(point, Sp.BodyColor, 6);

@@ -8,7 +8,7 @@ namespace BlockForge.Enemies
     public enum EnemyKind { Zombie, Golem, Dummy, Human }
 
     /// <summary>
-    /// Ennemi « ragdoll actif » en cubes : un vrai corps physique (10 morceaux articulés) maintenu debout par des forces,
+    /// Ennemi « ragdoll actif » en cubes : un vrai corps physique (10 morceaux articulés) qui suit une animation parfaite avec ses muscles,
     /// qui marche vers le joueur et frappe. On peut le frapper, l'attraper, le lancer, lui trancher un membre (pas de sang :
     /// des nuages de poussière). Mort = il devient tout mou.
     /// </summary>
@@ -23,7 +23,7 @@ namespace BlockForge.Enemies
         readonly List<RagdollPart> _parts = new List<RagdollPart>();
         float _scale, _speed, _hitDamage, _totalMass;
         float _stunUntil, _nextAttack, _attackT = -1f, _walkPhase, _deadTime, _nextGroan;
-        float _spring = 900f, _damper = 45f;
+        float _spring = 900f, _damper = 45f, _stunFloor = 0.05f;
         bool _attackHitDone;
         Color _poofColor;
 
@@ -133,7 +133,7 @@ namespace BlockForge.Enemies
             rb.solverIterations = 12;
             rb.solverVelocityIterations = 4;
             rb.angularDamping = 0.6f;
-            rb.maxAngularVelocity = 25f;
+            rb.maxAngularVelocity = 50f;
 
             var vis = GameObject.CreatePrimitive(PrimitiveType.Cube);
             DestroyImmediate(vis.GetComponent<Collider>());
@@ -148,6 +148,10 @@ namespace BlockForge.Enemies
             part.Owner = this;
             part.Body = rb;
             part.Col = col;
+            part.Parent = parent;
+            part.BindCenter = center * s;
+            part.BindPivot = (parent != null ? anchor : center) * s;
+            part.Muscle = name.Contains("Arm") ? 0.8f : name == "Head" ? 0.9f : 1f;
 
             if (name.StartsWith("Lower") && name.Contains("Leg"))
                 col.sharedMaterial = new PhysicsMaterial("Feet") { dynamicFriction = 0.15f, staticFriction = 0.2f, frictionCombine = PhysicsMaterialCombine.Minimum };
@@ -188,11 +192,126 @@ namespace BlockForge.Enemies
             }
         }
 
-        /// <summary>Pose voulue d'un membre (rotation locale par rapport à son parent, en degrés autour de X).</summary>
+        /// <summary>Pose voulue d'un membre (rotation locale par rapport à son parent, en degrés).</summary>
         static void Pose(RagdollPart p, float x, float y = 0f, float z = 0f)
         {
-            if (p == null || p.Joint == null || p.Detached) return;
-            p.Joint.targetRotation = Quaternion.Inverse(Quaternion.Euler(x, y, z));
+            if (p == null || p.Detached) return;
+            var q = Quaternion.Euler(x, y, z);
+            p.TargetLocal = q;
+            if (p.Joint != null) p.Joint.targetRotation = Quaternion.Inverse(q);
+        }
+
+        // ───────────────────────── Moteur « marionnette + muscles » ─────────────────────────
+        // Une animation parfaite (marche, course, respiration, regard) est calculée à chaque pas physique ;
+        // chaque morceau du corps physique la suit avec la force de ses muscles (_strength). Un coup affaiblit
+        // les muscles : il chancelle, ou s'effondre en ragdoll puis se relève.
+        Vector3 _rootPos, _lastPelvisTarget;
+        float _rootYaw, _rootVy, _moveSpeed, _strength = 1f, _rise = 1f, _riseFrom, _headYaw, _headPitch;
+        bool _rootInit, _wasResync;
+
+        void InitRoot()
+        {
+            _rootInit = true;
+            var f = _pelvis.transform.forward; f.y = 0f;
+            _rootYaw = f.sqrMagnitude > 0.01f ? Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg : 0f;
+            var pp = _pelvis.Body.position;
+            _rootPos = new Vector3(pp.x, GroundBelow(pp), pp.z);
+            _lastPelvisTarget = pp;
+        }
+
+        void ResyncRoot()
+        {
+            var pp = _pelvis.Body.position;
+            var f = _pelvis.transform.forward; f.y = 0f;
+            if (f.sqrMagnitude > 0.09f) _rootYaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
+            float gy = GroundBelow(pp);
+            _rootPos = new Vector3(pp.x, Mathf.Max(gy, pp.y - 0.92f * _scale), pp.z);
+            _rootVy = Mathf.Min(0f, _pelvis.Body.linearVelocity.y);
+            _moveSpeed = 0f;
+            _lastPelvisTarget = pp;
+        }
+
+        /// <summary>Hauteur du sol sous un point (blocs voxel, sinon rayon physique).</summary>
+        float GroundBelow(Vector3 p)
+        {
+            var w = VoxelWorld.Instance;
+            if (w == null)
+                return Physics.Raycast(p + Vector3.up * 0.5f, Vector3.down, out var h, 60f, Layers.WorldMask, QueryTriggerInteraction.Ignore) ? h.point.y : p.y - 1f;
+            int x = Mathf.FloorToInt(p.x), z = Mathf.FloorToInt(p.z);
+            int y = Mathf.FloorToInt(p.y + 0.5f);
+            for (int i = 0; i < 80 && y >= 0; i++, y--)
+                if (w.IsSolid(new Vector3Int(x, y, z))) return y + 1f;
+            return 0f;
+        }
+
+        /// <summary>Peut-il poser les pieds en p en partant de la hauteur curY ? (marche ≤ 1 bloc, place pour la tête, pas d'eau profonde)</summary>
+        bool CanStand(Vector3 p, float curY, out float gy)
+        {
+            float s = _scale;
+            gy = curY;
+            var w = VoxelWorld.Instance;
+            if (w == null)
+            {
+                if (!Physics.Raycast(p + Vector3.up * (1.1f * s), Vector3.down, out var h, 4f * s, Layers.WorldMask, QueryTriggerInteraction.Ignore)) return false;
+                gy = h.point.y;
+                return gy - curY <= 1.05f * s;
+            }
+            int x = Mathf.FloorToInt(p.x), z = Mathf.FloorToInt(p.z);
+            int top = Mathf.FloorToInt(curY + 1.05f * s);
+            if (w.IsSolid(new Vector3Int(x, top, z))) return false;
+            int y = top - 1, found = int.MinValue;
+            for (int i = 0; i < 40 && y >= 0; i++, y--)
+                if (w.IsSolid(new Vector3Int(x, y, z))) { found = y; break; }
+            gy = found == int.MinValue ? curY - 40f : found + 1f;
+            int head = Mathf.CeilToInt(1.85f * s);
+            for (int k = 0; k < head; k++)
+                if (w.IsSolid(new Vector3Int(x, Mathf.FloorToInt(gy) + k, z))) return false;
+            if (w.IsWater(new Vector3(p.x, gy + 1.1f * s, p.z))) return false;
+            return true;
+        }
+
+        void MoveRoot(Vector3 dir, float dist, float stopDist, float speedMul, bool stunned, bool turn, float dt)
+        {
+            float s = _scale;
+            var fwd = Quaternion.Euler(0, _rootYaw, 0) * Vector3.forward;
+            float wantSpeed = (!stunned && _speed > 0f && dist > stopDist * s && _rise >= 1f) ? _speed * speedMul : 0f;
+            if (turn && Kind != EnemyKind.Dummy && dir.sqrMagnitude > 0.01f)
+            {
+                float targetYaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
+                _rootYaw = Mathf.MoveTowardsAngle(_rootYaw, targetYaw, (220f + 120f * _moveSpeed) * dt * (stunned ? 0.3f : 1f));
+                fwd = Quaternion.Euler(0, _rootYaw, 0) * Vector3.forward;
+                wantSpeed *= Mathf.Lerp(0.2f, 1f, Mathf.Clamp01(Vector3.Dot(fwd, dir)));
+            }
+            _moveSpeed = Mathf.MoveTowards(_moveSpeed, wantSpeed, dt * (wantSpeed > _moveSpeed ? 2.6f : 4.5f) * s);
+
+            float gy;
+            if (_moveSpeed > 0.01f)
+            {
+                // Avance ; s'il y a un mur, essaie de le contourner en biais
+                bool moved = false;
+                foreach (float a in new[] { 0f, 45f, -45f, 80f, -80f })
+                {
+                    var d = Quaternion.Euler(0, a, 0) * fwd;
+                    var next = _rootPos + d * (_moveSpeed * dt * (a == 0f ? 1f : 0.7f));
+                    if (CanStand(_rootPos + d * (0.32f * s), _rootPos.y, out _) && CanStand(next, _rootPos.y, out gy))
+                    {
+                        _rootPos.x = next.x; _rootPos.z = next.z;
+                        if (a != 0f) _rootYaw = Mathf.MoveTowardsAngle(_rootYaw, _rootYaw + a, 90f * dt);
+                        moved = true;
+                        break;
+                    }
+                }
+                if (!moved) _moveSpeed = Mathf.MoveTowards(_moveSpeed, 0f, dt * 8f);
+            }
+            // Hauteur : monte les marches en douceur, tombe avec la gravité
+            if (!CanStand(_rootPos, _rootPos.y, out gy)) gy = GroundBelow(_rootPos + Vector3.up * 0.9f * s);
+            if (gy >= _rootPos.y) { _rootPos.y = Mathf.MoveTowards(_rootPos.y, gy, dt * 5f * s); _rootVy = 0f; }
+            else
+            {
+                _rootVy -= 9.81f * dt;
+                _rootPos.y = Mathf.Max(gy, _rootPos.y + _rootVy * dt);
+                if (_rootPos.y <= gy + 0.0001f) _rootVy = 0f;
+            }
         }
 
         // ───────────────────────── Comportement ─────────────────────────
@@ -207,67 +326,76 @@ namespace BlockForge.Enemies
             bool stunned = Time.time < _stunUntil;
             bool legsOk = _lLegL.Joint != null && _lLegR.Joint != null && _uLegL.Joint != null && _uLegR.Joint != null;
             if (!legsOk) { Die(); return; }
-
-            var rig = VRRig.Instance;
-            ChooseGoal(rig, out Vector3 target, out float stopDist, out float speedMul, out bool aggressive);
-            var toT = target - _pelvis.transform.position; toT.y = 0f;
-            float dist = toT.magnitude;
-            var dir = dist > 0.01f ? toT / dist : _chest.transform.forward;
-            if (!aggressive && dist <= stopDist && Spec != null && rig != null && Vector3.Distance(rig.Head.position, _head.transform.position) < 4f)
-            {
-                // Se tourner vers le joueur pour lui parler
-                var tp = rig.Head.position - _pelvis.transform.position; tp.y = 0f;
-                if (tp.sqrMagnitude > 0.01f) dir = tp.normalized;
-            }
+            if (!_rootInit) InitRoot();
 
             float dt = Time.fixedDeltaTime;
             float s = _scale;
-            bool grounded = Physics.Raycast(_pelvis.transform.position, Vector3.down, out var hit, 1.35f * s, Layers.WorldMask, QueryTriggerInteraction.Ignore);
+            var rig = VRRig.Instance;
+            ChooseGoal(rig, out Vector3 target, out float stopDist, out float speedMul, out bool aggressive);
+            var toT = target - _rootPos; toT.y = 0f;
+            float dist = toT.magnitude;
+            var dir = dist > 0.01f ? toT / dist : Quaternion.Euler(0, _rootYaw, 0) * Vector3.forward;
+            bool turn = dist > stopDist * s * 0.7f || aggressive;
+            bool talking = !aggressive && dist <= stopDist * s && Spec != null && rig != null && Vector3.Distance(rig.Head.position, _head.transform.position) < 4f;
+            if (talking)
+            {
+                // Se tourner vers le joueur pour lui parler
+                var tp = rig.Head.position - _rootPos; tp.y = 0f;
+                if (tp.sqrMagnitude > 0.01f) { dir = tp.normalized; turn = true; }
+            }
             bool held = IsHeldByPlayer();
 
-            if (!stunned && !held)
+            // Force des muscles
+            float want = held ? 0.3f : stunned ? _stunFloor : 1f;
+            _strength = _strength < want ? Mathf.MoveTowards(_strength, want, dt * 0.85f) : Mathf.MoveTowards(_strength, want, dt * 6f);
+            bool resync = held || _strength < 0.35f;
+            if (resync) { ResyncRoot(); _rise = 0f; }
+            else
             {
-                // Rester debout
-                foreach (var p in new[] { _pelvis, _chest })
+                if (_wasResync) { _riseFrom = Mathf.Min(0f, _pelvis.Body.position.y - _rootPos.y - 0.92f * s); if (_riseFrom > -0.12f * s) { _riseFrom = 0f; _rise = 1f; } }
+                _rise = Mathf.MoveTowards(_rise, 1f, dt / 0.9f);
+                // Poussé (par le joueur, un autre personnage…) : il recule d'un pas, et chancelle si c'est fort
+                var shove = _pelvis.Body.position - _lastPelvisTarget; shove.y = 0f;
+                float sm = shove.magnitude;
+                if (sm > 0.06f * s && CanStand(_rootPos + shove, _rootPos.y, out _))
                 {
-                    var up = p.transform.up;
-                    var torque = Vector3.Cross(up, Vector3.up) * 140f - p.Body.angularVelocity * 14f;
-                    var fwd = p.transform.forward; fwd.y = 0f;
-                    if (fwd.sqrMagnitude > 0.01f && _speed > 0f)
-                    {
-                        float yawErr = Vector3.SignedAngle(fwd.normalized, dir, Vector3.up) * Mathf.Deg2Rad;
-                        torque.y = yawErr * 40f - p.Body.angularVelocity.y * 8f;
-                    }
-                    p.Body.AddTorque(torque, ForceMode.Acceleration);
+                    _rootPos += shove * Mathf.Min(1f, 3f * dt);
+                    if (sm > 0.4f * s) _strength -= (sm - 0.4f * s) * 3f * dt;
                 }
-                if (grounded)
-                {
-                    float targetY = hit.point.y + 0.9f * s;
-                    float err = targetY - _pelvis.transform.position.y;
-                    float vy = _pelvis.Body.linearVelocity.y;
-                    float up = Mathf.Max(0f, Physics.gravity.magnitude * 1.0f + 60f * err - 8f * vy);
-                    _pelvis.Body.AddForce(Vector3.up * up * _totalMass * 0.85f, ForceMode.Force);
-
-                    // Marcher vers le joueur (s'arrête à portée de coup)
-                    float want = dist > stopDist * s ? _speed * speedMul : 0f;
-                    var v = _pelvis.Body.linearVelocity; v.y = 0f;
-                    var acc = (dir * want - v) * 5f;
-                    _pelvis.Body.AddForce(acc * _totalMass * 0.6f, ForceMode.Force);
-                    _chest.Body.AddForce(acc * _totalMass * 0.25f, ForceMode.Force);
-                    _walkPhase += v.magnitude * dt * 5.5f / s;
-                }
+                MoveRoot(dir, dist, stopDist, speedMul, stunned, turn, dt);
             }
+            _wasResync = resync;
 
-            // Animation des membres
-            float swing = Mathf.Sin(_walkPhase) * 32f;
-            Pose(_uLegL, -swing); Pose(_uLegR, swing);
-            Pose(_lLegL, Mathf.Max(0f, Mathf.Cos(_walkPhase)) * 45f);
-            Pose(_lLegR, Mathf.Max(0f, -Mathf.Cos(_walkPhase)) * 45f);
-            if (Kind == EnemyKind.Dummy)
+            // ── Animation procédurale ──
+            float spd = _moveSpeed / s;
+            float amp = Mathf.Clamp(spd * 21f, 0f, 42f);
+            if (amp > 1f)
             {
-                Pose(_uArmL, 0, 0, -25); Pose(_uArmR, 0, 0, 25);
+                float stepLen = 2f * 0.82f * s * Mathf.Sin(amp * Mathf.Deg2Rad);
+                _walkPhase += _moveSpeed * dt / (2f * stepLen) * Mathf.PI * 2f;
             }
-            else if (Spec != null) AnimateCharacter(swing, dt, aggressive, dist);
+            float sp = Mathf.Sin(_walkPhase), cp = Mathf.Cos(_walkPhase);
+            float rise = Mathf.SmoothStep(0f, 1f, _rise);
+            float offsetY = _riseFrom * (1f - rise);
+            float crouch = Mathf.Clamp01(-offsetY / (0.36f * s));
+            float kneeAmp = 12f + amp * 1.35f;
+            Pose(_uLegL, -amp * sp - 72f * crouch); Pose(_uLegR, amp * sp - 72f * crouch);
+            Pose(_lLegL, Mathf.Max(0f, cp) * kneeAmp + 3f + 110f * crouch);
+            Pose(_lLegR, Mathf.Max(0f, -cp) * kneeAmp + 3f + 110f * crouch);
+            float bob = -0.82f * s * (1f - Mathf.Cos(amp * Mathf.Abs(sp) * Mathf.Deg2Rad)) - 0.012f * s * Mathf.Abs(cp) * (amp / 42f);
+            float breathe = Mathf.Sin(Time.time * 1.7f + GetInstanceID() * 0.37f);
+            float lean = Mathf.Clamp(spd - 1.2f, 0f, 2f) * 6f + breathe * 1.2f + 28f * crouch;
+            _pelvis.TargetLocal = Quaternion.Euler(0f, -amp * 0.2f * sp, 0f);
+            Pose(_chest, lean, amp * 0.32f * sp, 0f);
+
+            float armSwing = -amp * sp; // bras gauche en avant quand la jambe droite avance
+            if (crouch > 0.05f)
+            {
+                Pose(_uArmL, -45f * crouch, 0, -10f); Pose(_uArmR, -45f * crouch, 0, 10f);
+                Pose(_lArmL, -30f * crouch); Pose(_lArmR, -30f * crouch);
+            }
+            else if (Kind == EnemyKind.Dummy) { Pose(_uArmL, 0, 0, -25); Pose(_uArmR, 0, 0, 25); }
+            else if (Spec != null) AnimateCharacter(armSwing, dt, aggressive, dist);
             else if (_attackT >= 0f)
             {
                 _attackT += dt;
@@ -280,14 +408,34 @@ namespace BlockForge.Enemies
             else
             {
                 // Bras tendus en avant (zombie) avec un léger balancement
-                Pose(_uArmL, -85f + swing * 0.25f); Pose(_uArmR, -85f - swing * 0.25f);
+                Pose(_uArmL, -85f + armSwing * 0.2f + breathe * 2f); Pose(_uArmR, -85f - armSwing * 0.2f - breathe * 2f);
                 Pose(_lArmL, -10f); Pose(_lArmR, -10f);
             }
-            Pose(_head, _attackT >= 0f ? 15f : Mathf.Sin(Time.time * 1.3f) * 6f);
+
+            // Regard : la tête suit le joueur (ou sa cible) dans des limites naturelles
+            float wantYaw = 0f, wantPitch = Mathf.Sin(Time.time * 0.6f + GetInstanceID()) * 3f;
+            Vector3? look = null;
+            if (rig != null && (talking || Vector3.Distance(rig.Head.position, _head.transform.position) < 7f)) look = rig.Head.position;
+            else if (aggressive && dist < 12f) look = target + Vector3.up * 1.4f;
+            if (look.HasValue && _chest.TargetRotKnown)
+            {
+                var ld = Quaternion.Inverse(_chest.TargetRot) * (look.Value - _head.transform.position);
+                if (ld.z > 0.05f)
+                {
+                    wantYaw = Mathf.Clamp(Mathf.Atan2(ld.x, ld.z) * Mathf.Rad2Deg, -60f, 60f);
+                    wantPitch = Mathf.Clamp(-Mathf.Atan2(ld.y, new Vector2(ld.x, ld.z).magnitude) * Mathf.Rad2Deg, -35f, 40f);
+                }
+            }
+            if (_attackT >= 0f && Spec == null) wantPitch = 15f;
+            _headYaw = Mathf.Lerp(_headYaw, wantYaw, dt * 6f);
+            _headPitch = Mathf.Lerp(_headPitch, wantPitch - lean * 0.5f, dt * 6f);
+            Pose(_head, _headPitch, _headYaw, 0f);
+
+            TrackPose(resync, bob + offsetY, held, dt);
 
             // Attaque à portée
-            if (Spec != null) { if (!stunned) CharacterAttack(rig, target, dist, aggressive); }
-            else if (!stunned && Settings.EnemiesAttack && _hitDamage > 0f && dist < 1.1f * s && Time.time > _nextAttack && Mathf.Abs(target.y - _head.transform.position.y) < 1.2f * s)
+            if (Spec != null) { if (!stunned && !resync) CharacterAttack(rig, target, dist, aggressive); }
+            else if (!stunned && !resync && Settings.EnemiesAttack && _hitDamage > 0f && dist < 1.1f * s && Time.time > _nextAttack && Mathf.Abs(target.y - _head.transform.position.y) < 1.2f * s)
             {
                 _nextAttack = Time.time + Random.Range(1.1f, 1.7f);
                 _attackT = 0f;
@@ -298,6 +446,54 @@ namespace BlockForge.Enemies
             {
                 _nextGroan = Time.time + Random.Range(3f, 7f);
                 Sfx.Play(Sfx.Hurt, _head.transform.position, 0.35f, Random.Range(0.35f, 0.5f));
+            }
+        }
+
+        /// <summary>Calcule la pose cible de chaque morceau (de la racine vers les extrémités) et fait suivre le corps physique.</summary>
+        void TrackPose(bool resync, float yOffset, bool held, float dt)
+        {
+            var R = Quaternion.Euler(0f, _rootYaw, 0f);
+            var rig = VRRig.Instance;
+            Rigidbody ha = rig != null ? rig.LeftHand.Held : null, hb = rig != null ? rig.RightHand.Held : null;
+            foreach (var p in _parts)
+            {
+                p.ChainOk = !p.Detached && (p.Parent == null || p.Parent.ChainOk);
+                p.TargetRotKnown = false;
+                if (!p.ChainOk) continue;
+                bool drive = true;
+                if (p.Parent == null)
+                {
+                    if (resync) { p.TargetPos = p.Body.position; p.TargetRot = p.Body.rotation; drive = false; }
+                    else
+                    {
+                        p.TargetRot = R * p.TargetLocal;
+                        p.TargetPos = _rootPos + R * p.BindCenter + Vector3.up * (yOffset + 0.01f * _scale);
+                        _lastPelvisTarget = p.TargetPos;
+                    }
+                }
+                else
+                {
+                    var par = p.Parent;
+                    p.TargetRot = par.TargetRot * p.TargetLocal;
+                    var pivot = par.TargetPos + par.TargetRot * (p.BindPivot - par.BindCenter);
+                    p.TargetPos = pivot + p.TargetRot * (p.BindCenter - p.BindPivot);
+                }
+                p.TargetRotKnown = true;
+                if (!drive) continue;
+                float k = _strength * p.Muscle;
+                if (held && (p.Body == ha || p.Body == hb)) k *= 0.3f;
+                if (k <= 0.002f) continue;
+                float kk = Mathf.Clamp01(k) * 0.8f;
+                var rb = p.Body;
+                var wantV = (p.TargetPos - rb.position) * (0.5f / dt);
+                if (wantV.sqrMagnitude > 400f) wantV = wantV.normalized * 20f;
+                rb.linearVelocity = Vector3.Lerp(rb.linearVelocity, wantV, kk);
+                var dq = p.TargetRot * Quaternion.Inverse(rb.rotation);
+                dq.ToAngleAxis(out float ang, out Vector3 axis);
+                if (ang > 180f) ang -= 360f;
+                var wantW = (Mathf.Abs(ang) < 0.01f || float.IsNaN(axis.x) || float.IsInfinity(axis.x)) ? Vector3.zero : axis * (ang * Mathf.Deg2Rad * 0.5f / dt);
+                if (wantW.sqrMagnitude > 2500f) wantW = wantW.normalized * 50f;
+                rb.angularVelocity = Vector3.Lerp(rb.angularVelocity, wantW, kk);
             }
         }
 
@@ -331,11 +527,16 @@ namespace BlockForge.Enemies
         void ApplyDamage(float damage, float stun)
         {
             if (!Alive) return;
-            if (Kind == EnemyKind.Dummy) { _stunUntil = Time.time + Mathf.Min(stun, 0.8f); return; }
+            // Chaque coup fait vaciller : les muscles se relâchent un instant
+            _strength = Mathf.Max(Mathf.Min(_strength, 0.4f), _strength - damage * 0.018f);
+            if (Kind == EnemyKind.Dummy) { if (stun > 0f) { _stunUntil = Time.time + Mathf.Min(stun, 0.8f); _stunFloor = 0.45f; } return; }
             Health -= damage;
             if (stun > 0f)
             {
                 _stunUntil = Mathf.Max(_stunUntil, Time.time + stun);
+                // Gros coup : il s'effondre (ragdoll) puis se relève ; petit coup : il chancelle
+                _stunFloor = stun >= 0.9f ? 0.05f : 0.45f;
+                _strength = Mathf.Min(_strength, _stunFloor);
                 SetDrives(_spring * 0.15f, _damper * 0.5f);
                 CancelInvoke(nameof(RestoreDrives));
                 Invoke(nameof(RestoreDrives), stun);
@@ -375,6 +576,7 @@ namespace BlockForge.Enemies
             if (_deadTime > 0f) return;
             Health = 0f;
             _deadTime = Time.time;
+            _strength = 0f;
             SetDrives(0f, 2f);
             FX.Poof(_chest.transform.position, _poofColor, 30);
             Sfx.Play(Sfx.Hurt, _chest.transform.position, 0.8f, 0.45f);
@@ -406,6 +608,12 @@ namespace BlockForge.Enemies
         public BoxCollider Col;
         public ConfigurableJoint Joint;
         public bool IsHead, IsHand, CanSever, Detached;
+        // Moteur d'animation : pose de liaison, pose cible et force du muscle
+        public RagdollPart Parent;
+        public Vector3 BindCenter, BindPivot, TargetPos;
+        public Quaternion TargetLocal = Quaternion.identity, TargetRot = Quaternion.identity;
+        public float Muscle = 1f;
+        public bool ChainOk, TargetRotKnown;
         public float LastPlayerHit = -10f;
         float _nextSelfHit;
 
