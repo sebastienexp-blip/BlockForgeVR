@@ -27,6 +27,7 @@ namespace BlockForge.Player
         readonly List<Collider> _ignored = new List<Collider>();
         Collider[] _myColliders;
         Vector3 _climbAnchor;
+        int _heldIters;
         Transform _fingers;
         float _curl;
         static readonly Collider[] Overlaps = new Collider[32];
@@ -54,23 +55,39 @@ namespace BlockForge.Player
             rb.angularDamping = 0.05f;
             h.Body = rb;
 
-            // Main en cubes (style Minecraft) : manche, paume, doigts, pouce
+            // Main en cubes, modélisée dans le repère réel de la poignée Touch (OpenXR « grip ») :
+            // l'axe +Z de la manette traverse le poing (petit doigt → pouce) et pointe vers le haut-avant ;
+            // la main elle-même (poignet → jointures) pointe vers l'avant, pouce en haut, dos de la main vers l'extérieur.
             var skin = new Color(0.86f, 0.66f, 0.52f);
             var sleeve = left ? new Color(0.2f, 0.45f, 0.7f) : new Color(0.7f, 0.25f, 0.2f);
             Settings.Changed += h.ApplyStyle;
-            Box(go.transform, "Sleeve", new Vector3(0, 0, -0.1f), new Vector3(0.075f, 0.075f, 0.11f), sleeve, false);
-            var palm = Box(go.transform, "Palm", new Vector3(0, 0, 0f), new Vector3(0.085f, 0.04f, 0.09f), skin, true);
+            var model = new GameObject("HandModel").transform;
+            model.SetParent(go.transform, false);
+            model.localRotation = ModelRot;
+            h._model = model;
+            float side = left ? -1f : 1f; // côté du dos de la main
+            Box(model, "Sleeve", new Vector3(0, 0, -0.115f), new Vector3(0.07f, 0.07f, 0.11f), sleeve, false);
+            var palm = Box(model, "Palm", new Vector3(side * 0.012f, 0f, -0.012f), new Vector3(0.03f, 0.085f, 0.085f), skin, false);
             var fingers = new GameObject("Fingers").transform;
-            fingers.SetParent(go.transform, false);
-            fingers.localPosition = new Vector3(0, 0.0f, 0.045f);
-            Box(fingers, "F", new Vector3(0, 0, 0.035f), new Vector3(0.08f, 0.03f, 0.07f), skin * 0.95f, false);
+            fingers.SetParent(model, false);
+            fingers.localPosition = new Vector3(side * 0.005f, -0.004f, 0.03f);
+            Box(fingers, "F", new Vector3(0, 0, 0.034f), new Vector3(0.026f, 0.078f, 0.07f), skin * 0.95f, false);
             h._fingers = fingers;
-            Box(go.transform, "Thumb", new Vector3(left ? 0.05f : -0.05f, 0.012f, 0.015f), new Vector3(0.025f, 0.025f, 0.06f), skin * 0.92f, false);
+            h._side = side;
+            var thumb = Box(model, "Thumb", new Vector3(-side * 0.008f, 0.048f, 0.012f), new Vector3(0.024f, 0.024f, 0.058f), skin * 0.92f, false);
+            thumb.transform.localRotation = Quaternion.Euler(-20f, -side * 15f, 0f);
+            // Collision : un bloc qui englobe le poing
+            var colGo = new GameObject("HandCollider");
+            colGo.layer = Layers.Hands;
+            colGo.transform.SetParent(model, false);
+            colGo.transform.localPosition = new Vector3(0f, 0f, 0.005f);
+            var bc = colGo.AddComponent<BoxCollider>();
+            bc.size = new Vector3(0.06f, 0.09f, 0.11f);
             var pm = new PhysicsMaterial("Hand") { dynamicFriction = 0.9f, staticFriction = 1f, bounciness = 0f, frictionCombine = PhysicsMaterialCombine.Maximum };
-            palm.GetComponent<Collider>().sharedMaterial = pm;
-            h._myColliders = new[] { palm.GetComponent<Collider>() };
-            h._skinParts = new[] { palm.GetComponent<Renderer>(), fingers.GetComponentInChildren<Renderer>(), go.transform.Find("Thumb").GetComponent<Renderer>() };
-            h._sleeve = go.transform.Find("Sleeve").GetComponent<Renderer>();
+            bc.sharedMaterial = pm;
+            h._myColliders = new Collider[] { bc };
+            h._skinParts = new[] { palm.GetComponent<Renderer>(), fingers.GetComponentInChildren<Renderer>(), thumb.GetComponent<Renderer>() };
+            h._sleeve = model.Find("Sleeve").GetComponent<Renderer>();
             h.ApplyStyle();
 
             var dealer = go.AddComponent<ImpactDealer>();
@@ -98,6 +115,29 @@ namespace BlockForge.Player
 
         Renderer[] _skinParts;
         Renderer _sleeve;
+        Transform _model;
+        float _side = 1f;
+
+        /// <summary>Rotation du modèle de main par rapport à la poignée : avant = jointures, haut = pouce.</summary>
+        public static readonly Quaternion ModelRot = Quaternion.Euler(55f, 0f, 0f);
+        /// <summary>Point du poignet (là où s'attache l'avant-bras du corps).</summary>
+        public Vector3 WristPosition => transform.TransformPoint(ModelRot * new Vector3(0f, 0f, -0.055f));
+        /// <summary>Direction « vers l'avant » de la main (jointures).</summary>
+        public Vector3 HandForward => transform.rotation * (ModelRot * Vector3.forward);
+        /// <summary>Le manchon n'est affiché que si le corps complet est masqué.</summary>
+        public void ShowSleeve(bool on) { if (_sleeve != null && _sleeve.enabled != on) _sleeve.enabled = on; }
+        /// <summary>Couleur de peau du style de mains actuel (pour les avant-bras du corps).</summary>
+        public static Color SkinColor(out float smooth, out float metal)
+        {
+            smooth = 0.2f; metal = 0f;
+            switch (Settings.HandStyle)
+            {
+                case 1: return new Color(0.12f, 0.12f, 0.13f);
+                case 2: smooth = 0.7f; metal = 0.8f; return new Color(0.7f, 0.74f, 0.8f);
+                case 3: smooth = 0.8f; metal = 1f; return new Color(1f, 0.8f, 0.3f);
+                default: return new Color(0.86f, 0.66f, 0.52f);
+            }
+        }
         int _style = -1;
 
         void OnDestroy() => Settings.Changed -= ApplyStyle;
@@ -146,7 +186,7 @@ namespace BlockForge.Player
             }
             // Doigts qui se referment avec le grip
             _curl = Mathf.Lerp(_curl, Mathf.Max(c.Grip, Held != null || Climbing ? 1f : 0f), Time.deltaTime * 18f);
-            if (_fingers != null) _fingers.localRotation = Quaternion.Euler(_curl * 75f, 0, 0);
+            if (_fingers != null) _fingers.localRotation = Quaternion.Euler(0f, -_side * _curl * 95f, 0f);
         }
 
         void FixedUpdate()
@@ -166,8 +206,8 @@ namespace BlockForge.Player
                 if (Held != null && toTarget.magnitude > 1.2f) ReleaseAll();
                 if (Held == null) { Teleport(); return; }
             }
-            float heldMass = Held != null ? Held.mass * (Settings.HeavyFeel ? 1f : 0.12f) : 0f;
-            float accel = 900f * Settings.HandStrength / (1f + heldMass * 0.35f);
+            float heldMass = Held != null ? Mathf.Min(Held.mass, 20f) * (Settings.HeavyFeel ? 0.35f : 0.05f) : 0f;
+            float accel = 1200f * Settings.HandStrength / (1f + heldMass * 0.3f);
             var desired = Vector3.ClampMagnitude(toTarget / dt, 25f);
             Body.linearVelocity = Vector3.MoveTowards(Body.linearVelocity, desired, accel * dt);
 
@@ -177,7 +217,7 @@ namespace BlockForge.Player
             if (Mathf.Abs(ang) > 0.01f && !float.IsNaN(axis.x) && !float.IsInfinity(axis.x))
             {
                 var wDesired = Vector3.ClampMagnitude(axis * (ang * Mathf.Deg2Rad / dt), 50f);
-                float angAccel = 4000f * Settings.HandStrength / (1f + heldMass * 0.6f);
+                float angAccel = 6000f * Settings.HandStrength / (1f + heldMass * 0.4f);
                 Body.angularVelocity = Vector3.MoveTowards(Body.angularVelocity, wDesired, angAccel * dt);
             }
             else Body.angularVelocity = Vector3.zero;
@@ -188,7 +228,7 @@ namespace BlockForge.Player
         {
             if (Busy) return;
             if (Bow.TryDraw(this)) return;
-            var palm = transform.position + transform.forward * 0.03f;
+            var palm = transform.position;
             int n = Physics.OverlapSphereNonAlloc(palm, Settings.GrabRadius, Overlaps, Layers.GrabMask, QueryTriggerInteraction.Ignore);
             Rigidbody best = null; float bestD = float.MaxValue;
             for (int i = 0; i < n; i++)
@@ -221,9 +261,19 @@ namespace BlockForge.Player
             bool otherHandHolds = g != null && g.Holders > 0;
             if (g != null && g.HasGrip && !otherHandHolds)
             {
-                // Saisie par la poignée : l'objet se place correctement dans la main
-                var rot = transform.rotation * Quaternion.Inverse(g.GripRotation);
-                var pos = transform.position - rot * g.GripPosition;
+                // Saisie par la poignée : l'objet se place correctement dans la main.
+                // Manche long : on le prend là où la main se trouve ; outil réversible : dans le sens où on le saisit.
+                var gripRot = g.GripRotation;
+                var gripPos = g.GripPosition;
+                if (g.Reversible && Vector3.Dot(rb.rotation * Vector3.forward, transform.rotation * (Quaternion.Inverse(gripRot) * Vector3.forward)) < -0.2f)
+                    gripRot = Quaternion.Euler(0f, 180f, 0f) * gripRot;
+                if (g.ShaftMax > g.ShaftMin)
+                {
+                    var lp = Quaternion.Inverse(rb.rotation) * (transform.position - rb.position);
+                    gripPos.z = Mathf.Clamp(lp.z, g.ShaftMin, g.ShaftMax);
+                }
+                var rot = transform.rotation * Quaternion.Inverse(gripRot);
+                var pos = transform.position - rot * gripPos;
                 rb.position = pos; rb.rotation = rot;
                 rb.transform.SetPositionAndRotation(pos, rot);
                 rb.linearVelocity = Body.linearVelocity;
@@ -239,6 +289,11 @@ namespace BlockForge.Player
             _joint = rb.gameObject.AddComponent<FixedJoint>();
             _joint.connectedBody = Body;
             _joint.enablePreprocessing = false;
+            // La main « domine » l'objet tenu : moins de mollesse et de traînée, surtout avec les objets lourds ou longs
+            _joint.connectedMassScale = Mathf.Clamp(Body.mass / Mathf.Max(0.1f, rb.mass * 3f), 0.02f, 1f);
+            _heldIters = rb.solverIterations;
+            rb.solverIterations = Mathf.Max(rb.solverIterations, 20);
+            rb.solverVelocityIterations = Mathf.Max(rb.solverVelocityIterations, 8);
             Held = rb;
             if (g != null) g.OnGrab(this);
             Ctrl.Haptic(0.35f, 0.05f);
@@ -262,6 +317,7 @@ namespace BlockForge.Player
             {
                 var rb = Held;
                 Held = null;
+                rb.solverIterations = _heldIters > 0 ? _heldIters : 6;
                 // Lancer : les objets légers prennent la vitesse de la manette (plus naturel)
                 var g = rb.GetComponent<Grabbable>();
                 if (g != null) g.OnRelease(this);

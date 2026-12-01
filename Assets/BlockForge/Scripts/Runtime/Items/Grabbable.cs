@@ -18,6 +18,10 @@ namespace BlockForge.Items
         public bool HasGrip;
         public Vector3 GripPosition;
         public Quaternion GripRotation = Quaternion.identity;
+        /// <summary>Manche : la main peut saisir n'importe où entre ShaftMin et ShaftMax (axe Z local).</summary>
+        public float ShaftMin, ShaftMax;
+        /// <summary>Peut se tenir dans les deux sens (outil, lance…). Faux pour l'arc et le lance-pierres.</summary>
+        public bool Reversible;
         public string DisplayName = "Objet";
         public int Holders { get; private set; }
 
@@ -37,6 +41,8 @@ namespace BlockForge.Items
             GripPosition = localPos;
             GripRotation = Quaternion.Euler(localEuler);
         }
+
+        public void SetShaft(float min, float max, bool reversible = true) { ShaftMin = min; ShaftMax = max; Reversible = reversible; }
 
         public void SetGrip(Vector3 localPos, Quaternion localRot)
         {

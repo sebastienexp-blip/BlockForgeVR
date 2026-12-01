@@ -1,0 +1,228 @@
+using UnityEngine;
+
+namespace BlockForge.Player
+{
+    /// <summary>
+    /// Corps complet du joueur (sans tête : la tête, c'est la caméra). Torse qui suit l'orientation du casque,
+    /// bras à deux segments dont le coude est calculé (cinématique inverse) jusqu'au poignet de chaque main,
+    /// jambes qui marchent au rythme du déplacement et se plient quand on s'accroupit.
+    /// Purement visuel : aucune collision, pour ne jamais gêner les mains ni les déplacements.
+    /// </summary>
+    public sealed class PlayerAvatar : MonoBehaviour
+    {
+        VRRig _rig;
+        Transform _chest, _belly, _pelvis, _uArmL, _fArmL, _uArmR, _fArmR, _thighL, _shinL, _thighR, _shinR, _footL, _footR, _neck;
+        Renderer[] _all;
+        Renderer _fArmLR, _fArmRR;
+        float _bodyYaw, _phase, _moveAmount;
+        Vector3 _lastFeet, _vel;
+        bool _init, _shown = true;
+        int _style = -1;
+
+        static bool _override;
+        static Vector3 _ovPos;
+        static Quaternion _ovRot;
+        /// <summary>Captures : garde le corps à une position de tête donnée pendant que la caméra se déplace.</summary>
+        public static void SetHeadOverride(Vector3 pos, Quaternion rot) { _override = true; _ovPos = pos; _ovRot = rot; }
+        public static void ClearHeadOverride() => _override = false;
+
+        static readonly Color Tunic = new Color(0.22f, 0.42f, 0.3f);
+        static readonly Color Belt = new Color(0.32f, 0.22f, 0.12f);
+        static readonly Color Pants = new Color(0.36f, 0.28f, 0.2f);
+        static readonly Color Boots = new Color(0.25f, 0.17f, 0.1f);
+
+        // Proportions (mètres) pour un joueur d'environ 1,75 m
+        const float UpperArm = 0.29f, ForeArm = 0.25f, Thigh = 0.44f, Shin = 0.44f, ShoulderW = 0.19f, HipW = 0.095f;
+
+        public static PlayerAvatar Create(VRRig rig)
+        {
+            var go = new GameObject("PlayerBody");
+            var a = go.AddComponent<PlayerAvatar>();
+            a._rig = rig;
+            a._chest = a.Box("Chest", Tunic);
+            a._belly = a.Box("Belt", Belt);
+            a._pelvis = a.Box("Pelvis", Pants);
+            a._neck = a.Box("Neck", new Color(0.86f, 0.66f, 0.52f));
+            a._uArmL = a.Box("UpperArmL", Tunic); a._fArmL = a.Box("ForeArmL", Tunic);
+            a._uArmR = a.Box("UpperArmR", Tunic); a._fArmR = a.Box("ForeArmR", Tunic);
+            a._thighL = a.Box("ThighL", Pants); a._shinL = a.Box("ShinL", Pants);
+            a._thighR = a.Box("ThighR", Pants); a._shinR = a.Box("ShinR", Pants);
+            a._footL = a.Box("FootL", Boots); a._footR = a.Box("FootR", Boots);
+            a._all = go.GetComponentsInChildren<Renderer>();
+            a._fArmLR = a._fArmL.GetComponent<Renderer>();
+            a._fArmRR = a._fArmR.GetComponent<Renderer>();
+            Application.onBeforeRender += a.Pose; // après la mise à jour de la tête (dernière pose du casque)
+            return a;
+        }
+
+        void OnDestroy() => Application.onBeforeRender -= Pose;
+
+        Transform Box(string name, Color c)
+        {
+            var g = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            DestroyImmediate(g.GetComponent<Collider>());
+            g.name = name;
+            g.layer = Layers.Player;
+            g.transform.SetParent(transform, false);
+            g.GetComponent<Renderer>().sharedMaterial = Mats.Lit(c, 0.15f);
+            return g.transform;
+        }
+
+        void ApplyStyle()
+        {
+            if (_style == Settings.HandStyle) return;
+            _style = Settings.HandStyle;
+            // Avant-bras : manches retroussées (couleur des mains : peau, gants, robot, or)
+            var skin = PhysicsHand.SkinColor(out float sm, out float me);
+            var m = Mats.Lit(skin, sm, me);
+            _fArmLR.sharedMaterial = m; _fArmRR.sharedMaterial = m;
+            _neck.GetComponent<Renderer>().sharedMaterial = m;
+        }
+
+        void Show(bool on)
+        {
+            if (_shown == on) return;
+            _shown = on;
+            foreach (var r in _all) if (r != null) r.enabled = on;
+        }
+
+        void Pose()
+        {
+            if (_rig == null || _rig.Head == null) return;
+            bool on = Settings.ShowBody;
+            Show(on);
+            _rig.LeftHand.ShowSleeve(!on);
+            _rig.RightHand.ShowSleeve(!on);
+            if (!on) return;
+            ApplyStyle();
+
+            float dt = Mathf.Max(Time.deltaTime, 0.0001f);
+            var head = _rig.Head;
+            var headPos = _override ? _ovPos : head.position;
+            var headRot = _override ? _ovRot : head.rotation;
+            float floorY = _rig.transform.position.y;
+
+            // Vitesse de déplacement (pour la marche)
+            var feet = new Vector3(headPos.x, floorY, headPos.z);
+            if (!_init) { _init = true; _lastFeet = feet; _bodyYaw = headRot.eulerAngles.y; }
+            var v = (feet - _lastFeet) / dt; v.y = 0f;
+            if (v.magnitude > 8f) v = Vector3.zero; // téléportation
+            _lastFeet = feet;
+            _vel = Vector3.Lerp(_vel, v, dt * 10f);
+            float speed = _vel.magnitude;
+            _moveAmount = Mathf.MoveTowards(_moveAmount, Mathf.Clamp01(speed / 1.2f), dt * 4f);
+
+            // Orientation du corps : suit le regard quand on se déplace ou quand on tourne beaucoup la tête
+            var hf = headRot * Vector3.forward; hf.y = 0f;
+            if (hf.sqrMagnitude < 0.05f) { hf = headRot * Vector3.up; hf.y = 0f; }
+            float headYaw = Mathf.Atan2(hf.x, hf.z) * Mathf.Rad2Deg;
+            // Les mains tirent aussi le buste vers elles (on se tourne vers ce qu'on fait)
+            var hands = (_rig.LeftHand.transform.position + _rig.RightHand.transform.position) * 0.5f - headPos; hands.y = 0f;
+            if (hands.sqrMagnitude > 0.02f)
+            {
+                float handsYaw = Mathf.Atan2(hands.x, hands.z) * Mathf.Rad2Deg;
+                if (Mathf.Abs(Mathf.DeltaAngle(headYaw, handsYaw)) < 70f) headYaw += Mathf.DeltaAngle(headYaw, handsYaw) * 0.3f;
+            }
+            float diff = Mathf.DeltaAngle(_bodyYaw, headYaw);
+            float follow = speed > 0.3f ? 8f : Mathf.Abs(diff) > 45f ? 5f : 0.8f;
+            _bodyYaw = Mathf.MoveTowardsAngle(_bodyYaw, headYaw, Mathf.Abs(diff) * Mathf.Min(1f, follow * dt));
+            var bodyRot = Quaternion.Euler(0f, _bodyYaw, 0f);
+            var fwd = bodyRot * Vector3.forward;
+            var right = bodyRot * Vector3.right;
+
+            // Cou et bassin (un peu en arrière des yeux)
+            var neck = headPos + Vector3.down * 0.2f - fwd * 0.09f;
+            float standHip = Thigh + Shin + 0.05f;
+            float hipY = Mathf.Min(neck.y - 0.56f, floorY + standHip);
+            var hips = new Vector3(neck.x, hipY, neck.z) - fwd * (0.03f + 0.05f * (1f - Mathf.Clamp01((hipY - floorY) / standHip)));
+            var spineUp = (neck - hips).normalized;
+            var chestRot = Quaternion.LookRotation(Vector3.ProjectOnPlane(fwd, spineUp).normalized, spineUp);
+            var chestBottom = Vector3.Lerp(neck, hips, 0.72f);
+            Place(_chest, Vector3.Lerp(neck, chestBottom, 0.5f), chestRot, new Vector3(0.38f, Vector3.Distance(neck, chestBottom), 0.21f));
+            Place(_belly, Vector3.Lerp(chestBottom, hips, 0.5f), chestRot, new Vector3(0.35f, Vector3.Distance(chestBottom, hips) + 0.02f, 0.2f));
+            Place(_pelvis, hips + spineUp * -0.03f, chestRot, new Vector3(0.34f, 0.12f, 0.2f));
+            Place(_neck, neck + spineUp * 0.02f, chestRot, new Vector3(0.11f, 0.06f, 0.11f));
+
+            // Bras : épaule → coude (calculé) → poignet de la main physique
+            Arm(_rig.LeftHand, neck + chestRot * new Vector3(-ShoulderW, -0.07f, 0f), -1f, chestRot, _uArmL, _fArmL);
+            Arm(_rig.RightHand, neck + chestRot * new Vector3(ShoulderW, -0.07f, 0f), 1f, chestRot, _uArmR, _fArmR);
+
+            // Jambes : pas alternés quand on avance, pieds à plat au sol
+            float stride = 0.5f;
+            if (speed > 0.05f) _phase += speed * dt / stride * Mathf.PI;
+            else _phase = Mathf.MoveTowards(_phase, Mathf.Round(_phase / Mathf.PI) * Mathf.PI, dt * 3f);
+            var moveDir = speed > 0.05f ? _vel / speed : fwd;
+            float reach = Mathf.Min(speed * 0.16f, 0.3f) * _moveAmount;
+            bool airborne = !_rig.Grounded;
+            Leg(hips + chestRot * new Vector3(-HipW, -0.06f, 0f), floorY, fwd, right, moveDir, -1f, reach, Mathf.Sin(_phase), Mathf.Cos(_phase), airborne, _thighL, _shinL, _footL, bodyRot);
+            Leg(hips + chestRot * new Vector3(HipW, -0.06f, 0f), floorY, fwd, right, moveDir, 1f, reach, -Mathf.Sin(_phase), -Mathf.Cos(_phase), airborne, _thighR, _shinR, _footR, bodyRot);
+        }
+
+        void Arm(PhysicsHand hand, Vector3 shoulder, float side, Quaternion chestRot, Transform upper, Transform fore)
+        {
+            var wrist = hand.WristPosition;
+            // Le coude part vers le bas, l'extérieur et un peu en arrière (posture naturelle)
+            var pole = shoulder + chestRot * new Vector3(side * 0.35f, -0.6f, -0.35f);
+            var elbow = SolveTwoBone(shoulder, wrist, pole, UpperArm, ForeArm);
+            Bone(upper, shoulder, elbow, 0.085f, 0.085f, chestRot * Vector3.forward);
+            // L'avant-bras s'oriente comme la main (le dessus du poignet suit le pouce)
+            Bone(fore, elbow, wrist, 0.072f, 0.072f, hand.transform.rotation * (PhysicsHand.ModelRot * Vector3.up));
+        }
+
+        void Leg(Vector3 hip, float floorY, Vector3 fwd, Vector3 right, Vector3 moveDir, float side, float reach, float s, float c, bool airborne,
+                 Transform thigh, Transform shin, Transform foot, Quaternion bodyRot)
+        {
+            Vector3 ankle;
+            if (airborne)
+            {
+                // En l'air : jambes légèrement repliées sous le corps
+                ankle = hip + Vector3.down * (Thigh + Shin - 0.12f) + fwd * 0.05f * side;
+            }
+            else
+            {
+                var basePos = new Vector3(hip.x, floorY + 0.07f, hip.z) + right * side * 0.02f;
+                float lift = Mathf.Max(0f, c) * 0.11f * _moveAmount;
+                ankle = basePos + moveDir * (s * reach) + Vector3.up * lift;
+            }
+            var knee = SolveTwoBone(hip, ankle, hip + fwd * 0.8f + Vector3.down * 0.2f + right * side * 0.08f, Thigh, Shin);
+            Bone(thigh, hip, knee, 0.15f, 0.15f, fwd);
+            Bone(shin, knee, ankle, 0.13f, 0.13f, fwd);
+            Place(foot, ankle + fwd * 0.045f + Vector3.down * 0.035f, bodyRot, new Vector3(0.12f, 0.07f, 0.24f));
+        }
+
+        /// <summary>Coude / genou par la loi des cosinus (le membre s'étire un peu si la cible est trop loin).</summary>
+        static Vector3 SolveTwoBone(Vector3 root, Vector3 target, Vector3 pole, float a, float b)
+        {
+            var d = target - root;
+            float L = d.magnitude;
+            if (L < 0.0001f) return root + Vector3.down * a;
+            var dir = d / L;
+            if (L >= a + b) { float k = L / (a + b); a *= k; b *= k; return root + dir * a; }
+            L = Mathf.Max(L, Mathf.Abs(a - b) + 0.001f);
+            float x = (a * a - b * b + L * L) / (2f * L);
+            float h = Mathf.Sqrt(Mathf.Max(0f, a * a - x * x));
+            var bendDir = Vector3.ProjectOnPlane(pole - root, dir);
+            if (bendDir.sqrMagnitude < 0.0001f) bendDir = Vector3.ProjectOnPlane(Vector3.down, dir);
+            if (bendDir.sqrMagnitude < 0.0001f) bendDir = Vector3.ProjectOnPlane(Vector3.forward, dir);
+            return root + dir * x + bendDir.normalized * h;
+        }
+
+        static void Bone(Transform t, Vector3 a, Vector3 b, float w, float d, Vector3 upHint)
+        {
+            var dir = b - a;
+            float len = dir.magnitude;
+            if (len < 0.0001f) return;
+            var n = dir / len;
+            var up = Vector3.ProjectOnPlane(upHint, n);
+            if (up.sqrMagnitude < 0.0001f) up = Vector3.ProjectOnPlane(Mathf.Abs(n.y) < 0.9f ? Vector3.up : Vector3.forward, n);
+            t.SetPositionAndRotation((a + b) * 0.5f, Quaternion.LookRotation(n, up));
+            t.localScale = new Vector3(w, d, len + 0.02f);
+        }
+
+        static void Place(Transform t, Vector3 pos, Quaternion rot, Vector3 size)
+        {
+            t.SetPositionAndRotation(pos, rot);
+            t.localScale = size;
+        }
+    }
+}

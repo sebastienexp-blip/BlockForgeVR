@@ -97,7 +97,7 @@ namespace BlockForge.Player
                 }
                 else
                 {
-                    PointerPosition = Position; PointerRotation = Rotation * Quaternion.Euler(-35f, 0f, 0f);
+                    PointerPosition = Position; PointerRotation = Rotation * Quaternion.Euler(55f, 0f, 0f); // poignée → visée (vers l'avant de la main)
                 }
                 if (!_dev.TryGetFeatureValue(_uVel, out Velocity)) Velocity = Vector3.zero;
                 _dev.TryGetFeatureValue(_uStick, out Stick);

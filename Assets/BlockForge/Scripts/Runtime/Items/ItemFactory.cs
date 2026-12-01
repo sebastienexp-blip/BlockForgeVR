@@ -51,11 +51,13 @@ namespace BlockForge.Items
                 {
                     Part(root, new Vector3(0, 0, 0), new Vector3(0.035f, 0.035f, 0.17f), Wood);
                     Part(root, new Vector3(0, 0, -0.1f), new Vector3(0.05f, 0.05f, 0.04f), Diamond * 0.8f);
-                    Part(root, new Vector3(0, 0, 0.1f), new Vector3(0.2f, 0.04f, 0.04f), Gold);
-                    var blade = Part(root, new Vector3(0, 0, 0.52f), new Vector3(0.065f, 0.016f, 0.8f), Diamond, 0.8f, 0.3f);
-                    Part(root, new Vector3(0, 0, 0.95f), new Vector3(0.035f, 0.014f, 0.08f), Diamond, 0.8f, 0.3f);
-                    rb.mass = 1.5f;
+                    // Tranchants tournés vers l'avant et l'arrière de la main (axe Y), garde dans le même plan
+                    Part(root, new Vector3(0, 0, 0.1f), new Vector3(0.04f, 0.2f, 0.04f), Gold);
+                    var blade = Part(root, new Vector3(0, 0, 0.52f), new Vector3(0.016f, 0.065f, 0.8f), Diamond, 0.8f, 0.3f);
+                    Part(root, new Vector3(0, 0, 0.95f), new Vector3(0.014f, 0.035f, 0.08f), Diamond, 0.8f, 0.3f);
+                    rb.mass = 1.3f;
                     g.SetGrip(Vector3.zero, Vector3.zero);
+                    g.SetShaft(-0.05f, 0.04f);
                     d = Dealer(root, 9f, 1.2f, true, ToolKind.None);
                     d.Sharp.Add(blade.GetComponent<Collider>());
                     var imp = root.AddComponent<Impaler>(); imp.Blade = blade.GetComponent<Collider>(); imp.Length = 0.8f;
@@ -64,10 +66,12 @@ namespace BlockForge.Items
                 case ItemKind.Axe:
                 {
                     Part(root, new Vector3(0, 0, 0.25f), new Vector3(0.04f, 0.04f, 0.75f), Wood);
-                    var head = Part(root, new Vector3(0, 0.08f, 0.55f), new Vector3(0.035f, 0.2f, 0.16f), Iron, 0.7f, 0.4f);
-                    Part(root, new Vector3(0, -0.035f, 0.55f), new Vector3(0.05f, 0.05f, 0.08f), Iron * 0.8f);
-                    rb.mass = 2.2f;
+                    // Tranchant vers l'avant de la main (-Y local de la poignée)
+                    var head = Part(root, new Vector3(0, -0.08f, 0.55f), new Vector3(0.035f, 0.2f, 0.16f), Iron, 0.7f, 0.4f);
+                    Part(root, new Vector3(0, 0.035f, 0.55f), new Vector3(0.05f, 0.05f, 0.08f), Iron * 0.8f);
+                    rb.mass = 2f;
                     g.SetGrip(Vector3.zero, Vector3.zero);
+                    g.SetShaft(-0.1f, 0.42f);
                     d = Dealer(root, 8.5f, 1.6f, true, ToolKind.Axe);
                     d.Sharp.Add(head.GetComponent<Collider>());
                     break;
@@ -78,8 +82,9 @@ namespace BlockForge.Items
                     Part(root, new Vector3(0, 0, 0.6f), new Vector3(0.05f, 0.5f, 0.05f), Diamond, 0.7f, 0.3f);
                     Part(root, new Vector3(0, 0.27f, 0.58f), new Vector3(0.04f, 0.06f, 0.06f), Diamond, 0.7f, 0.3f);
                     Part(root, new Vector3(0, -0.27f, 0.58f), new Vector3(0.04f, 0.06f, 0.06f), Diamond, 0.7f, 0.3f);
-                    rb.mass = 2.3f;
+                    rb.mass = 2f;
                     g.SetGrip(Vector3.zero, Vector3.zero);
+                    g.SetShaft(-0.1f, 0.45f);
                     d = Dealer(root, 6f, 1.7f, true, ToolKind.Pickaxe);
                     break;
                 }
@@ -87,8 +92,9 @@ namespace BlockForge.Items
                 {
                     Part(root, new Vector3(0, 0, 0.3f), new Vector3(0.04f, 0.04f, 0.8f), Wood);
                     Part(root, new Vector3(0, 0, 0.78f), new Vector3(0.2f, 0.03f, 0.24f), Iron, 0.7f, 0.4f);
-                    rb.mass = 2f;
+                    rb.mass = 1.8f;
                     g.SetGrip(Vector3.zero, Vector3.zero);
+                    g.SetShaft(-0.08f, 0.6f);
                     d = Dealer(root, 5f, 1.6f, true, ToolKind.Shovel);
                     break;
                 }
@@ -97,17 +103,19 @@ namespace BlockForge.Items
                     Part(root, new Vector3(0, 0, 0.3f), new Vector3(0.045f, 0.045f, 0.85f), Wood);
                     Part(root, new Vector3(0, 0, 0.72f), new Vector3(0.24f, 0.24f, 0.3f), Iron * 0.85f, 0.6f, 0.5f);
                     Part(root, new Vector3(0, 0, -0.12f), new Vector3(0.06f, 0.06f, 0.05f), Iron);
-                    rb.mass = 6.5f;
+                    rb.mass = 5f;
                     g.SetGrip(Vector3.zero, Vector3.zero);
+                    g.SetShaft(-0.08f, 0.5f);
                     d = Dealer(root, 13f, 2.6f, true, ToolKind.None);
                     break;
                 }
                 case ItemKind.Spear:
                 {
                     Part(root, new Vector3(0, 0, 0.45f), new Vector3(0.035f, 0.035f, 1.8f), Wood);
-                    var tip = Part(root, new Vector3(0, 0, 1.45f), new Vector3(0.07f, 0.02f, 0.22f), Iron, 0.8f, 0.4f);
-                    rb.mass = 2f;
+                    var tip = Part(root, new Vector3(0, 0, 1.45f), new Vector3(0.02f, 0.07f, 0.22f), Iron, 0.8f, 0.4f);
+                    rb.mass = 1.8f;
                     g.SetGrip(new Vector3(0, 0, -0.1f), Vector3.zero);
+                    g.SetShaft(-0.4f, 1.2f);
                     d = Dealer(root, 11f, 0.9f, true, ToolKind.None);
                     d.Sharp.Add(tip.GetComponent<Collider>());
                     var imp2 = root.AddComponent<Impaler>(); imp2.Blade = tip.GetComponent<Collider>(); imp2.Length = 0.9f; imp2.MinSpeed = 1.8f;
@@ -119,7 +127,8 @@ namespace BlockForge.Items
                     Part(root, new Vector3(0, 0.03f, 0.08f), new Vector3(0.06f, 0.06f, 0.26f), new Color(0.3f, 0.55f, 0.85f), 0.5f, 0.3f);
                     Part(root, new Vector3(0, 0.03f, 0.22f), new Vector3(0.045f, 0.045f, 0.05f), new Color(0.15f, 0.15f, 0.15f));
                     rb.mass = 1.2f;
-                    g.SetGrip(new Vector3(0, -0.04f, 0f), Vector3.zero);
+                    // Tenu comme un pistolet : le manche traverse le poing, le canon pointe vers l'avant de la main
+                    g.SetGrip(new Vector3(0, -0.05f, -0.01f), Quaternion.LookRotation(Vector3.up, Vector3.back));
                     d = Dealer(root, 3f, 0.6f, true, ToolKind.None);
                     root.AddComponent<Blaster>();
                     break;
@@ -173,9 +182,10 @@ namespace BlockForge.Items
                         Part(root, new Vector3(0, s * 0.51f, -0.13f), new Vector3(0.03f, 0.04f, 0.03f), Gold);
                     }
                     rb.mass = 0.9f;
-                    // Arc tenu verticalement : le poing serre la poignée (axe du poing = haut de l'arc),
-                    // le dessus de la manette regarde la cible (= sens de tir +Z), la corde est côté joueur.
-                    g.SetGrip(Vector3.zero, Quaternion.LookRotation(Vector3.up, Vector3.forward));
+                    // Arc tenu verticalement : le poing serre la poignée (axe du poing = haut de l'arc).
+                    // Sur la poignée Touch, +Y pointe vers le poignet (donc vers le tireur) : le sens de tir +Z de l'arc
+                    // est donc -Y de la main, et la corde est du côté du joueur.
+                    g.SetGrip(Vector3.zero, Quaternion.LookRotation(Vector3.up, Vector3.back));
                     root.AddComponent<Bow>();
                     break;
                 }
@@ -186,6 +196,7 @@ namespace BlockForge.Items
                     flame.GetComponent<Renderer>().sharedMaterial = Mats.Unlit(new Color(1f, 0.8f, 0.3f));
                     rb.mass = 0.5f;
                     g.SetGrip(Vector3.zero, Vector3.zero);
+                    g.SetShaft(-0.15f, 0.18f);
                     d = Dealer(root, 3f, 0.6f, false, ToolKind.None);
                     TorchLight.Attach(root, new Vector3(0, 0, 0.36f));
                     break;

@@ -50,6 +50,7 @@ namespace BlockForge
             var spawn = world.SpawnPoint();
             var rig = VRRig.Create(spawn);
             if (sky == null) { rig.Cam.clearFlags = CameraClearFlags.SolidColor; rig.Cam.backgroundColor = RenderSettings.fogColor; }
+            PlayerAvatar.Create(rig);
             WristDisplay.Attach(rig.LeftHand);
             ComfortVignette.Attach(rig);
             Holsters.Create(rig);

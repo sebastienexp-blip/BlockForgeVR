@@ -56,7 +56,7 @@ namespace BlockForge
                 R.Position = headLocal + new Vector3(0.22f, -0.38f, 0.32f);
                 R.Rotation = Quaternion.Euler(-35f, -8f, -10f);
                 L.Position = headLocal + new Vector3(-0.24f, -0.3f, 0.42f);
-                L.Rotation = Quaternion.LookRotation(new Vector3(0.1f, 1f, 0.2f), Vector3.forward); // arc tenu droit dans la main gauche
+                L.Rotation = Quaternion.LookRotation(new Vector3(0.05f, 1f, 0.15f), Vector3.back); // arc tenu droit dans la main gauche (poignée verticale)
             };
             pose();
             yield return new WaitForSeconds(1.5f);
@@ -218,7 +218,7 @@ namespace BlockForge
             rig.RightHand.ReleaseAll();
             if (sword != null) Destroy(sword);
             if (rig.LeftHand.Held == null) { var b2 = ItemFactory.Spawn(ItemKind.Bow, rig.LeftHand.transform.position, Quaternion.identity); yield return new WaitForFixedUpdate(); rig.LeftHand.ForceGrab(b2.GetComponent<Rigidbody>()); }
-            var bowPose = Quaternion.LookRotation(new Vector3(0, 1f, 0.12f), Vector3.forward);
+            var bowPose = Quaternion.LookRotation(new Vector3(0, 1f, 0.12f), Vector3.back); // manette tenue droite, poignet vers le joueur
             Action bowFrame = () =>
             {
                 head.localPosition = headLocal; head.localRotation = Quaternion.Euler(4f, 12f, 0f);
@@ -242,9 +242,16 @@ namespace BlockForge
             }
             yield return Shot("14_arc_bande.png", bowFrame);
             // Vue de côté pour vérifier la tenue de l'arc
+            // Le corps reste là où était la tête du joueur ; seule la caméra se déplace
+            bowFrame();
+            PlayerAvatar.SetHeadOverride(head.position, head.rotation);
             head.localPosition = headLocal + new Vector3(1.4f, 0.1f, 0.4f); head.localRotation = Quaternion.Euler(5f, -90f, 0f);
             yield return null;
             yield return Shot("15_arc_vue_de_cote.png", null);
+            head.localPosition = headLocal + new Vector3(0.5f, -0.25f, 2.3f); head.localRotation = Quaternion.Euler(6f, 192f, 0f);
+            yield return null;
+            yield return Shot("15b_corps_de_face.png", null);
+            PlayerAvatar.ClearHeadOverride();
 
             // 16) Le village et ses habitants
             var vw = VoxelWorld.Instance;

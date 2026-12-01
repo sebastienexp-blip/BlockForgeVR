@@ -288,6 +288,7 @@ namespace BlockForge.UI
             Toggle("Démembrement", () => Settings.Dismember, v => Settings.Dismember = v, "Les lames tranchent les membres");
             Toggle("Sang", () => Settings.Blood, v => Settings.Blood = v, "Gouttes rouges au lieu de poussière");
             Choice("Style des mains", Settings.HandNames, () => Settings.HandStyle, v => Settings.HandStyle = v);
+            Toggle("Corps complet", () => Settings.ShowBody, v => Settings.ShowBody = v, "Bras, torse et jambes visibles");
         }
 
         void TabBuild()

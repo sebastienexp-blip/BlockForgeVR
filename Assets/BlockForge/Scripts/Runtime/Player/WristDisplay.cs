@@ -48,7 +48,7 @@ namespace BlockForge.Player
         {
             var root = new GameObject("Wrist");
             root.transform.SetParent(leftHand.transform, false);
-            root.transform.localPosition = new Vector3(0.0f, 0.06f, -0.13f);
+            root.transform.localPosition = PhysicsHand.ModelRot * new Vector3(-0.06f, 0.045f, -0.14f); // au-dessus de l'avant-bras gauche
             var w = root.AddComponent<WristDisplay>();
             w._panel = root.transform;
 
