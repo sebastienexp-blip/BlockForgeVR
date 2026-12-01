@@ -118,6 +118,35 @@ namespace BlockForge.Voxel
             return 1;
         }
 
+        /// <summary>
+        /// Hauteur où poser les pieds d'une créature dans la colonne (x, z) : un sol plein (pas du feuillage) avec
+        /// assez de place au-dessus (headroom blocs d'air), le plus proche de la hauteur souhaitée refY.
+        /// Évite qu'elle apparaisse sur la cime d'un arbre ou dans le ciel et se tue en tombant.
+        /// </summary>
+        public float GroundNear(int x, int z, float refY, int headroom = 2)
+        {
+            x = Mathf.Clamp(x, 0, SizeX - 1); z = Mathf.Clamp(z, 0, SizeZ - 1);
+            float best = SurfaceY(x, z); float bestD = float.MaxValue;
+            for (int y = 1; y < Height - headroom; y++)
+            {
+                var below = Get(x, y - 1, z);
+                if (!Blocks.Solid(below) || Blocks.IsLeaves(below)) continue;
+                bool free = true;
+                for (int k = 0; k < headroom; k++) if (Blocks.Solid(Get(x, y + k, z))) { free = false; break; }
+                if (!free) continue;
+                float d = Mathf.Abs(y - refY);
+                if (d < bestD) { bestD = d; best = y; }
+            }
+            return best;
+        }
+
+        /// <summary>Position des pieds au sol, au centre de la colonne qui contient p.</summary>
+        public Vector3 FeetAt(Vector3 p, float refY, int headroom = 2)
+        {
+            int x = Mathf.Clamp(Mathf.FloorToInt(p.x), 1, SizeX - 2), z = Mathf.Clamp(Mathf.FloorToInt(p.z), 1, SizeZ - 2);
+            return new Vector3(x + 0.5f, GroundNear(x, z, refY, headroom) + 0.02f, z + 0.5f);
+        }
+
         public Vector3 SpawnPoint()
         {
             int x = SizeX / 2, z = SizeZ / 2;

@@ -16,6 +16,8 @@ namespace BlockForge.UI
     {
         public static GameMenu Instance { get; private set; }
         public static bool IsOpen => Instance != null && Instance._root.gameObject.activeSelf;
+        /// <summary>Un menu (options ou inventaire) est ouvert : on ne construit pas, on pointe les boutons.</summary>
+        public static bool AnyOpen => IsOpen || InventoryMenu.IsOpen;
 
         const float W = 1.02f, H = 0.74f;
         const float RowH = 0.06f, RowTop = 0.215f;
@@ -31,7 +33,7 @@ namespace BlockForge.UI
         float _nextRefresh;
         readonly Dictionary<string, float> _confirm = new Dictionary<string, float>();
 
-        static readonly string[] Tabs = { "Jeu", "Déplacement", "Mains & combat", "Construction", "Blocs", "Créer", "Personnages", "Animaux", "Météo & heure", "Graphismes", "Audio", "Monde", "Infos" };
+        static readonly string[] Tabs = { "Jeu", "Déplacement", "Mains & combat", "Construction", "Blocs", "Créer", "Personnages", "Animaux", "Météo & heure", "Graphismes", "Audio", "Monde", "Infos", "Inventaire" };
 
         delegate void RowBuilder(Transform parent, float y);
         readonly List<RowBuilder> _rows = new List<RowBuilder>();
@@ -64,6 +66,7 @@ namespace BlockForge.UI
             bool open = !IsOpen;
             if (open)
             {
+                if (InventoryMenu.IsOpen) InventoryMenu.Instance.Toggle();
                 var head = VRRig.Instance.Head;
                 var fwd = head.forward; fwd.y = 0f;
                 if (fwd.sqrMagnitude < 0.01f) fwd = VRRig.Instance.transform.forward;
@@ -113,6 +116,7 @@ namespace BlockForge.UI
 
         void ShowTab(int tab)
         {
+            if (tab == Tabs.Length - 1) { if (IsOpen) Toggle(); InventoryMenu.Instance?.Toggle(); return; } // Inventaire
             if (tab != _tab) _page = 0;
             _tab = tab;
             for (int i = 0; i < _tabButtons.Count; i++) _tabButtons[i].SetColor(i == tab ? VRUI.Accent : VRUI.Btn);
@@ -325,7 +329,7 @@ namespace BlockForge.UI
                 int idx = Array.IndexOf(pal, blk);
                 int cx = k % cols, cy = k / cols;
                 var pos = new Vector2(-0.235f + cx * 0.113f, 0.155f - cy * 0.155f);
-                var b = VRUI.Button(_content, "", pos, new Vector2(0.105f, 0.145f), () => { Sandbox.Instance.SelectBlock(idx); Rebuild(); },
+                var b = VRUI.Button(_content, "", pos, new Vector2(0.105f, 0.145f), () => { Inventory.Give(new Entry(EntryType.Block, idx)); Rebuild(); },
                     Sandbox.SelectedBlock == blk ? VRUI.Accent : VRUI.Btn);
                 b.Text.transform.localPosition = new Vector3(0, -0.055f, -2f * VRUI.Z);
                 b.Text.characterSize = 0.0024f;
@@ -362,12 +366,12 @@ namespace BlockForge.UI
                 }
                 else { name = new[] { "Zombie", "Golem", "Mannequin" }[i - list.Count]; col = i - list.Count == 2 ? VRUI.Btn : new Color(0.5f, 0.18f, 0.18f); }
                 int cx = i % cols, cy = i / cols;
-                VRUI.Button(_content, name, new Vector2(-0.19f + cx * 0.195f, 0.25f - cy * 0.066f), new Vector2(0.185f, 0.056f), () => Sandbox.Instance.SpawnCharacter(idx), col, 0.0034f);
+                VRUI.Button(_content, name, new Vector2(-0.19f + cx * 0.195f, 0.25f - cy * 0.066f), new Vector2(0.185f, 0.056f), () => { Inventory.Give(new Entry(EntryType.Character, idx)); Toggle(); }, col, 0.0034f);
             }
             float y = 0.25f - Mathf.CeilToInt(total / (float)cols) * 0.066f - 0.01f;
             VRUI.Button(_content, "Faire revenir les villageois", new Vector2(-0.1f, y), new Vector2(0.36f, 0.05f), () => Sandbox.Instance.SpawnVillagers(), VRUI.Btn, 0.0034f);
             VRUI.Button(_content, "Éliminer les ennemis", new Vector2(0.3f, y), new Vector2(0.36f, 0.05f), () => Sandbox.Instance.KillAllEnemies(), VRUI.Danger, 0.0034f);
-            VRUI.Label(_content, "Vert = villageois, bleu = alliés (ils combattent avec toi), rouge = ennemis.", new Vector2(-0.285f, y - 0.05f), 0.0028f, VRUI.TextDim);
+            VRUI.Label(_content, "Clique : le personnage va dans ta main. Vise avec la gâchette droite pour le poser au sol.\nVert = villageois, bleu = alliés, rouge = ennemis.", new Vector2(-0.285f, y - 0.06f), 0.0028f, VRUI.TextDim);
         }
 
         static readonly string[] AnimalCats = { "Tous les animaux", "Terrestres", "Marins", "Volants", "Prédateurs & dangereux", "Compagnons & paisibles" };
@@ -399,9 +403,9 @@ namespace BlockForge.UI
                 int cx = k % cols, cy = k / cols;
                 var col = sp.Temper == Temper.Hostile ? new Color(0.5f, 0.18f, 0.18f) : sp.Temper == Temper.Neutral ? new Color(0.5f, 0.38f, 0.15f)
                         : sp.Temper == Temper.Companion ? new Color(0.2f, 0.4f, 0.55f) : new Color(0.2f, 0.42f, 0.25f);
-                VRUI.Button(_content, sp.Name, new Vector2(-0.19f + cx * 0.195f, 0.2f - cy * 0.068f), new Vector2(0.185f, 0.058f), () => Sandbox.Instance.SpawnAnimal(idx), col, 0.0036f);
+                VRUI.Button(_content, sp.Name, new Vector2(-0.19f + cx * 0.195f, 0.2f - cy * 0.068f), new Vector2(0.185f, 0.058f), () => { Inventory.Give(new Entry(EntryType.Animal, idx)); Toggle(); }, col, 0.0036f);
             }
-            VRUI.Label(_content, "Vert = paisible, ocre = neutre (se défend), rouge = prédateur, bleu = compagnon.", new Vector2(-0.285f, -0.29f), 0.0028f, VRUI.TextDim);
+            VRUI.Label(_content, "Clique puis vise avec la gâchette droite. Vert = paisible, ocre = neutre, rouge = prédateur, bleu = compagnon.", new Vector2(-0.285f, -0.29f), 0.0028f, VRUI.TextDim);
         }
 
         void TabSpawn()

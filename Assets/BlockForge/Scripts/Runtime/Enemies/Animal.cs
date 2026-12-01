@@ -280,7 +280,8 @@ namespace BlockForge.Enemies
             return g;
         }
 
-        void Awake() => All.Add(this);
+        float _spawnTime;
+        void Awake() { All.Add(this); _spawnTime = Time.time; }
         void OnDestroy() => All.Remove(this);
 
         bool Held()
@@ -531,10 +532,19 @@ namespace BlockForge.Enemies
             float speed = c.relativeVelocity.magnitude;
             if (speed < 3.5f || Time.time - _lastHit < 0.25f) return;
             var dealer = c.collider.GetComponentInParent<Items.ImpactDealer>();
+            if (dealer == null && Time.time - _spawnTime < 3f) return; // pas de dégâts de chute à l'apparition
             if (dealer == null && c.collider.GetComponent<Chunk>() != null && speed < 8f) return; // simple pas sur le sol
             _lastHit = Time.time;
             if (speed > 6f) Unfreeze(Mathf.Clamp(speed * 0.08f, 0.5f, 1.5f));
             float dmg = dealer != null ? (speed - 1f) * dealer.DamagePerSpeed * Settings.WeaponDamage : (speed - 6f) * 5f;
+            if (dealer != null && c.rigidbody != null && _rb != null)
+            {
+                // Coup porté : l'animal est repoussé et peut basculer
+                var pv = c.rigidbody.GetPointVelocity(c.GetContact(0).point);
+                var push = Vector3.ClampMagnitude(pv * c.rigidbody.mass * 0.6f, 40f) + Vector3.up * Mathf.Min(dmg * 0.05f, 3f) * _rb.mass * 0.1f;
+                _rb.AddForceAtPosition(push, c.GetContact(0).point, ForceMode.Impulse);
+                if (dmg > 12f) Unfreeze(0.6f);
+            }
             Hurt(dmg, c.GetContact(0).point);
         }
 

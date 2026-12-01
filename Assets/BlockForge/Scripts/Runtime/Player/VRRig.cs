@@ -206,7 +206,7 @@ namespace BlockForge.Player
             fwd.y = 0; fwd = fwd.sqrMagnitude > 1e-4f ? fwd.normalized : transform.forward;
             var right = Vector3.Cross(Vector3.up, fwd);
             move = (fwd * stick.y + right * stick.x) * Settings.MoveSpeed * (_sprint ? Settings.SprintMult : 1f);
-            if (GameMenu.IsOpen) move = Vector3.zero;
+            if (GameMenu.AnyOpen) move = Vector3.zero;
             MoveAmount = move.magnitude / Mathf.Max(0.1f, Settings.MoveSpeed);
 
             // Eau : nage (A = remonter), chute très lente, déplacements ralentis
@@ -221,7 +221,7 @@ namespace BlockForge.Player
             {
                 move *= 0.6f;
                 _vy = Mathf.MoveTowards(_vy, -0.8f, Gravity * 0.25f * dt);
-                if (R.Primary && !GameMenu.IsOpen) _vy = Mathf.MoveTowards(_vy, 3.2f, 14f * dt);
+                if (R.Primary && !GameMenu.AnyOpen) _vy = Mathf.MoveTowards(_vy, 3.2f, 14f * dt);
                 // Sortir de l'eau en nageant contre un bord
                 if (R.Primary && (_cc.collisionFlags & CollisionFlags.Sides) != 0) _vy = 5f;
                 _knock = Vector3.MoveTowards(_knock, Vector3.zero, 6f * dt);
@@ -235,7 +235,7 @@ namespace BlockForge.Player
             {
                 if (_vy < 0f) _vy = -2f;
                 float jump = JumpSpeed * Mathf.Sqrt(Mathf.Max(0.05f, Settings.JumpPower * Settings.Gravity));
-                if (R.PrimaryDown && !GameMenu.IsOpen) _vy = jump;
+                if (R.PrimaryDown && !GameMenu.AnyOpen) _vy = jump;
                 else if (Settings.AutoJump && move.sqrMagnitude > 0.5f && StepAhead(move)) _vy = Mathf.Max(jump * 0.82f, JumpSpeed * 0.82f * Mathf.Sqrt(Settings.Gravity));
                 if (move.sqrMagnitude > 0.5f)
                 {
@@ -289,6 +289,7 @@ namespace BlockForge.Player
         public void Damage(float amount)
         {
             if (amount <= 0f || Settings.Invincible) return;
+            amount *= Inventory.DamageFactor; // armure portée
             Health -= amount;
             _lastHurt = Time.time;
             _flash = Mathf.Clamp01(_flash + amount / 30f);

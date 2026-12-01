@@ -13,6 +13,11 @@ namespace BlockForge.Player
         VRRig _rig;
         Transform _chest, _belly, _pelvis, _uArmL, _fArmL, _uArmR, _fArmR, _thighL, _shinL, _thighR, _shinR, _footL, _footR, _neck;
         Renderer[] _all;
+        // Armures et vêtements portés : des « coques » un peu plus grandes que les membres qu'elles recouvrent
+        sealed class Overlay { public Transform T, Src; public Vector3 Add; public ArmorSlot Slot; public Renderer R; }
+        readonly System.Collections.Generic.List<Overlay> _overlays = new System.Collections.Generic.List<Overlay>();
+        Transform _helmet, _cape, _capeTrim;
+        string _armorKey = "";
         Renderer _fArmLR, _fArmRR;
         float _bodyYaw, _phase, _moveAmount;
         Vector3 _lastFeet, _vel;
@@ -48,7 +53,21 @@ namespace BlockForge.Player
             a._thighL = a.Box("ThighL", Pants); a._shinL = a.Box("ShinL", Pants);
             a._thighR = a.Box("ThighR", Pants); a._shinR = a.Box("ShinR", Pants);
             a._footL = a.Box("FootL", Boots); a._footR = a.Box("FootR", Boots);
-            a._all = go.GetComponentsInChildren<Renderer>();
+            a.AddOverlay(a._chest, ArmorSlot.Chest, new Vector3(0.04f, 0.03f, 0.04f));
+            a.AddOverlay(a._belly, ArmorSlot.Chest, new Vector3(0.04f, 0.0f, 0.04f));
+            a.AddOverlay(a._uArmL, ArmorSlot.Chest, new Vector3(0.035f, 0.035f, -0.06f));
+            a.AddOverlay(a._uArmR, ArmorSlot.Chest, new Vector3(0.035f, 0.035f, -0.06f));
+            a.AddOverlay(a._pelvis, ArmorSlot.Legs, new Vector3(0.03f, 0.03f, 0.03f));
+            a.AddOverlay(a._thighL, ArmorSlot.Legs, new Vector3(0.03f, 0.03f, 0f));
+            a.AddOverlay(a._thighR, ArmorSlot.Legs, new Vector3(0.03f, 0.03f, 0f));
+            a.AddOverlay(a._shinL, ArmorSlot.Legs, new Vector3(0.025f, 0.025f, -0.12f));
+            a.AddOverlay(a._shinR, ArmorSlot.Legs, new Vector3(0.025f, 0.025f, -0.12f));
+            a.AddOverlay(a._footL, ArmorSlot.Feet, new Vector3(0.03f, 0.1f, 0.03f));
+            a.AddOverlay(a._footR, ArmorSlot.Feet, new Vector3(0.03f, 0.1f, 0.03f));
+            a._helmet = a.Box("Helmet", Color.gray);
+            a._cape = a.Box("Cape", Color.red);
+            a._capeTrim = a.Box("CapeTrim", Color.yellow);
+            a._all = go.GetComponentsInChildren<Renderer>(true);
             a._fArmLR = a._fArmL.GetComponent<Renderer>();
             a._fArmRR = a._fArmR.GetComponent<Renderer>();
             Application.onBeforeRender += a.Pose; // après la mise à jour de la tête (dernière pose du casque)
@@ -56,6 +75,34 @@ namespace BlockForge.Player
         }
 
         void OnDestroy() => Application.onBeforeRender -= Pose;
+
+        void AddOverlay(Transform src, ArmorSlot slot, Vector3 add)
+        {
+            var t = Box(src.name + "_Armure", Color.gray);
+            _overlays.Add(new Overlay { T = t, Src = src, Add = add, Slot = slot, R = t.GetComponent<Renderer>() });
+        }
+
+        static Material ArmorMat(ArmorPiece p, bool trim = false) => Mats.Lit(trim ? p.Trim : p.Color, p.Shiny ? 0.65f : 0.15f, p.Shiny ? 0.5f : 0f);
+
+        /// <summary>Met à jour les couleurs et la visibilité des pièces portées quand l'équipement change.</summary>
+        void RefreshArmor()
+        {
+            string key = string.Join(",", Inventory.Equipped);
+            if (key == _armorKey) return;
+            _armorKey = key;
+            foreach (var o in _overlays)
+            {
+                var p = Inventory.EquippedPiece(o.Slot);
+                o.T.gameObject.SetActive(p != null);
+                if (p != null) o.R.sharedMaterial = ArmorMat(p);
+            }
+            var h = Inventory.EquippedPiece(ArmorSlot.Head);
+            _helmet.gameObject.SetActive(h != null);
+            if (h != null) _helmet.GetComponent<Renderer>().sharedMaterial = ArmorMat(h);
+            var c = Inventory.EquippedPiece(ArmorSlot.Back);
+            _cape.gameObject.SetActive(c != null); _capeTrim.gameObject.SetActive(c != null);
+            if (c != null) { _cape.GetComponent<Renderer>().sharedMaterial = ArmorMat(c); _capeTrim.GetComponent<Renderer>().sharedMaterial = ArmorMat(c, true); }
+        }
 
         Transform Box(string name, Color c)
         {
@@ -95,6 +142,7 @@ namespace BlockForge.Player
             _rig.RightHand.ShowSleeve(!on);
             if (!on) return;
             ApplyStyle();
+            RefreshArmor();
 
             float dt = Mathf.Max(Time.deltaTime, 0.0001f);
             var head = _rig.Head;
@@ -156,6 +204,34 @@ namespace BlockForge.Player
             bool airborne = !_rig.Grounded;
             Leg(hips + chestRot * new Vector3(-HipW, -0.06f, 0f), floorY, fwd, right, moveDir, -1f, reach, Mathf.Sin(_phase), Mathf.Cos(_phase), airborne, _thighL, _shinL, _footL, bodyRot);
             Leg(hips + chestRot * new Vector3(HipW, -0.06f, 0f), floorY, fwd, right, moveDir, 1f, reach, -Mathf.Sin(_phase), -Mathf.Cos(_phase), airborne, _thighR, _shinR, _footR, bodyRot);
+
+            // Armures et vêtements
+            foreach (var o in _overlays)
+            {
+                if (!o.T.gameObject.activeSelf) continue;
+                o.T.SetPositionAndRotation(o.Src.position, o.Src.rotation);
+                var sc = o.Src.localScale + o.Add;
+                o.T.localScale = new Vector3(Mathf.Max(0.01f, sc.x), Mathf.Max(0.01f, sc.y), Mathf.Max(0.01f, sc.z));
+                if (o.Src == _shinL || o.Src == _shinR) o.T.position = o.Src.position + o.Src.forward * 0.06f; // genouillère vers le genou
+            }
+            if (_helmet.gameObject.activeSelf)
+            {
+                // Le casque n'est visible que si la caméra n'est pas dans la tête (captures, vue extérieure)
+                bool away = _override;
+                _helmet.GetComponent<Renderer>().enabled = away;
+                _helmet.SetPositionAndRotation(headPos + headRot * new Vector3(0f, 0.04f, -0.04f), headRot);
+                _helmet.localScale = new Vector3(0.3f, 0.28f, 0.32f);
+            }
+            if (_cape.gameObject.activeSelf)
+            {
+                // La cape pend dans le dos et se soulève un peu quand on court
+                var capeRot = chestRot * Quaternion.Euler(8f + 28f * _moveAmount, 0f, 0f);
+                var top = neck + chestRot * new Vector3(0f, -0.05f, -0.12f);
+                _cape.SetPositionAndRotation(top + capeRot * new Vector3(0f, -0.5f, 0f), capeRot);
+                _cape.localScale = new Vector3(0.42f, 1.0f, 0.025f);
+                _capeTrim.SetPositionAndRotation(top + chestRot * new Vector3(0f, 0f, 0.02f), chestRot);
+                _capeTrim.localScale = new Vector3(0.44f, 0.05f, 0.08f);
+            }
         }
 
         void Arm(PhysicsHand hand, Vector3 shoulder, float side, Quaternion chestRot, Transform upper, Transform fore)

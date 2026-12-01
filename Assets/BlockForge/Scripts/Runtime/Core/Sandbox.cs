@@ -104,8 +104,7 @@ namespace BlockForge
                 if (sp == null) continue;
                 float a = i * 36f;
                 var p = home + Quaternion.Euler(0, a, 0) * Vector3.forward * Random.Range(3.5f, 7f);
-                int x = Mathf.FloorToInt(p.x), z = Mathf.FloorToInt(p.z);
-                RagdollEnemy.SpawnCharacter(sp, new Vector3(x + 0.5f, w.SurfaceY(x, z) + 0.05f, z + 0.5f), Random.Range(0f, 360f), home);
+                RagdollEnemy.SpawnCharacter(sp, w.FeetAt(p, c.y), Random.Range(0f, 360f), home);
             }
         }
 
@@ -113,18 +112,49 @@ namespace BlockForge
         public void SpawnCharacter(int index)
         {
             var rig = VRRig.Instance;
-            var w = VoxelWorld.Instance;
             var fwd = rig.Head.forward; fwd.y = 0; fwd = fwd.sqrMagnitude > 0.001f ? fwd.normalized : Vector3.forward;
-            var p = rig.Head.position + fwd * 3.5f;
-            int x = Mathf.Clamp(Mathf.FloorToInt(p.x), 1, VoxelWorld.SizeX - 2), z = Mathf.Clamp(Mathf.FloorToInt(p.z), 1, VoxelWorld.SizeZ - 2);
-            var feet = new Vector3(x + 0.5f, w.SurfaceY(x, z) + 0.05f, z + 0.5f);
-            float yaw = Quaternion.LookRotation(-fwd).eulerAngles.y;
+            var feet = VoxelWorld.Instance.FeetAt(rig.Head.position + fwd * 3.5f, rig.transform.position.y, 3);
+            SpawnCharacterAt(index, feet, Quaternion.LookRotation(-fwd).eulerAngles.y);
+        }
+
+        /// <summary>Personnage (ou monstre) posé exactement à cet endroit (pieds au sol).</summary>
+        public void SpawnCharacterAt(int index, Vector3 feet, float yaw)
+        {
             int n = CharacterSpec.All.Count;
             if (index < n) RagdollEnemy.SpawnCharacter(CharacterSpec.All[index], feet, yaw);
-            else RagdollEnemy.Spawn((EnemyKind)(index - n), feet, yaw);
+            else RagdollEnemy.Spawn((EnemyKind)Mathf.Clamp(index - n, 0, 2), feet, yaw);
             FX.Poof(feet + Vector3.up, Color.white, 25);
             Sfx.Play(Sfx.Pop, feet, 0.6f, 0.9f);
             Stats.ItemsSpawned++;
+        }
+
+        /// <summary>Fait apparaître ce que contient une case d'inventaire à l'endroit visé.</summary>
+        public void SpawnEntryAt(Entry e, Vector3 feet, float yaw)
+        {
+            switch (e.Type)
+            {
+                case EntryType.Character: SpawnCharacterAt(e.Index, feet, yaw); break;
+                case EntryType.Animal:
+                {
+                    var sp = Species.All[Mathf.Clamp(e.Index, 0, Species.All.Count - 1)];
+                    var pos = feet + (sp.Habitat == Habitat.Air ? Vector3.up * 1.2f : Vector3.zero);
+                    var a = Animal.Spawn(sp, pos);
+                    a.transform.rotation = Quaternion.Euler(0, yaw, 0);
+                    FX.Poof(pos + Vector3.up * 0.5f, Color.white, 15);
+                    Sfx.Play(Sfx.Pop, pos, 0.6f, 0.9f);
+                    Stats.ItemsSpawned++;
+                    break;
+                }
+                case EntryType.Item:
+                {
+                    var pos = feet + Vector3.up * 0.35f;
+                    ItemFactory.Spawn((ItemKind)e.Index, pos, Quaternion.Euler(0, yaw, 0));
+                    FX.Poof(pos, Color.white, 10);
+                    Sfx.Play(Sfx.Pop, pos, 0.5f, 1f);
+                    Stats.ItemsSpawned++;
+                    break;
+                }
+            }
         }
 
         public void SelectBlock(int index) => _blockIndex = Mathf.Clamp(index, 0, Blocks.Palette.Length - 1);
@@ -165,8 +195,8 @@ namespace BlockForge
             var w = VoxelWorld.Instance;
             var dir = Quaternion.Euler(0, Random.Range(0f, 360f), 0) * Vector3.forward;
             var p = rig.Head.position + dir * Random.Range(12f, 20f);
-            int x = Mathf.Clamp(Mathf.FloorToInt(p.x), 1, VoxelWorld.SizeX - 2), z = Mathf.Clamp(Mathf.FloorToInt(p.z), 1, VoxelWorld.SizeZ - 2);
-            var feet = new Vector3(x + 0.5f, w.SurfaceY(x, z) + 0.05f, z + 0.5f);
+            var feet = w.FeetAt(p, rig.transform.position.y, 3);
+            if (Mathf.Abs(feet.y - rig.transform.position.y) > 12f) return; // pas de place correcte : on réessaiera
             float yaw = Quaternion.LookRotation(-dir).eulerAngles.y;
             float r = Random.value;
             bool night = EnvironmentController.IsNight;
@@ -180,11 +210,12 @@ namespace BlockForge
         void Update()
         {
             AutoSpawn();
-            if (UI.GameMenu.IsOpen) return;
+            if (UI.GameMenu.AnyOpen) return;
             var L = XRInput.Left; var R = XRInput.Right;
             if (R.SecondaryDown)
             {
-                _blockIndex = (Mathf.Max(0, _blockIndex) + 1) % Blocks.Palette.Length;
+                // B : case suivante de la barre d'inventaire
+                Inventory.Select(Inventory.Selected + 1);
                 R.Haptic(0.2f, 0.03f);
                 Sfx.Play(Sfx.Pop, VRRig.Instance.RightHand.transform.position, 0.3f, 1.3f);
             }
@@ -212,10 +243,7 @@ namespace BlockForge
             else
             {
                 var kind = (EnemyKind)(SpawnIndex - ItemCount);
-                var p = rig.Head.position + fwd * 5f;
-                var w = VoxelWorld.Instance;
-                int x = Mathf.Clamp(Mathf.FloorToInt(p.x), 1, VoxelWorld.SizeX - 2), z = Mathf.Clamp(Mathf.FloorToInt(p.z), 1, VoxelWorld.SizeZ - 2);
-                var feet = new Vector3(x + 0.5f, w.SurfaceY(x, z) + 0.05f, z + 0.5f);
+                var feet = VoxelWorld.Instance.FeetAt(rig.Head.position + fwd * 5f, rig.transform.position.y, 3);
                 float yaw = Quaternion.LookRotation(-fwd).eulerAngles.y;
                 RagdollEnemy.Spawn(kind, feet, yaw);
                 FX.Poof(feet + Vector3.up, Color.white, 25);
@@ -242,7 +270,7 @@ namespace BlockForge
                 float r = sp.Temper == Temper.Hostile ? Random.Range(30f, 60f) : Random.Range(6f, 45f);
                 var p = c + Quaternion.Euler(0, Random.Range(0f, 360f), 0) * Vector3.forward * r;
                 int x = Mathf.Clamp(Mathf.FloorToInt(p.x), 2, VoxelWorld.SizeX - 3), z = Mathf.Clamp(Mathf.FloorToInt(p.z), 2, VoxelWorld.SizeZ - 3);
-                int y = w.SurfaceY(x, z);
+                int y = Mathf.RoundToInt(w.GroundNear(x, z, 999f));
                 var ground = w.Get(x, y - 1, z);
                 if (w.Get(x, y, z) == Block.Water) continue;
                 bool ok = sp.Biome == Biome.Any
@@ -253,7 +281,7 @@ namespace BlockForge
                 if (!ok) continue;
                 Animal.Spawn(sp, new Vector3(x + 0.5f, y + 0.05f, z + 0.5f));
                 placed++;
-                if (sp.Name == "Mouton" || sp.Name == "Vache" || sp.Name == "Poule") { Animal.Spawn(sp, new Vector3(x + 1.5f, y + 0.6f, z + 0.5f)); placed++; }
+                if (sp.Name == "Mouton" || sp.Name == "Vache" || sp.Name == "Poule") { Animal.Spawn(sp, w.FeetAt(new Vector3(x + 1.5f, 0, z + 0.5f), y)); placed++; }
             }
             for (int tries = 0, placed = 0; tries < water * 25 && placed < water; tries++)
             {
@@ -292,8 +320,7 @@ namespace BlockForge
             else
             {
                 var p = rig.Head.position + fwd * dist;
-                int x = Mathf.Clamp(Mathf.FloorToInt(p.x), 1, VoxelWorld.SizeX - 2), z = Mathf.Clamp(Mathf.FloorToInt(p.z), 1, VoxelWorld.SizeZ - 2);
-                pos = new Vector3(x + 0.5f, w.SurfaceY(x, z) + 0.05f, z + 0.5f);
+                pos = w.FeetAt(p, rig.transform.position.y, Mathf.Max(1, Mathf.CeilToInt(sp.Body.y + sp.LegHeight)));
             }
             var a = Animal.Spawn(sp, pos);
             a.transform.rotation = Quaternion.LookRotation(-fwd);
@@ -334,7 +361,7 @@ namespace BlockForge
             }
             var dp = spawn + forward * 4f + right * 2.5f;
             int dx = Mathf.FloorToInt(dp.x), dz = Mathf.FloorToInt(dp.z);
-            RagdollEnemy.Spawn(EnemyKind.Dummy, new Vector3(dx + 0.5f, VoxelWorld.Instance.SurfaceY(dx, dz) + 0.05f, dz + 0.5f), Quaternion.LookRotation(-forward).eulerAngles.y);
+            RagdollEnemy.Spawn(EnemyKind.Dummy, VoxelWorld.Instance.FeetAt(new Vector3(dx + 0.5f, 0, dz + 0.5f), spawn.y, 3), Quaternion.LookRotation(-forward).eulerAngles.y);
         }
     }
 }

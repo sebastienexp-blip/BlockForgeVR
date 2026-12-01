@@ -179,7 +179,7 @@ namespace BlockForge.UI
 
         void Update()
         {
-            bool active = GameMenu.IsOpen && !_hand.Busy;
+            bool active = GameMenu.AnyOpen && !_hand.Busy;
             if (!active)
             {
                 if (_line.enabled) { _line.enabled = false; _dot.gameObject.SetActive(false); }

@@ -86,13 +86,16 @@ namespace BlockForge.Player
             if (toEye.sqrMagnitude > 0.0001f) _panel.rotation = Quaternion.LookRotation(-toEye.normalized, Vector3.up);
 
             var b = Sandbox.SelectedBlock;
+            var cur = Inventory.Current;
+            bool blockSel = cur.Type == EntryType.Block;
+            if (_preview.gameObject.activeSelf != blockSel) _preview.gameObject.SetActive(blockSel);
             if (b != _shown) { _shown = b; _preview.sharedMesh = BlockMesh.Get(b); }
             _preview.transform.localRotation = Quaternion.Euler(20f, Time.time * 60f, 0f);
 
             var sb = Sandbox.Instance;
-            string txt = "Bloc : " + Blocks.Get(b).Name + "   [B]\n" +
+            string txt = "Main : " + cur.Name + "  (" + (Inventory.Selected + 1) + "/9)  [B]\n" +
                          "Créer : " + (sb != null ? sb.SpawnName : "-") + "   [Y] [X]\n" +
-                         "Vie " + Mathf.CeilToInt(rig.Health) + "   Vaincus " + (sb != null ? sb.Kills : 0) + "   [Menu]";
+                         "Vie " + Mathf.CeilToInt(rig.Health) + "   Armure " + Mathf.RoundToInt(Inventory.ArmorPoints) + "   Vaincus " + (sb != null ? sb.Kills : 0) + "   [Menu] [Inv: clic droit]";
             if (Settings.ShowFps) txt += "    " + Mathf.RoundToInt(UI.FpsCounter.Fps) + " i/s";
             if (Settings.Invincible) txt += "  (invincible)";
             if (txt != _last) { _last = txt; _text.text = txt; }

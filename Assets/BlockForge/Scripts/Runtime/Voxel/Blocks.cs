@@ -60,6 +60,19 @@ namespace BlockForge.Voxel
 
         public static bool IsTransparent(Block b) => Solid(b) && Get(b).Transparent;
 
+        static bool[] _leaves;
+        /// <summary>Feuillage (on n'y fait jamais apparaître de créature : elle tomberait de l'arbre).</summary>
+        public static bool IsLeaves(Block b)
+        {
+            if (_leaves == null)
+            {
+                EnsureBuilt();
+                _leaves = new bool[256];
+                for (int i = 0; i < Table.Count && i < 256; i++) _leaves[i] = Table[i].Name != null && Table[i].Name.StartsWith("Feuilles");
+            }
+            return _leaves[(int)b & 255];
+        }
+
         public static List<Block> InCategory(string cat)
         {
             var l = new List<Block>();

@@ -215,7 +215,7 @@ namespace BlockForge.Items
             if (part != null && part.Owner != null)
             {
                 if (_hostile && part.Owner.IsHostile) { Destroy(gameObject); return; } // pas de tir ami
-                part.Owner.TakeHit(part, (_damage > 0 ? _damage * speed / 30f : speed * 1.6f) * Settings.WeaponDamage, false, c.relativeVelocity, contact.point);
+                part.Owner.TakeHit(part, (_damage > 0 ? _damage * speed / 30f : speed * 1.6f) * Settings.WeaponDamage, false, Vector3.zero, contact.point);
                 Stick(part.Body, contact.point);
                 Sfx.Play(Sfx.Slash, contact.point, 0.8f, 1.3f);
                 return;

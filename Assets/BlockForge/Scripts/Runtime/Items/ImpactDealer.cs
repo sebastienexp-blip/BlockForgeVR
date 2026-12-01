@@ -63,9 +63,21 @@ namespace BlockForge.Items
             {
                 if (!Ready(part.Owner, 0.18f)) return;
                 bool sharp = Sharp.Contains(contact.thisCollider);
-                float dmg = eff * DamagePerSpeed * mult * Settings.WeaponDamage;
-                part.Owner.TakeHit(part, dmg, Settings.Dismember && sharp && speed > 3.5f && wielded, c.relativeVelocity, contact.point);
-                if (sharp) Sfx.Play(Sfx.Slash, contact.point, 0.8f, Random.Range(0.9f, 1.2f));
+                // Coup réaliste : ce qui compte, c'est la vitesse du point qui frappe (bout de la lame, tête du marteau),
+                // surtout la part dirigée vers la cible, et le poids de l'arme
+                var body = _rb != null ? _rb : (Hand != null ? Hand.Body : null);
+                var pv = body != null ? body.GetPointVelocity(contact.point) - part.Body.GetPointVelocity(contact.point) : -c.relativeVelocity;
+                float along = Mathf.Abs(Vector3.Dot(pv, contact.normal));
+                float hitSpeed = Mathf.Max(along, pv.magnitude * 0.55f);
+                float massK = body != null ? Mathf.Lerp(0.8f, 1.35f, Mathf.InverseLerp(0.5f, 6f, body.mass)) : 1f;
+                float eff2 = Mathf.Max(0f, hitSpeed - MinSpeed * 0.5f);
+                float dmg = eff2 * DamagePerSpeed * mult * massK * Settings.WeaponDamage;
+                if (dmg <= 0.5f) return;
+                float weaponMass = body != null ? Mathf.Min(body.mass, 8f) : 1.5f;
+                part.Owner.TakeHit(part, dmg, Settings.Dismember && sharp && hitSpeed > 3.5f && wielded, pv * weaponMass, contact.point);
+                if (sharp) Sfx.Play(Sfx.Slash, contact.point, Mathf.Clamp(0.4f + dmg / 40f, 0.4f, 1f), Random.Range(0.9f, 1.2f));
+                else Sfx.Play(Sfx.Hit, contact.point, Mathf.Clamp(0.3f + dmg / 35f, 0.3f, 1f), Random.Range(0.7f, 0.95f) / Mathf.Sqrt(massK));
+                HapticFeedback(Mathf.Clamp01(dmg / 30f) + 0.2f);
                 return;
             }
 
@@ -93,11 +105,12 @@ namespace BlockForge.Items
 
         void HapticFeedback(float k)
         {
-            if (Hand != null) { Hand.Ctrl.Haptic(0.2f + k * 0.8f, 0.04f + k * 0.06f); return; }
+            k = Mathf.Clamp01(k);
+            if (Hand != null) { Hand.Ctrl.Haptic(0.25f + k * 0.75f, 0.05f + k * 0.1f); return; }
             if (_grab == null || _grab.Holders == 0 || VRRig.Instance == null) return;
             var rig = VRRig.Instance;
-            if (rig.LeftHand.Held == _rb) rig.LeftHand.Ctrl.Haptic(0.2f + k * 0.8f, 0.05f + k * 0.07f);
-            if (rig.RightHand.Held == _rb) rig.RightHand.Ctrl.Haptic(0.2f + k * 0.8f, 0.05f + k * 0.07f);
+            if (rig.LeftHand.Held == _rb) rig.LeftHand.Ctrl.Haptic(0.25f + k * 0.75f, 0.06f + k * 0.12f);
+            if (rig.RightHand.Held == _rb) rig.RightHand.Ctrl.Haptic(0.25f + k * 0.75f, 0.06f + k * 0.12f);
         }
     }
 }

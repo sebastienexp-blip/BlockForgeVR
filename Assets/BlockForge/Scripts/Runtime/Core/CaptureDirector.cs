@@ -121,8 +121,19 @@ namespace BlockForge
             for (int i = 0; i < 10; i++) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(6f, 0f, 0f); yield return null; }
             yield return Shot("5_menu_options.png", null);
 
-            // 6) Coucher de soleil
+            // 5b) Inventaire : silhouette équipée, catalogue des personnages
             GameMenu.Instance.Toggle();
+            foreach (var nm in new[] { "Casque de fer", "Plastron de fer", "Jambières de fer", "Bottes de fer", "Cape rouge" })
+            {
+                int ai = Inventory.Armor.FindIndex(a => a.Name == nm);
+                if (ai >= 0 && Inventory.Equipped[(int)Inventory.Armor[ai].Slot] != ai) Inventory.Equip(ai);
+            }
+            InventoryMenu.Instance.Toggle();
+            for (int i = 0; i < 10; i++) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(8f, 0f, 0f); yield return null; }
+            yield return Shot("5b_inventaire.png", null);
+            InventoryMenu.Instance.Toggle();
+
+            // 6) Coucher de soleil
             Settings.TimeOfDay = 18.6f; Settings.Notify();
             head.localPosition = headLocal; head.localRotation = Quaternion.Euler(4f, 160f, 0f);
             yield return null; yield return null;

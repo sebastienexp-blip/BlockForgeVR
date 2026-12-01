@@ -27,7 +27,8 @@ namespace BlockForge.Enemies
         bool _attackHitDone;
         Color _poofColor;
 
-        void Awake() => All.Add(this);
+        public float SpawnTime { get; private set; }
+        void Awake() { All.Add(this); SpawnTime = Time.time; }
         void OnDestroy() => All.Remove(this);
 
         /// <summary>Élimine l'ennemi (menu).</summary>
@@ -480,7 +481,8 @@ namespace BlockForge.Enemies
                 }
                 p.TargetRotKnown = true;
                 if (!drive) continue;
-                float k = _strength * p.Muscle;
+                p.Flinch = Mathf.MoveTowards(p.Flinch, 0f, dt * 2.2f);
+                float k = _strength * p.Muscle * (1f - p.Flinch * 0.92f);
                 if (held && (p.Body == ha || p.Body == hb)) k *= 0.3f;
                 if (k <= 0.002f) continue;
                 float kk = Mathf.Clamp01(k) * 0.8f;
@@ -508,14 +510,36 @@ namespace BlockForge.Enemies
         }
 
         // ───────────────────────── Dégâts ─────────────────────────
-        public void TakeHit(RagdollPart part, float damage, bool sever, Vector3 relVel, Vector3 point)
+        /// <summary>
+        /// Coup reçu. momentum = vitesse du point d'impact × masse de l'arme : il pousse le membre touché (qui « lâche »
+        /// un instant, comme un vrai coup encaissé), fait reculer le corps, et un gros coup le met à terre.
+        /// </summary>
+        public void TakeHit(RagdollPart part, float damage, bool sever, Vector3 momentum, Vector3 point)
         {
             if (damage <= 0f) return;
             if (part.Detached) { FX.Poof(point, _poofColor, 4); return; }
             if (part.IsHead) damage *= 1.6f;
-            FX.Hit(point, _poofColor, Mathf.Clamp((int)(damage / 4f), 3, 14));
+            FX.Hit(point, _poofColor, Mathf.Clamp((int)(damage / 3f), 4, 22));
+            float s3 = _scale * _scale * _scale;
+            // Le membre touché perd ses muscles un court instant (la tête part en arrière, le bras est rejeté…)
+            part.Flinch = Mathf.Clamp01(part.Flinch + damage / 22f);
+            if (part.Parent != null) part.Parent.Flinch = Mathf.Clamp01(part.Parent.Flinch + damage / 45f);
+            if (part.IsHead) _chest.Flinch = Mathf.Clamp01(_chest.Flinch + damage / 40f);
+            // Poussée physique (en plus du choc des collisions) : la masse et la vitesse de l'arme comptent
+            var push = Vector3.ClampMagnitude(momentum * 0.45f, 45f * s3);
+            if (push.sqrMagnitude < 0.01f) push = (part.transform.position - point).normalized * damage * 0.2f;
+            part.Body.AddForceAtPosition(push, point, ForceMode.Impulse);
+            var flat = new Vector3(push.x, 0f, push.z);
+            _chest.Body.AddForce(flat * 0.35f, ForceMode.Impulse);
+            _pelvis.Body.AddForce(flat * 0.2f, ForceMode.Impulse);
+            // Recul : le personnage est repoussé d'un pas dans la direction du coup
+            if (Kind != EnemyKind.Dummy) _rootPos += Vector3.ClampMagnitude(flat / Mathf.Max(1f, _totalMass) * 0.6f, 0.45f * _scale);
             if (sever && part.CanSever && !part.Detached && damage > 9f) Sever(part);
-            ApplyDamage(damage, damage > 16f ? Mathf.Clamp(damage / 40f, 0.4f, 1.6f) : 0f);
+            float knock = push.magnitude / Mathf.Max(1f, _totalMass) * 10f; // ~vitesse donnée au corps
+            float stun = damage > 16f ? Mathf.Clamp(damage / 40f, 0.4f, 1.6f) : 0f;
+            if (knock > 2.8f || (part.IsHead && damage > 28f)) stun = Mathf.Max(stun, 1.1f); // mis à terre
+            ApplyDamage(damage, stun);
+            if (Alive && damage > 10f && Time.time > _nextGroan - 2.5f) { Sfx.Play(Sfx.Hurt, _head.transform.position, Mathf.Clamp(damage / 40f, 0.3f, 0.9f), _scale > 1.2f ? 0.5f : Random.Range(0.75f, 1f)); _nextGroan = Time.time + 2f; }
         }
 
         public void TakeDamage(float damage, RagdollPart part, bool explosive)
@@ -612,7 +636,7 @@ namespace BlockForge.Enemies
         public RagdollPart Parent;
         public Vector3 BindCenter, BindPivot, TargetPos;
         public Quaternion TargetLocal = Quaternion.identity, TargetRot = Quaternion.identity;
-        public float Muscle = 1f;
+        public float Muscle = 1f, Flinch;
         public bool ChainOk, TargetRotKnown;
         public float LastPlayerHit = -10f;
         float _nextSelfHit;
@@ -627,6 +651,7 @@ namespace BlockForge.Enemies
             if (Owner == null || !Owner.Alive) return;
             float speed = c.relativeVelocity.magnitude;
             if (speed < 7f || Time.time < _nextSelfHit) return;
+            if (Time.time - Owner.SpawnTime < 3f) return; // pas de dégâts à l'apparition
             // Les impacts avec une arme sont gérés par l'arme (ImpactDealer)
             if (c.collider.GetComponentInParent<Items.ImpactDealer>() != null) return;
             _nextSelfHit = Time.time + 0.3f;

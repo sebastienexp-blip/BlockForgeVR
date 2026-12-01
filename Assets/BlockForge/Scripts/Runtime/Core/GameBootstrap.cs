@@ -55,11 +55,13 @@ namespace BlockForge
             ComfortVignette.Attach(rig);
             Holsters.Create(rig);
             var sandbox = Sandbox.Create();
+            Inventory.Load();
             sandbox.BuildArmory(spawn, Vector3.forward);
             sandbox.SpawnAnimals(40);
             sandbox.SpawnVillagers();
             var sign = HelpSign(spawn + new Vector3(-2.2f, 0f, 2.2f), world);
             UI.GameMenu.Create();
+            UI.InventoryMenu.Create();
             EnvironmentController.Create(sun, sky, sign);
             CaptureDirector.TryStart();
         }
