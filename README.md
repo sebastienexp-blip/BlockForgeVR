@@ -36,10 +36,13 @@ Le poignet gauche affiche le bloc choisi, l'objet à créer, la vie et le nombre
 
 ## Construire l'APK (sans PC)
 
-1. Onglet **Actions** → **Build APK Quest** → **Run workflow**.
-2. Au bout de 20 à 40 min, l'APK est dans la release **apk-quest** (`BlockForgeVR.apk`).
+La compilation passe par le dépôt **SpinArena**, qui contient déjà la licence Unity :
+1. https://github.com/sebastienexp-blip/SpinArena/actions → **BlockForge VR — APK Quest** → **Run workflow**.
+2. Au bout d'environ 20 min, l'APK est ici :
+   https://github.com/sebastienexp-blip/SpinArena/releases/download/blockforge-quest/BlockForgeVR.apk
 
-Secrets nécessaires (Settings → Secrets and variables → Actions) : `UNITY_LICENSE`, `UNITY_EMAIL`, `UNITY_PASSWORD`.
+(Le fichier `.github/workflows/build.yml` de ce dépôt fonctionne aussi si on y ajoute les secrets
+`UNITY_LICENSE`, `UNITY_EMAIL`, `UNITY_PASSWORD`.)
 
 ## Installer sur le Quest 3
 
