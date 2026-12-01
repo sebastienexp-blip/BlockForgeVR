@@ -253,27 +253,29 @@ namespace BlockForge
             {
                 foreach (var en in RagdollEnemy.All.ToArray()) if (en != null && en.IsHostile) Destroy(en.gameObject);
                 var vc = vw.VillageCenter;
-                rig.TeleportTo(new Vector3(vc.x + 0.5f, vc.y + 0.05f, vc.z - 16.5f), Quaternion.identity);
+                rig.TeleportTo(Ground(new Vector3(vc.x + 0.5f, 0, vc.z - 17.5f)), Quaternion.identity);
                 Sandbox.Instance.SpawnVillagers();
                 RagdollEnemy.Peaceful = true;
-                for (float t = 0; t < 2.5f; t += Time.deltaTime) { head.localPosition = headLocal + Vector3.up * 8f; head.localRotation = Quaternion.Euler(28f, 0f, 0f); yield return null; }
+                float camY = vc.y + 9f - rig.transform.position.y;
+                for (float t = 0; t < 2.5f; t += Time.deltaTime) { head.localPosition = new Vector3(0, camY, 0); head.localRotation = Quaternion.Euler(26f, 0f, 0f); yield return null; }
                 yield return Shot("16_village.png", null);
             }
 
-            // 17) Galerie de personnages
-            rig.Respawn();
+            // 17) Galerie de personnages (sur la place plate du village si possible)
+            var gc = vw.HasVillage ? new Vector3(vw.VillageCenter.x + 0.5f, vw.VillageCenter.y + 0.05f, vw.VillageCenter.z - 7.5f) : vw.SpawnPoint();
+            foreach (var en in RagdollEnemy.All.ToArray()) if (en != null) Destroy(en.gameObject);
+            rig.TeleportTo(Ground(gc), Quaternion.Euler(0, 180f, 0));
             yield return null;
-            rig.TeleportTo(rig.transform.position, Quaternion.Euler(0, 180f, 0));
-            var gc = rig.transform.position;
+            gc = rig.transform.position;
             string[] gal = { "Chevalier", "Archère", "Roi", "Garde du village", "Forgeron", "Fermier", "Bibliothécaire", "Pêcheur", "Bandit", "Pirate", "Squelette archer", "Mage noir" };
             var gal3 = new List<RagdollEnemy>();
             for (int i = 0; i < gal.Length; i++)
             {
-                var pos = gc + new Vector3(5.5f - i, 0, -4.5f - (i % 2) * 1.2f);
+                var pos = gc + new Vector3(5.5f - i, 0, -3.5f - (i % 2) * 1.2f);
                 gal3.Add(RagdollEnemy.SpawnCharacter(CharacterSpec.Find(gal[i]), Ground(pos), 0f));
             }
             RagdollEnemy.Peaceful = true;
-            for (float t = 0; t < 1.2f; t += Time.deltaTime) { head.localPosition = headLocal + Vector3.up * 0.3f; head.localRotation = Quaternion.Euler(8f, 0f, 0f); yield return null; }
+            for (float t = 0; t < 1.5f; t += Time.deltaTime) { head.localPosition = headLocal + Vector3.up * 0.4f; head.localRotation = Quaternion.Euler(10f, 0f, 0f); yield return null; }
             yield return Shot("17_personnages.png", null);
             foreach (var g3 in gal3) if (g3 != null) Destroy(g3.gameObject);
             RagdollEnemy.Peaceful = false;
