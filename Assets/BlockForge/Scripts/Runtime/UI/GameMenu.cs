@@ -493,7 +493,7 @@ namespace BlockForge.UI
                 "Joystick D : tourner   A : sauter\n" +
                 "Grip : attraper / grimper\n" +
                 "Gâchette main vide :\n  D = poser, G = retirer\n" +
-                "B : bloc suivant\n" +
+                "B : case suivante de la barre\nClic joystick droit : inventaire\n" +
                 "Y : choisir objet   X : créer\n" +
                 "Gâchette en tenant : utiliser\n" +
                 "Menu (G) : ce menu",

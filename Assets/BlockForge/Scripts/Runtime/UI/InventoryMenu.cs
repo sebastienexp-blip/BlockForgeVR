@@ -199,7 +199,7 @@ namespace BlockForge.UI
                 VRUI.Label(_root, (_page + 1) + " / " + pages, new Vector2(0.13f, -0.215f), 0.0034f, VRUI.TextDim, TextAnchor.MiddleCenter);
                 VRUI.Button(_root, "Page >", new Vector2(0.26f, -0.215f), new Vector2(0.11f, 0.04f), () => { _page++; Rebuild(); }, _page < pages - 1 ? VRUI.Btn : VRUI.Panel, 0.0032f);
             }
-            VRUI.Label(_root, count + (_cat == 4 ? " pièces" : " éléments"), new Vector2(0.45f, -0.215f), 0.0028f, VRUI.TextDim, TextAnchor.MiddleCenter);
+            VRUI.Label(_root, count + (_cat == 4 ? " pièces" : " éléments"), new Vector2(0.47f, -0.205f), 0.0028f, VRUI.TextDim, TextAnchor.MiddleCenter);
         }
 
         // ── Barre rapide ──
@@ -218,7 +218,7 @@ namespace BlockForge.UI
                 b.Text.transform.localPosition = new Vector3(0, -0.036f, -2f * VRUI.Z);
                 if (e.Type == EntryType.Block) AddBlockPreview(b.transform, pal[Mathf.Clamp(e.Index, 0, pal.Length - 1)], new Vector3(0, 0.008f, -0.025f), 0.036f);
             }
-            VRUI.Button(_root, "Vider la case choisie", new Vector2(-0.43f, -0.255f), new Vector2(0.2f, 0.034f),
+            VRUI.Button(_root, "Vider la case choisie", new Vector2(0.47f, -0.246f), new Vector2(0.2f, 0.024f),
                 () => { Inventory.Put(Inventory.Selected, Entry.Empty); Rebuild(); }, VRUI.Danger, 0.0026f);
         }
 

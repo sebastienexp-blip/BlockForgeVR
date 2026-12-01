@@ -219,8 +219,8 @@ namespace BlockForge.Player
                 // Le casque n'est visible que si la caméra n'est pas dans la tête (captures, vue extérieure)
                 bool away = _override;
                 _helmet.GetComponent<Renderer>().enabled = away;
-                _helmet.SetPositionAndRotation(headPos + headRot * new Vector3(0f, 0.04f, -0.04f), headRot);
-                _helmet.localScale = new Vector3(0.3f, 0.28f, 0.32f);
+                _helmet.SetPositionAndRotation(headPos + headRot * new Vector3(0f, 0.03f, -0.07f), headRot);
+                _helmet.localScale = new Vector3(0.26f, 0.24f, 0.28f);
             }
             if (_cape.gameObject.activeSelf)
             {

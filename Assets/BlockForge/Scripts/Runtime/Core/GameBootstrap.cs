@@ -98,7 +98,7 @@ namespace BlockForge
                 "Grip : attraper / grimper partout\n" +
                 "Gâchette (main vide) :\n" +
                 "  droite = poser   gauche = retirer\n" +
-                "B : changer de bloc\n" +
+                "B : case suivante   Clic joystick D : inventaire\n" +
                 "Y : choisir objet/ennemi   X : créer\n" +
                 "Gâchette en tenant : utiliser (TNT…)\n" +
                 "Frappe les blocs pour les casser !\n" +
