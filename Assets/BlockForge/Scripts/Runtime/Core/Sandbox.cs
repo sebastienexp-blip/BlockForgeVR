@@ -174,10 +174,13 @@ namespace BlockForge
         public void RebuildStart()
         {
             var spawn = VoxelWorld.Instance.SpawnPoint();
-            BuildArmory(spawn, Vector3.forward);
-            SpawnAnimals(40);
+            BuildArmory(spawn, VoxelWorld.Instance.SpawnForward);
+            SpawnAnimals(AnimalsForMap);
             SpawnVillagers();
         }
+
+        /// <summary>Animaux au démarrage : beaucoup en monde ouvert, quelques-uns autour de la tour, aucun dans l'arène.</summary>
+        public static int AnimalsForMap { get { int m = VoxelWorld.Instance != null ? VoxelWorld.Instance.CurrentMap : 0; return m == 0 ? 40 : m == 2 ? 12 : 0; } }
 
         float _nextAutoSpawn = 20f;
 

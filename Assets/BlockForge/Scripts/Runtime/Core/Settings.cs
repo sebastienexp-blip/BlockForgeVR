@@ -77,6 +77,9 @@ namespace BlockForge
         public static float AmbienceVolume = 0.5f;
 
         // ── Monde
+        public static int MapType;                 // 0 monde, 1 arène romaine, 2 tour du ciel
+        public static bool ArenaIndestructible = true, TowerCheckpoints = true;
+        public static readonly string[] MapNames = { "Monde ouvert", "Arène romaine", "Tour du ciel (300 blocs)" };
         public static int WorldType;               // 0 normal, 1 plat, 2 montagnes, 3 désert, 4 forêt
 
         public static readonly string[] DifficultyNames = { "Facile", "Normal", "Difficile", "Cauchemar" };
@@ -112,7 +115,7 @@ namespace BlockForge
             TimeOfDay = F("tod", TimeOfDay); Msaa = I("msaa", Msaa); ShowFps = B("fps", ShowFps);
             ShowWrist = B("wrist", ShowWrist); ShowSign = B("sign", ShowSign);
             MasterVolume = F("vol", MasterVolume); SfxVolume = F("sfx", SfxVolume); AmbienceVolume = F("amb", AmbienceVolume);
-            WorldType = I("wtype", WorldType);
+            WorldType = I("wtype", WorldType); MapType = I("map", MapType); ArenaIndestructible = B("arenaprot", ArenaIndestructible); TowerCheckpoints = B("towercp", TowerCheckpoints);
             Weather = I("weather", Weather); WeatherAuto = B("wauto", WeatherAuto); WeatherIntensity = F("wint", WeatherIntensity); Clouds = B("clouds", Clouds);
         }
 
@@ -128,7 +131,7 @@ namespace BlockForge
             SF("laser", LaserRange); SB("ghost", ShowGhost); SB("lbreak", LaserBreak); SF("mine", MiningPower); SB("bfx", BreakEffects);
             SF("rscale", RenderScale); SI("shadows", Shadows); SF("fog", FogDistance); SF("parts", Particles); SB("daycyc", DayCycle);
             SF("daymin", DayMinutes); SF("tod", TimeOfDay); SI("msaa", Msaa); SB("fps", ShowFps); SB("wrist", ShowWrist); SB("sign", ShowSign);
-            SF("vol", MasterVolume); SF("sfx", SfxVolume); SF("amb", AmbienceVolume); SI("wtype", WorldType);
+            SF("vol", MasterVolume); SF("sfx", SfxVolume); SF("amb", AmbienceVolume); SI("wtype", WorldType); SI("map", MapType); SB("arenaprot", ArenaIndestructible); SB("towercp", TowerCheckpoints);
             SI("weather", Weather); SB("wauto", WeatherAuto); SF("wint", WeatherIntensity); SB("clouds", Clouds);
             PlayerPrefs.Save();
         }

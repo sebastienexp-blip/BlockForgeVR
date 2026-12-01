@@ -308,6 +308,35 @@ namespace BlockForge
             for (float t = 0; t < 3f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(20f, 0f, 0f); yield return null; }
             yield return Shot("11_nuit_torches.png", null);
 
+            // 18) Map « Arène romaine »
+            Settings.TimeOfDay = 14f; Settings.Notify();
+            Settings.MapType = 1;
+            VoxelWorld.Instance.Regenerate(); Sandbox.Instance.ClearSpawned(); rig.Respawn(); Sandbox.Instance.RebuildStart();
+            yield return null;
+            int mcx = VoxelWorld.SizeX / 2, mcz = VoxelWorld.SizeZ / 2;
+            rig.TeleportTo(new Vector3(mcx + 0.5f, ArenaBuilder.Ground + 1f, mcz - 58f), Quaternion.identity);
+            for (float t = 0; t < 1.5f; t += Time.deltaTime) { head.localPosition = new Vector3(0, 34f, 0); head.localRotation = Quaternion.Euler(28f, 0f, 0f); yield return null; }
+            yield return Shot("18_arene.png", null);
+            rig.Respawn();
+            for (float t = 0; t < 1.2f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(-6f, 90f, 0f); yield return null; }
+            yield return Shot("18b_arene_piste.png", null);
+
+            // 19) Map « Tour du ciel » : du pied de la tour, puis depuis le sommet (l'espace)
+            Settings.TimeOfDay = 12f; Settings.Notify();
+            Settings.MapType = 2;
+            VoxelWorld.Instance.Regenerate(); Sandbox.Instance.ClearSpawned(); rig.Respawn(); Sandbox.Instance.RebuildStart();
+            yield return null; yield return null;
+            for (float t = 0; t < 1.5f; t += Time.deltaTime) { head.localPosition = headLocal + new Vector3(0, 0, -6f); head.localRotation = Quaternion.Euler(-38f, 0f, 0f); yield return null; }
+            yield return Shot("19_tour.png", null);
+            if (TowerCourse.Instance != null)
+            {
+                rig.TeleportTo(TowerCourse.Instance.SummitPosition + Vector3.up * 0.1f, Quaternion.identity);
+                for (float t = 0; t < 2f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(-12f, 32f, 0f); yield return null; }
+                yield return Shot("19b_tour_espace.png", null);
+                for (float t = 0; t < 0.5f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(60f, 200f, 0f); yield return null; }
+                yield return Shot("19c_tour_vue_en_bas.png", null);
+            }
+
             yield return new WaitForSeconds(0.5f);
             Application.Quit();
         }

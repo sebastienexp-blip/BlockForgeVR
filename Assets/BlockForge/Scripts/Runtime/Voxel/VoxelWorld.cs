@@ -23,7 +23,17 @@ namespace BlockForge.Voxel
         public event Action<Vector3Int, Block> BlockBroken;
 
         byte[] _blocks;
+        byte[] _prot;            // blocs d'origine protégés (arène indestructible)
         Chunk[,] _chunks;
+        /// <summary>Map chargée : 0 monde ouvert, 1 arène romaine, 2 tour du ciel.</summary>
+        public int CurrentMap { get; private set; }
+        public static event Action WorldReady;
+
+        /// <summary>Bloc indestructible (arène romaine avec l'option activée).</summary>
+        public bool IsProtected(Vector3Int p) => CurrentMap == 1 && Settings.ArenaIndestructible && InBounds(p.x, p.y, p.z) && _prot[Idx(p.x, p.y, p.z)] != 0;
+
+        /// <summary>Après génération : tout ce qui existe devient protégé.</summary>
+        void ProtectAll() { for (int i = 0; i < _blocks.Length; i++) _prot[i] = (byte)(_blocks[i] != 0 && _blocks[i] != (byte)Block.Water ? 1 : 0); }
         Material _mat;
         bool _changedSinceSave;
 
@@ -42,6 +52,7 @@ namespace BlockForge.Voxel
             Instance = w;
             w._mat = Mats.Voxel(TextureAtlas.Build());
             w._blocks = new byte[SizeX * Height * SizeZ];
+            w._prot = new byte[SizeX * Height * SizeZ];
             w._chunks = new Chunk[ChunksX, ChunksZ];
             for (int cx = 0; cx < ChunksX; cx++)
                 for (int cz = 0; cz < ChunksZ; cz++)
@@ -57,6 +68,7 @@ namespace BlockForge.Voxel
                 }
             if (!w.Load()) w.Generate(UnityEngine.Random.Range(1, 999999));
             w.RebuildAll();
+            WorldReady?.Invoke();
             return w;
         }
 
@@ -87,6 +99,7 @@ namespace BlockForge.Voxel
             int i = Idx(x, y, z);
             if (_blocks[i] == (byte)b) return false;
             _blocks[i] = (byte)b;
+            _prot[i] = 0;
             _changedSinceSave = true;
             int cx = x / ChunkSize, cz = z / ChunkSize;
             MarkDirty(cx, cz);
@@ -147,9 +160,14 @@ namespace BlockForge.Voxel
             return new Vector3(x + 0.5f, GroundNear(x, z, refY, headroom) + 0.02f, z + 0.5f);
         }
 
+        /// <summary>Direction dans laquelle le joueur regarde en apparaissant.</summary>
+        public Vector3 SpawnForward => CurrentMap == 1 ? Vector3.right : Vector3.forward;
+
         public Vector3 SpawnPoint()
         {
             int x = SizeX / 2, z = SizeZ / 2;
+            if (CurrentMap == 1) x = SizeX / 2 - 18;      // dans l'arène, près de la grande porte, face au centre
+            if (CurrentMap == 2) z = SizeZ / 2 - 9;       // au pied de la tour
             return new Vector3(x + 0.5f, SurfaceY(x, z) + 0.05f, z + 0.5f);
         }
 
@@ -185,7 +203,7 @@ namespace BlockForge.Voxel
             var b = Get(p);
             if (!Blocks.Solid(b) || amount <= 0f) return false;
             var info = Blocks.Get(b);
-            if (float.IsInfinity(info.Hardness)) { FX.Sparks(Center(p), 4); return false; }
+            if (float.IsInfinity(info.Hardness) || IsProtected(p)) { FX.Sparks(Center(p), 4); return false; }
             if (b == Block.Tnt) { Set(p, Block.Air); Explosion.Detonate(Center(p), 4.2f, 1f); return true; }
 
             if (!_cracks.TryGetValue(p, out var cr))
@@ -221,6 +239,7 @@ namespace BlockForge.Voxel
         {
             var b = Get(p);
             if (!Blocks.Solid(b) || b == Block.Bedrock) return;
+            if (IsProtected(p)) { if (effects) FX.Sparks(Center(p), 6); return; }
             Set(p, WaterNeighbour(p) ? Block.Water : Block.Air);
             Stats.BlocksBroken++;
             if (effects)
@@ -266,7 +285,7 @@ namespace BlockForge.Voxel
                         float d = new Vector3(x, y, z).magnitude + UnityEngine.Random.Range(-0.4f, 0.4f);
                         if (d > radius) continue;
                         var b = Get(p);
-                        if (!Blocks.Solid(b) || b == Block.Bedrock) continue;
+                        if (!Blocks.Solid(b) || b == Block.Bedrock || IsProtected(p)) continue;
                         if (b == Block.Obsidian && d > radius * 0.4f) continue;
                         if (b == Block.Tnt) { _pendingTnt.Add((p, Time.time + UnityEngine.Random.Range(0.25f, 0.6f))); continue; }
                         Set(p, Block.Air);
@@ -309,6 +328,40 @@ namespace BlockForge.Voxel
         {
             Seed = seed;
             Array.Clear(_blocks, 0, _blocks.Length);
+            Array.Clear(_prot, 0, _prot.Length);
+            CurrentMap = Mathf.Clamp(Settings.MapType, 0, 2);
+            HasVillage = false;
+            if (CurrentMap == 1) { ArenaBuilder.Build(this, seed); ProtectAll(); return; }
+            if (CurrentMap == 2) { TowerIsland(seed); return; }
+            GenerateOpenWorld(seed);
+        }
+
+        /// <summary>Île plate et herbeuse autour de la Tour du ciel (la tour elle-même est construite à part).</summary>
+        void TowerIsland(int seed)
+        {
+            var rng = new System.Random(seed);
+            for (int x = 0; x < SizeX; x++)
+                for (int z = 0; z < SizeZ; z++)
+                {
+                    float n = Mathf.PerlinNoise(x * 0.05f + seed % 100, z * 0.05f);
+                    int h = 20 + (Vector2.Distance(new Vector2(x, z), new Vector2(SizeX / 2f, SizeZ / 2f)) > 24f ? Mathf.RoundToInt((n - 0.5f) * 4f) : 0);
+                    for (int y = 0; y <= h; y++)
+                        _blocks[Idx(x, y, z)] = (byte)(y == 0 ? Block.Bedrock : y < h - 3 ? Block.Stone : y < h ? Block.Dirt : Block.Grass);
+                }
+            var oakLog = Blocks.Find("Bois de chêne"); var oakLeaves = Blocks.Find("Feuilles de chêne");
+            bBirchLog = Blocks.Find("Bois de bouleau"); bBirchLeaves = Blocks.Find("Feuilles de bouleau");
+            for (int i = 0; i < 40; i++)
+            {
+                int x = rng.Next(6, SizeX - 6), z = rng.Next(6, SizeZ - 6);
+                if (Vector2.Distance(new Vector2(x, z), new Vector2(SizeX / 2f, SizeZ / 2f)) < 18f) continue;
+                int h = SurfaceY(x, z);
+                if (rng.NextDouble() < 0.5) Tree(x, h, z, 4 + rng.Next(3), rng, oakLog, oakLeaves);
+                else Tree(x, h, z, 5 + rng.Next(3), rng, bBirchLog, bBirchLeaves);
+            }
+        }
+
+        void GenerateOpenWorld(int seed)
+        {
             var rng = new System.Random(seed);
             float ox = rng.Next(-10000, 10000), oz = rng.Next(-10000, 10000);
             float mx = rng.Next(-10000, 10000), mz = rng.Next(-10000, 10000);
@@ -508,7 +561,8 @@ namespace BlockForge.Voxel
             Generate(UnityEngine.Random.Range(1, 999999));
             foreach (var c in _chunks) c.Dirty = true;
             RebuildAll();
-            Save();
+            Save(true);
+            WorldReady?.Invoke();
         }
 
         // ───────────────────────── Sauvegarde ─────────────────────────
@@ -520,10 +574,11 @@ namespace BlockForge.Voxel
                 using (var fs = File.Create(SavePath))
                 using (var bw = new BinaryWriter(fs))
                 {
-                    bw.Write(0x32574642); // « BFW2 »
+                    bw.Write(0x33574642); // « BFW3 »
                     bw.Write(SizeX); bw.Write(Height); bw.Write(SizeZ);
                     bw.Write(Seed);
                     bw.Write(HasVillage ? 1 : 0); bw.Write(VillageCenter.x); bw.Write(VillageCenter.y); bw.Write(VillageCenter.z);
+                    bw.Write(CurrentMap);
                     using (var ms = new MemoryStream())
                     {
                         using (var gz = new GZipStream(ms, System.IO.Compression.CompressionLevel.Fastest, true))
@@ -546,14 +601,15 @@ namespace BlockForge.Voxel
                 using (var br = new BinaryReader(fs))
                 {
                     int magic = br.ReadInt32();
-                    if (magic != 0x31574642 && magic != 0x32574642) return false;
+                    if (magic != 0x31574642 && magic != 0x32574642 && magic != 0x33574642) return false;
                     if (br.ReadInt32() != SizeX || br.ReadInt32() != Height || br.ReadInt32() != SizeZ) return false;
                     Seed = br.ReadInt32();
-                    if (magic == 0x32574642)
+                    if (magic != 0x31574642)
                     {
                         HasVillage = br.ReadInt32() != 0;
                         VillageCenter = new Vector3Int(br.ReadInt32(), br.ReadInt32(), br.ReadInt32());
                     }
+                    CurrentMap = magic == 0x33574642 ? Mathf.Clamp(br.ReadInt32(), 0, 2) : 0;
                     int len = br.ReadInt32();
                     var data = br.ReadBytes(len);
                     using (var ms = new MemoryStream(data))
@@ -568,6 +624,18 @@ namespace BlockForge.Voxel
                         }
                         if (read != _blocks.Length) return false;
                     }
+                }
+                Settings.MapType = CurrentMap;
+                Array.Clear(_prot, 0, _prot.Length);
+                if (CurrentMap == 1)
+                {
+                    // Protection : on reconstruit l'arène d'origine (même graine) pour savoir quels blocs sont d'époque,
+                    // sans toucher aux modifications du joueur
+                    var saved = (byte[])_blocks.Clone();
+                    Array.Clear(_blocks, 0, _blocks.Length);
+                    ArenaBuilder.Build(this, Seed);
+                    for (int i = 0; i < _blocks.Length; i++) _prot[i] = (byte)(_blocks[i] != 0 && _blocks[i] == saved[i] && _blocks[i] != (byte)Block.Water ? 1 : 0);
+                    Buffer.BlockCopy(saved, 0, _blocks, 0, saved.Length);
                 }
                 _changedSinceSave = false;
                 return true;

@@ -33,7 +33,7 @@ namespace BlockForge.UI
         float _nextRefresh;
         readonly Dictionary<string, float> _confirm = new Dictionary<string, float>();
 
-        static readonly string[] Tabs = { "Jeu", "Déplacement", "Mains & combat", "Construction", "Blocs", "Créer", "Personnages", "Animaux", "Météo & heure", "Graphismes", "Audio", "Monde", "Infos", "Inventaire" };
+        static readonly string[] Tabs = { "Jeu", "Déplacement", "Mains & combat", "Construction", "Blocs", "Créer", "Personnages", "Animaux", "Météo & heure", "Graphismes", "Audio", "Maps & monde", "Infos", "Inventaire" };
 
         delegate void RowBuilder(Transform parent, float y);
         readonly List<RowBuilder> _rows = new List<RowBuilder>();
@@ -473,10 +473,27 @@ namespace BlockForge.UI
             ActionRow("Tester le son", "Jouer", () => Sfx.Play(Sfx.HitMetal, VRRig.Instance.Head.position + VRRig.Instance.Head.forward, 1f, 1f));
         }
 
+        void LoadMap()
+        {
+            VoxelWorld.Instance.Regenerate();
+            Sandbox.Instance.ClearSpawned();
+            VRRig.Instance.Respawn();
+            Sandbox.Instance.RebuildStart();
+            Settings.Save();
+            Toggle();
+        }
+
         void TabWorld()
         {
+            // Sélecteur de map
+            Choice("Map", Settings.MapNames, () => Settings.MapType, v => Settings.MapType = v, "Puis « Charger la map »");
+            ActionRow("Charger la map", "Charger", LoadMap, true, "Remplace le monde actuel");
+            Toggle("Arène indestructible", () => Settings.ArenaIndestructible, v => Settings.ArenaIndestructible = v, "Les blocs de l'arène ne cassent pas");
+            Toggle("Tour : points de passage", () => Settings.TowerCheckpoints, v => Settings.TowerCheckpoints = v, "Paliers dorés tous les 50 blocs");
+            ActionRow("Tour : dernier palier", "Y aller", () => { if (TowerCourse.Instance != null) { TowerCourse.Instance.GoToCheckpoint(); Toggle(); } }, false, "Map Tour du ciel");
+            ActionRow("Tour : recommencer", "En bas", () => { if (TowerCourse.Instance != null) { TowerCourse.Instance.Restart(); Toggle(); } }, false, "Repart du pied de la tour");
             Choice("Type du prochain monde", Settings.WorldNames, () => Settings.WorldType, v => Settings.WorldType = v);
-            ActionRow("Nouveau monde", "Créer", () => { VoxelWorld.Instance.Regenerate(); Sandbox.Instance.ClearSpawned(); VRRig.Instance.Respawn(); Sandbox.Instance.RebuildStart(); Toggle(); }, true, "Efface le monde actuel");
+            ActionRow("Nouveau monde ouvert", "Créer", () => { Settings.MapType = 0; LoadMap(); }, true, "Efface le monde actuel");
             ActionRow("Sauvegarde", "Sauvegarder", () => { VoxelWorld.Instance.Save(true); Stats.Save(); }, false, "Automatique en quittant");
             ActionRow("Point de départ", "Y retourner", () => { VRRig.Instance.Respawn(); Toggle(); });
             ActionRow("Armurerie de départ", "Refaire apparaître", () => Sandbox.Instance.RebuildStart());

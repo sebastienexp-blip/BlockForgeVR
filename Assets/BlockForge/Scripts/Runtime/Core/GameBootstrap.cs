@@ -46,6 +46,7 @@ namespace BlockForge
             Sfx.Create();
             FX.Create();
             WeatherSystem.Create();
+            StarField.Create();
             var world = VoxelWorld.Create();
             var spawn = world.SpawnPoint();
             var rig = VRRig.Create(spawn);
@@ -56,8 +57,8 @@ namespace BlockForge
             Holsters.Create(rig);
             var sandbox = Sandbox.Create();
             Inventory.Load();
-            sandbox.BuildArmory(spawn, Vector3.forward);
-            sandbox.SpawnAnimals(40);
+            sandbox.BuildArmory(spawn, world.SpawnForward);
+            sandbox.SpawnAnimals(Sandbox.AnimalsForMap);
             sandbox.SpawnVillagers();
             var sign = HelpSign(spawn + new Vector3(-2.2f, 0f, 2.2f), world);
             UI.GameMenu.Create();

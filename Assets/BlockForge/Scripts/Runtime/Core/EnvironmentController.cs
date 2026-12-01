@@ -14,11 +14,14 @@ namespace BlockForge
     {
         public static EnvironmentController Instance { get; private set; }
         public static bool IsNight => Instance != null && Instance._night > 0.5f;
+        public static float Night => Instance != null ? Instance._night : 0f;
 
         Light _sun;
         Material _sky;
         GameObject _sign;
         float _night;
+        /// <summary>0 au sol, 1 dans l'espace (haut de la Tour du ciel).</summary>
+        public static float Space { get; private set; }
         float _saveTimer;
 
         static readonly Color DaySky = new Color(0.62f, 0.7f, 0.85f), NightSky = new Color(0.08f, 0.1f, 0.2f);
@@ -85,6 +88,10 @@ namespace BlockForge
                 _sun.color = Color.Lerp(new Color(1f, 0.96f, 0.88f), new Color(1f, 0.6f, 0.4f), dusk);
                 if (_night > 0.9f) { _sun.color = new Color(0.55f, 0.65f, 1f); _sun.intensity = 0.12f; }
             }
+            // Altitude : plus on monte (Tour du ciel), plus le ciel s'assombrit jusqu'à l'espace étoilé
+            float headY = VRRig.Instance != null ? VRRig.Instance.Head.position.y : 0f;
+            float space = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(85f, 250f, headY));
+            Space = space;
             float wd = Mathf.Lerp(1f, 0.6f, WeatherSystem.Gray);
             var flash = Color.white * WeatherSystem.LightningFlash * 0.6f;
             RenderSettings.ambientSkyColor = Color.Lerp(NightSky, DaySky, day) * wd + flash;
@@ -96,6 +103,15 @@ namespace BlockForge
             float fd = Settings.FogDistance * WeatherSystem.FogFactor;
             RenderSettings.fogEndDistance = fd;
             RenderSettings.fogStartDistance = WeatherSystem.FogFactor < 0.5f ? 2f : fd * 0.45f;
+            if (space > 0.001f)
+            {
+                RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, Color.black, space);
+                RenderSettings.fogEndDistance = Mathf.Lerp(fd, Mathf.Max(fd, headY * 1.6f + 120f), Mathf.Clamp01(space * 3f));
+                RenderSettings.fogStartDistance = Mathf.Lerp(RenderSettings.fogStartDistance, RenderSettings.fogEndDistance * 0.7f, Mathf.Clamp01(space * 3f));
+                RenderSettings.ambientSkyColor *= Mathf.Lerp(1f, 0.35f, space);
+                RenderSettings.ambientEquatorColor *= Mathf.Lerp(1f, 0.35f, space);
+            }
+            if (VRRig.Instance != null) VRRig.Instance.Cam.farClipPlane = Mathf.Max(Settings.FogDistance + 30f, RenderSettings.fogEndDistance + 30f);
             if (VRRig.Instance != null && VRRig.Instance.HeadUnderwater)
             {
                 RenderSettings.fogColor = new Color(0.08f, 0.22f, 0.42f) * Mathf.Lerp(0.3f, 1f, day);
@@ -104,8 +120,8 @@ namespace BlockForge
             }
             if (_sky != null)
             {
-                if (_sky.HasProperty("_Exposure")) _sky.SetFloat("_Exposure", Mathf.Lerp(0.08f, 1.25f, day) * Mathf.Lerp(1f, 0.55f, WeatherSystem.Gray) + WeatherSystem.LightningFlash);
-                if (_sky.HasProperty("_AtmosphereThickness")) _sky.SetFloat("_AtmosphereThickness", Mathf.Lerp(1f, 0.6f, WeatherSystem.Gray));
+                if (_sky.HasProperty("_Exposure")) _sky.SetFloat("_Exposure", (Mathf.Lerp(0.08f, 1.25f, day) * Mathf.Lerp(1f, 0.55f, WeatherSystem.Gray) + WeatherSystem.LightningFlash) * Mathf.Lerp(1f, 0.25f, space));
+                if (_sky.HasProperty("_AtmosphereThickness")) _sky.SetFloat("_AtmosphereThickness", Mathf.Lerp(Mathf.Lerp(1f, 0.6f, WeatherSystem.Gray), 0.02f, space));
                 if (_sky.HasProperty("_SkyTint")) _sky.SetColor("_SkyTint", Color.Lerp(new Color(0.5f, 0.5f, 0.5f), new Color(0.3f, 0.3f, 0.32f), WeatherSystem.Gray));
             }
             else if (VRRig.Instance != null) VRRig.Instance.Cam.backgroundColor = RenderSettings.fogColor;

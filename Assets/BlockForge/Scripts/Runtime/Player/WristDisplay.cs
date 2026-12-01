@@ -96,6 +96,7 @@ namespace BlockForge.Player
             string txt = "Main : " + cur.Name + "  (" + (Inventory.Selected + 1) + "/9)  [B]\n" +
                          "Créer : " + (sb != null ? sb.SpawnName : "-") + "   [Y] [X]\n" +
                          "Vie " + Mathf.CeilToInt(rig.Health) + "   Armure " + Mathf.RoundToInt(Inventory.ArmorPoints) + "   Vaincus " + (sb != null ? sb.Kills : 0) + "   [Menu] [Inv: clic droit]";
+            if (TowerCourse.Instance != null) txt += "\nTour : " + Mathf.Min(TowerCourse.PlayerHeight, TowerCourse.TowerHeight) + " / 300   record " + TowerCourse.Instance.Best;
             if (Settings.ShowFps) txt += "    " + Mathf.RoundToInt(UI.FpsCounter.Fps) + " i/s";
             if (Settings.Invincible) txt += "  (invincible)";
             if (txt != _last) { _last = txt; _text.text = txt; }
