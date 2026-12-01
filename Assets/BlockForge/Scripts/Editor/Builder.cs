@@ -351,6 +351,9 @@ namespace BlockForge.EditorTools
                 Directory.CreateDirectory("ci-out/windows");
                 Directory.CreateDirectory("build/Windows");
                 Setup(false);
+                // Charge les réglages OpenXR existants avant la construction (sinon : « OpenXR Settings found but not yet loaded »)
+                FeatureHelpers.RefreshFeatures(BuildTargetGroup.Standalone);
+                FeatureHelpers.RefreshFeatures(BuildTargetGroup.Android);
                 PlayerSettings.companyName = "Sebrakon";
                 PlayerSettings.productName = "BlockForge VR";
                 PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
