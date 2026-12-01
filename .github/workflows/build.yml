@@ -62,6 +62,14 @@ jobs:
           allowDirtyBuild: true
           dockerMemoryLimit: 30g
 
+      # Licence laissée par le 1er éditeur (dossier personnel partagé) : sinon la 2e activation échoue
+      - name: Nettoyer entre les deux passages
+        run: |
+          sudo chown -R "$(id -u):$(id -g)" . || true
+          sudo find "$RUNNER_TEMP/_github_home" -name "Unity_lic.ulf" -delete 2>/dev/null || true
+          docker ps -q | xargs -r docker kill || true
+          sudo rm -f Temp/UnityLockfile || true
+
       - name: Unity — construction de l'APK
         id: unity
         uses: game-ci/unity-builder@v4
