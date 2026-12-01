@@ -178,10 +178,20 @@ namespace BlockForge
             yield return null;
             Settings.TimeOfDay = 10f; Settings.Weather = 0; Settings.Notify();
             var zc = rig.transform.position;
+            // Le zoo se fait dos au lac : on cherche la direction la plus sèche
+            float bestDry = -1f, bestYaw = 0f;
+            for (int yaw = 0; yaw < 360; yaw += 30)
+            {
+                int dry = 0;
+                for (int r = 5; r <= 13; r += 2) { var q = zc + Quaternion.Euler(0, yaw, 0) * Vector3.forward * r; if (!VoxelWorld.Instance.IsWater(new Vector3(q.x, VoxelWorld.SeaLevel + 0.5f, q.z))) dry++; }
+                if (dry > bestDry) { bestDry = dry; bestYaw = yaw; }
+            }
+            rig.transform.rotation = Quaternion.Euler(0, bestYaw, 0);
+            Physics.SyncTransforms();
             string[] zoo = { "Lion", "Girafe", "Éléphant", "Zèbre", "Panda", "Ours polaire", "Cheval", "Kangourou", "Autruche", "Tigre", "Rhinocéros", "Chien" };
             for (int i = 0; i < zoo.Length; i++)
             {
-                float ang = Mathf.Lerp(-70f, 70f, i / (float)(zoo.Length - 1));
+                float ang = bestYaw + Mathf.Lerp(-60f, 60f, i / (float)(zoo.Length - 1));
                 float r = 7f + (i % 2) * 4f;
                 var a = Animal.Spawn(Sp(zoo[i]), Ground(zc + Quaternion.Euler(0, ang, 0) * Vector3.forward * r));
                 a.transform.rotation = Quaternion.Euler(0, ang + 180f, 0);
