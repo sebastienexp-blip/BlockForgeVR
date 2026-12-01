@@ -76,6 +76,19 @@ namespace BlockForge
             return m;
         }
 
+        static Material _glass;
+
+        /// <summary>Verre et glace : atlas avec transparence.</summary>
+        public static Material VoxelGlass(Texture2D atlas)
+        {
+            if (_glass != null) return _glass;
+            _glass = new Material(Template("BF_Transparent", "Universal Render Pipeline/Unlit"));
+            if (_glass.HasProperty("_BaseMap")) _glass.SetTexture("_BaseMap", atlas);
+            if (_glass.HasProperty("_MainTex")) _glass.SetTexture("_MainTex", atlas);
+            SetColor(_glass, Color.white);
+            return _glass;
+        }
+
         public static Material Particle() => Template("BF_Particle", "Universal Render Pipeline/Particles/Unlit");
         public static Material Additive() => Template("BF_Additive", "Universal Render Pipeline/Particles/Unlit");
 

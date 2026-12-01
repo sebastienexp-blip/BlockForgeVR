@@ -14,9 +14,9 @@ namespace BlockForge
     public sealed class Sandbox : MonoBehaviour
     {
         public static Sandbox Instance { get; private set; }
-        public static Block SelectedBlock => Blocks.Palette[_blockIndex];
+        public static Block SelectedBlock { get { if (_blockIndex < 0) _blockIndex = Mathf.Max(0, System.Array.IndexOf(Blocks.Palette, Block.Planks)); return Blocks.Palette[_blockIndex]; } }
 
-        static int _blockIndex;
+        static int _blockIndex = -1;
         static readonly List<GameObject> Spawned = new List<GameObject>();
 
         public int SpawnIndex { get; private set; }
@@ -30,7 +30,6 @@ namespace BlockForge
             var list = new List<string>();
             for (int i = 0; i < (int)ItemKind.Count; i++) list.Add(ItemFactory.Name((ItemKind)i));
             list.Add("Zombie"); list.Add("Golem"); list.Add("Mannequin");
-            list.AddRange(Animal.Names);
             SpawnNames = list.ToArray();
         }
 
@@ -110,7 +109,7 @@ namespace BlockForge
         {
             var spawn = VoxelWorld.Instance.SpawnPoint();
             BuildArmory(spawn, Vector3.forward);
-            SpawnAnimals(6);
+            SpawnAnimals(40);
         }
 
         float _nextAutoSpawn = 20f;
@@ -143,7 +142,7 @@ namespace BlockForge
             var L = XRInput.Left; var R = XRInput.Right;
             if (R.SecondaryDown)
             {
-                _blockIndex = (_blockIndex + 1) % Blocks.Palette.Length;
+                _blockIndex = (Mathf.Max(0, _blockIndex) + 1) % Blocks.Palette.Length;
                 R.Haptic(0.2f, 0.03f);
                 Sfx.Play(Sfx.Pop, VRRig.Instance.RightHand.transform.position, 0.3f, 1.3f);
             }
@@ -168,15 +167,6 @@ namespace BlockForge
                 ItemFactory.Spawn((ItemKind)SpawnIndex, pos, Quaternion.LookRotation(fwd));
                 FX.Poof(pos, Color.white, 10);
             }
-            else if (SpawnIndex >= ItemCount + 3)
-            {
-                var p = rig.Head.position + fwd * 3f;
-                var w = VoxelWorld.Instance;
-                int x = Mathf.Clamp(Mathf.FloorToInt(p.x), 1, VoxelWorld.SizeX - 2), z = Mathf.Clamp(Mathf.FloorToInt(p.z), 1, VoxelWorld.SizeZ - 2);
-                var feet = new Vector3(x + 0.5f, w.SurfaceY(x, z) + 0.05f, z + 0.5f);
-                Animal.Spawn((AnimalKind)(SpawnIndex - ItemCount - 3), feet);
-                FX.Poof(feet + Vector3.up * 0.5f, Color.white, 15);
-            }
             else
             {
                 var kind = (EnemyKind)(SpawnIndex - ItemCount);
@@ -193,22 +183,98 @@ namespace BlockForge
             Stats.ItemsSpawned++;
         }
 
-        /// <summary>Quelques animaux répartis sur l'herbe autour du point de départ.</summary>
+        /// <summary>
+        /// Faune du monde : animaux terrestres selon le sol (herbe, désert, neige), poissons et mammifères marins dans l'eau,
+        /// oiseaux dans le ciel. Les prédateurs n'apparaissent jamais près du point de départ.
+        /// </summary>
         public void SpawnAnimals(int count)
         {
             var w = VoxelWorld.Instance;
             var c = w.SpawnPoint();
-            int placed = 0;
-            for (int tries = 0; tries < count * 12 && placed < count; tries++)
+            var all = Species.All;
+            int land = Mathf.RoundToInt(count * 0.55f), water = Mathf.RoundToInt(count * 0.3f), air = count - land - water;
+            for (int tries = 0, placed = 0; tries < land * 15 && placed < land; tries++)
             {
-                var p = c + new Vector3(Random.Range(-28f, 28f), 0, Random.Range(-28f, 28f));
-                if (Vector3.Distance(p, c) < 6f) continue;
-                int x = Mathf.Clamp(Mathf.FloorToInt(p.x), 1, VoxelWorld.SizeX - 2), z = Mathf.Clamp(Mathf.FloorToInt(p.z), 1, VoxelWorld.SizeZ - 2);
+                var sp = all[Random.Range(0, all.Count)];
+                if (sp.Habitat == Habitat.Water || sp.Habitat == Habitat.Air) continue;
+                float r = sp.Temper == Temper.Hostile ? Random.Range(30f, 60f) : Random.Range(6f, 45f);
+                var p = c + Quaternion.Euler(0, Random.Range(0f, 360f), 0) * Vector3.forward * r;
+                int x = Mathf.Clamp(Mathf.FloorToInt(p.x), 2, VoxelWorld.SizeX - 3), z = Mathf.Clamp(Mathf.FloorToInt(p.z), 2, VoxelWorld.SizeZ - 3);
                 int y = w.SurfaceY(x, z);
-                if (w.Get(x, y - 1, z) != Block.Grass) continue;
-                Animal.Spawn((AnimalKind)(placed % 3), new Vector3(x + 0.5f, y + 0.05f, z + 0.5f));
+                var ground = w.Get(x, y - 1, z);
+                if (w.Get(x, y, z) == Block.Water) continue;
+                bool ok = sp.Biome == Biome.Any
+                          || (sp.Biome == Biome.Grass && ground == Block.Grass)
+                          || (sp.Biome == Biome.Desert && ground == Block.Sand)
+                          || (sp.Biome == Biome.Snow && (ground == Block.Snow || y > 34))
+                          || (sp.Biome == Biome.Water && (ground == Block.Sand || ground == Block.Grass) && y <= VoxelWorld.SeaLevel + 3);
+                if (!ok) continue;
+                Animal.Spawn(sp, new Vector3(x + 0.5f, y + 0.05f, z + 0.5f));
+                placed++;
+                if (sp.Name == "Mouton" || sp.Name == "Vache" || sp.Name == "Poule") { Animal.Spawn(sp, new Vector3(x + 1.5f, y + 0.6f, z + 0.5f)); placed++; }
+            }
+            for (int tries = 0, placed = 0; tries < water * 25 && placed < water; tries++)
+            {
+                var sp = all[Random.Range(0, all.Count)];
+                if (sp.Habitat != Habitat.Water) continue;
+                int x = Random.Range(2, VoxelWorld.SizeX - 2), z = Random.Range(2, VoxelWorld.SizeZ - 2);
+                int floor = w.SurfaceY(x, z);
+                float depth = VoxelWorld.SeaLevel + 1 - floor;
+                if (depth < sp.Body.y + 0.6f) continue;
+                if (sp.Temper == Temper.Hostile && Vector3.Distance(new Vector3(x, 0, z), new Vector3(c.x, 0, c.z)) < 25f) continue;
+                Animal.Spawn(sp, new Vector3(x + 0.5f, floor + Mathf.Min(depth * 0.5f, depth - sp.Body.y * 0.6f), z + 0.5f));
                 placed++;
             }
+            for (int placed = 0, tries = 0; tries < 60 && placed < air; tries++)
+            {
+                var sp = all[Random.Range(0, all.Count)];
+                if (sp.Habitat != Habitat.Air) continue;
+                var p = c + new Vector3(Random.Range(-30f, 30f), 0, Random.Range(-30f, 30f));
+                int x = Mathf.Clamp(Mathf.FloorToInt(p.x), 1, VoxelWorld.SizeX - 2), z = Mathf.Clamp(Mathf.FloorToInt(p.z), 1, VoxelWorld.SizeZ - 2);
+                Animal.Spawn(sp, new Vector3(x + 0.5f, w.SurfaceY(x, z) + Random.Range(3f, 8f), z + 0.5f));
+                placed++;
+            }
+        }
+
+        /// <summary>Fait apparaître un animal devant le joueur (dans l'eau la plus proche pour les animaux marins).</summary>
+        public void SpawnAnimal(int speciesIndex)
+        {
+            var sp = Species.All[Mathf.Clamp(speciesIndex, 0, Species.All.Count - 1)];
+            var rig = VRRig.Instance;
+            var w = VoxelWorld.Instance;
+            var fwd = rig.Head.forward; fwd.y = 0; fwd = fwd.sqrMagnitude > 0.001f ? fwd.normalized : Vector3.forward;
+            float dist = 2.5f + sp.Body.z * 0.6f;
+            Vector3 pos;
+            if (sp.Habitat == Habitat.Air) pos = rig.Head.position + fwd * 2f;
+            else if (sp.Habitat == Habitat.Water && FindWaterNear(rig.Head.position, 30, sp.Body.y + 0.6f, out var wp)) pos = wp;
+            else
+            {
+                var p = rig.Head.position + fwd * dist;
+                int x = Mathf.Clamp(Mathf.FloorToInt(p.x), 1, VoxelWorld.SizeX - 2), z = Mathf.Clamp(Mathf.FloorToInt(p.z), 1, VoxelWorld.SizeZ - 2);
+                pos = new Vector3(x + 0.5f, w.SurfaceY(x, z) + 0.05f, z + 0.5f);
+            }
+            var a = Animal.Spawn(sp, pos);
+            a.transform.rotation = Quaternion.LookRotation(-fwd);
+            FX.Poof(pos + Vector3.up * 0.5f, Color.white, 15);
+            Sfx.Play(Sfx.Pop, pos, 0.6f, 0.9f);
+            Stats.ItemsSpawned++;
+        }
+
+        static bool FindWaterNear(Vector3 from, int radius, float minDepth, out Vector3 pos)
+        {
+            var w = VoxelWorld.Instance;
+            pos = from;
+            for (int r = 2; r <= radius; r += 2)
+                for (int a = 0; a < 360; a += 20)
+                {
+                    var p = from + Quaternion.Euler(0, a, 0) * Vector3.forward * r;
+                    int x = Mathf.FloorToInt(p.x), z = Mathf.FloorToInt(p.z);
+                    if (!VoxelWorld.InBounds(x, 1, z)) continue;
+                    int floor = w.SurfaceY(x, z);
+                    float depth = VoxelWorld.SeaLevel + 1 - floor;
+                    if (depth >= minDepth) { pos = new Vector3(x + 0.5f, floor + depth * 0.5f, z + 0.5f); return true; }
+                }
+            return false;
         }
 
         /// <summary>Armurerie de départ : quelques objets posés devant le joueur + un mannequin d'entraînement.</summary>

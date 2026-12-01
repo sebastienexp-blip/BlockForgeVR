@@ -17,7 +17,13 @@ un monde en cubes façon Minecraft où l'on fait ce qu'on veut, avec des **mains
 - **Eau** : mers et lacs avec plages, nage (A pour remonter), objets et corps qui flottent, vue bleutée sous l'eau.
 - **Étuis** façon Bonelab : lâcher une arme près de la hanche (gauche/droite) ou du dos pour la ranger, l'attraper pour la reprendre.
 - **Arc** : tenir l'arc, attraper la corde avec l'autre main (grip), tirer et lâcher ; les flèches se plantent.
-- **Torches** qui éclairent la nuit ; **animaux** (moutons, cochons, poules) qui se promènent et fuient.
+- **Torches** qui éclairent la nuit.
+- **46 espèces d'animaux** en cubes (modèles originaux) : ferme (vache, cochon, mouton, poule, cheval, âne, chèvre, lama…), sauvages
+  (cerf, renard, loup, ours, panda, singe, lion, tigre, zèbre, girafe, éléphant, hippopotame, rhinocéros, chameau, kangourou, autruche…),
+  amphibies (tortue, grenouille, crabe, crocodile, pingouin), volants (perroquet, abeille, chauve-souris, aigle) et marins
+  (poissons, calamar, méduse, axolotl, dauphin, requin, orque, baleine, raie manta). Paisibles, neutres, prédateurs ou compagnon (le chien suit).
+- **256 blocs** aux textures originales dessinées par code : pierres, minerais (jeu de base + mods), métaux, gemmes, 17 essences de bois,
+  nature, terres, 16 couleurs de laine/béton/terre cuite/verre, décoration, mondes étranges, matériaux de mods.
 - **Météo** (soleil, nuages, pluie, orage, neige, brouillard) et **heure** réglables, cycle jour/nuit.
 - Sons et textures générés par code (aucun fichier externe).
 

@@ -55,7 +55,7 @@ namespace BlockForge
             Holsters.Create(rig);
             var sandbox = Sandbox.Create();
             sandbox.BuildArmory(spawn, Vector3.forward);
-            sandbox.SpawnAnimals(7);
+            sandbox.SpawnAnimals(40);
             var sign = HelpSign(spawn + new Vector3(-2.2f, 0f, 2.2f), world);
             UI.GameMenu.Create();
             EnvironmentController.Create(sun, sky, sign);

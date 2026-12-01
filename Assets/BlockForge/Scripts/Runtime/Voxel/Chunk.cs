@@ -20,6 +20,7 @@ namespace BlockForge.Voxel
         static readonly List<Vector3> N = new List<Vector3>(24000);
         static readonly List<Vector2> U = new List<Vector2>(24000);
         static readonly List<int> T = new List<int>(36000);
+        static readonly List<int> TG = new List<int>(6000);   // faces de verre / glace (2e matériau, transparent)
 
         // 6 faces : +X, -X, +Y, -Y, +Z, -Z — coins dans l'ordre bas-gauche, haut-gauche, haut-droite, bas-droite (vus de l'extérieur).
         static readonly Vector3Int[] Dirs =
@@ -44,7 +45,7 @@ namespace BlockForge.Voxel
             _mf = GetComponent<MeshFilter>();
             _mc = GetComponent<MeshCollider>();
             var mr = GetComponent<MeshRenderer>();
-            mr.sharedMaterial = mat;
+            mr.sharedMaterials = new[] { mat, Mats.VoxelGlass(TextureAtlas.Build()) };
             mr.shadowCastingMode = ShadowCastingMode.On;
             mr.receiveShadows = true;
             _mesh = new Mesh { name = "Chunk " + cx + "," + cz, indexFormat = IndexFormat.UInt32 };
@@ -66,9 +67,9 @@ namespace BlockForge.Voxel
         public void Rebuild(VoxelWorld w)
         {
             Dirty = false;
-            V.Clear(); N.Clear(); U.Clear(); T.Clear();
+            V.Clear(); N.Clear(); U.Clear(); T.Clear(); TG.Clear();
             int x0 = Cx * VoxelWorld.ChunkSize, z0 = Cz * VoxelWorld.ChunkSize;
-            const float inset = 0.002f;
+            const float inset = 0.0006f;
             const float ts = 1f / TextureAtlas.Tiles;
 
             for (int y = 0; y < VoxelWorld.Height; y++)
@@ -80,10 +81,13 @@ namespace BlockForge.Voxel
                         if (b == Block.Air) continue;
                         if (b == Block.Water) { AddWater(w, x, y, z, lx, lz); continue; }
                         var info = Blocks.Get(b);
+                        bool glass = info.Transparent;
+                        var tris = glass ? TG : T;
                         for (int f = 0; f < 6; f++)
                         {
                             var d = Dirs[f];
-                            if (Blocks.Solid(w.Get(x + d.x, y + d.y, z + d.z))) continue;
+                            var nb = w.Get(x + d.x, y + d.y, z + d.z);
+                            if (Blocks.Opaque(nb) || (glass && nb == b)) continue;
                             int tile = f == 2 ? info.Top : f == 3 ? info.Bottom : info.Side;
                             var uv0 = TextureAtlas.Uv(tile);
                             int start = V.Count;
@@ -96,8 +100,8 @@ namespace BlockForge.Voxel
                             U.Add(uv0 + new Vector2(inset, ts - inset));
                             U.Add(uv0 + new Vector2(ts - inset, ts - inset));
                             U.Add(uv0 + new Vector2(ts - inset, inset));
-                            T.Add(start); T.Add(start + 1); T.Add(start + 2);
-                            T.Add(start); T.Add(start + 2); T.Add(start + 3);
+                            tris.Add(start); tris.Add(start + 1); tris.Add(start + 2);
+                            tris.Add(start); tris.Add(start + 2); tris.Add(start + 3);
                         }
                     }
 
@@ -105,7 +109,9 @@ namespace BlockForge.Voxel
             _mesh.SetVertices(V);
             _mesh.SetNormals(N);
             _mesh.SetUVs(0, U);
+            _mesh.subMeshCount = 2;
             _mesh.SetTriangles(T, 0);
+            _mesh.SetTriangles(TG, 1);
             _mesh.RecalculateBounds();
             _mc.sharedMesh = null;
             if (V.Count > 0) _mc.sharedMesh = _mesh;

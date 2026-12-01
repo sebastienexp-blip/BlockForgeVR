@@ -19,16 +19,10 @@ namespace BlockForge.Items
         /// <summary>Bonus de l'outil selon le bloc (pioche → pierres, hache → bois, pelle → terre/sable).</summary>
         public static float ToolBonus(ToolKind tool, Block b)
         {
-            switch (tool)
-            {
-                case ToolKind.Pickaxe:
-                    return b == Block.Stone || b == Block.Cobble || b == Block.Brick || b == Block.Gold || b == Block.Iron || b == Block.Obsidian || b == Block.Glow ? 3.5f : 0.8f;
-                case ToolKind.Axe:
-                    return b == Block.Log || b == Block.Planks || b == Block.Leaves ? 3.5f : 0.8f;
-                case ToolKind.Shovel:
-                    return b == Block.Dirt || b == Block.Grass || b == Block.Sand || b == Block.Gravel || b == Block.Snow ? 3.5f : 0.7f;
-                default: return 1f;
-            }
+            if (tool == ToolKind.None) return 1f;
+            int want = Blocks.Get(b).Tool;
+            int have = tool == ToolKind.Pickaxe ? Blocks.ToolPick : tool == ToolKind.Axe ? Blocks.ToolAxe : Blocks.ToolShovel;
+            return want == have ? 3.5f : 0.75f;
         }
 
         public float DamagePerSpeed = 4f;   // dégâts aux ennemis par m/s

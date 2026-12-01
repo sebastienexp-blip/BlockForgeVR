@@ -38,6 +38,13 @@ namespace BlockForge.Items
             GripRotation = Quaternion.Euler(localEuler);
         }
 
+        public void SetGrip(Vector3 localPos, Quaternion localRot)
+        {
+            HasGrip = true;
+            GripPosition = localPos;
+            GripRotation = localRot;
+        }
+
         public void OnGrab(PhysicsHand hand)
         {
             if (Holders == 0) _baseLayer = gameObject.layer == Layers.Held ? _baseLayer : gameObject.layer;

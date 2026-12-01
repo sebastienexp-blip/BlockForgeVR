@@ -24,7 +24,7 @@ namespace BlockForge.Voxel
             if (Cache.TryGetValue(b, out var m) && m != null) return m;
             var info = Blocks.Get(b);
             var v = new List<Vector3>(); var n = new List<Vector3>(); var u = new List<Vector2>(); var t = new List<int>();
-            const float ts = 1f / TextureAtlas.Tiles, e = 0.002f;
+            const float ts = 1f / TextureAtlas.Tiles, e = 0.0006f;
             for (int f = 0; f < 6; f++)
             {
                 int tile = f == 2 ? info.Top : f == 3 ? info.Bottom : info.Side;

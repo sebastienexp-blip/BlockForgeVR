@@ -171,7 +171,9 @@ namespace BlockForge.Items
                         Part(root, new Vector3(0, s * 0.51f, -0.13f), new Vector3(0.03f, 0.04f, 0.03f), Gold);
                     }
                     rb.mass = 0.9f;
-                    g.SetGrip(Vector3.zero, new Vector3(-90f, 0f, 0f));
+                    // Arc tenu verticalement : le poing serre la poignée (axe du poing = haut de l'arc),
+                    // le dessus de la manette regarde la cible (= sens de tir +Z), la corde est côté joueur.
+                    g.SetGrip(Vector3.zero, Quaternion.LookRotation(Vector3.up, Vector3.forward));
                     root.AddComponent<Bow>();
                     break;
                 }

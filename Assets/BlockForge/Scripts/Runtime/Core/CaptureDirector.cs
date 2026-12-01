@@ -1,6 +1,8 @@
 using System;
 using System.Collections;
+using Random = UnityEngine.Random;
 using System.IO;
+using System.Collections.Generic;
 using BlockForge.Enemies;
 using BlockForge.Items;
 using BlockForge.Player;
@@ -53,8 +55,8 @@ namespace BlockForge
                 head.localRotation = Quaternion.Euler(14f, 0f, 0f);
                 R.Position = headLocal + new Vector3(0.22f, -0.38f, 0.32f);
                 R.Rotation = Quaternion.Euler(-35f, -8f, -10f);
-                L.Position = headLocal + new Vector3(-0.2f, -0.34f, 0.3f);
-                L.Rotation = Quaternion.Euler(-20f, 25f, 70f);
+                L.Position = headLocal + new Vector3(-0.24f, -0.3f, 0.42f);
+                L.Rotation = Quaternion.LookRotation(new Vector3(0.1f, 1f, 0.2f), Vector3.forward); // arc tenu droit dans la main gauche
             };
             pose();
             yield return new WaitForSeconds(1.5f);
@@ -145,9 +147,16 @@ namespace BlockForge
                 Physics.SyncTransforms();
                 rig.LeftHand.Teleport(); rig.RightHand.Teleport();
                 var side = Vector3.Cross(Vector3.up, lookDir);
-                Animal.Spawn(AnimalKind.Sheep, Ground(shore + lookDir * 2.5f - side * 1.5f));
-                Animal.Spawn(AnimalKind.Pig, Ground(shore + lookDir * 3f + side * 1.8f));
-                Animal.Spawn(AnimalKind.Chicken, Ground(shore + lookDir * 1.8f + side * 0.3f));
+                Animal.Spawn(Sp("Mouton"), Ground(shore - lookDir * 1.5f - side * 2.5f));
+                Animal.Spawn(Sp("Vache"), Ground(shore - lookDir * 0.5f + side * 3f));
+                Animal.Spawn(Sp("Canard") ?? Sp("Poule"), Ground(shore + side * 1.2f));
+                // Animaux marins dans le lac
+                foreach (var n in new[] { "Dauphin", "Poisson tropical", "Poisson", "Saumon", "Tortue", "Raie manta" })
+                {
+                    var wp = shore + lookDir * Random.Range(4f, 9f) + side * Random.Range(-3f, 3f);
+                    wp.y = VoxelWorld.SeaLevel - 0.8f;
+                    if (VoxelWorld.Instance.IsWater(wp)) Animal.Spawn(Sp(n), wp);
+                }
                 float yaw = Quaternion.LookRotation(lookDir).eulerAngles.y;
                 for (float t = 0; t < 4f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(18f, yaw, 0f); yield return null; }
                 yield return Shot("9_lac_animaux.png", null);
@@ -164,6 +173,74 @@ namespace BlockForge
                 }
             }
 
+            // 12) Zoo : une rangée d'animaux terrestres
+            rig.Respawn();
+            yield return null;
+            Settings.TimeOfDay = 10f; Settings.Weather = 0; Settings.Notify();
+            var zc = rig.transform.position;
+            string[] zoo = { "Lion", "Girafe", "Éléphant", "Zèbre", "Panda", "Ours polaire", "Cheval", "Kangourou", "Autruche", "Tigre", "Rhinocéros", "Chien" };
+            for (int i = 0; i < zoo.Length; i++)
+            {
+                float ang = Mathf.Lerp(-70f, 70f, i / (float)(zoo.Length - 1));
+                float r = 7f + (i % 2) * 4f;
+                var a = Animal.Spawn(Sp(zoo[i]), Ground(zc + Quaternion.Euler(0, ang, 0) * Vector3.forward * r));
+                a.transform.rotation = Quaternion.Euler(0, ang + 180f, 0);
+            }
+            for (float t = 0; t < 1.2f; t += Time.deltaTime) { head.localPosition = headLocal + Vector3.up * 2.5f; head.localRotation = Quaternion.Euler(15f, 0f, 0f); yield return null; }
+            yield return Shot("12_zoo.png", null);
+
+            // 13) Mur de blocs (catalogue)
+            var pal = Blocks.Palette;
+            var wb = VoxelWorld.ToBlock(zc) + new Vector3Int(-8, 0, 5);
+            int baseY = VoxelWorld.Instance.SurfaceY(wb.x, wb.z);
+            int k = 0;
+            for (int y = 0; y < 8; y++)
+                for (int x = 0; x < 17; x++)
+                {
+                    k = (k + 1) % pal.Length;
+                    var bb = pal[(y * 17 + x) * pal.Length / (8 * 17)];
+                    VoxelWorld.Instance.Set(new Vector3Int(wb.x + x, baseY + y, wb.z), bb);
+                }
+            foreach (var an in Animal.All.ToArray()) if (an != null) Destroy(an.gameObject);
+            rig.transform.position = new Vector3(wb.x + 8.5f, baseY, wb.z - 6.5f);
+            Physics.SyncTransforms();
+            for (float t = 0; t < 1f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(-12f, 0f, 0f); yield return null; }
+            yield return Shot("13_blocs.png", null);
+
+            // 14) Arc bandé : arc dans la main gauche, corde tirée par la main droite
+            rig.Respawn();
+            yield return null;
+            rig.RightHand.ReleaseAll();
+            if (sword != null) Destroy(sword);
+            if (rig.LeftHand.Held == null) { var b2 = ItemFactory.Spawn(ItemKind.Bow, rig.LeftHand.transform.position, Quaternion.identity); yield return new WaitForFixedUpdate(); rig.LeftHand.ForceGrab(b2.GetComponent<Rigidbody>()); }
+            var bowPose = Quaternion.LookRotation(new Vector3(0, 1f, 0.12f), Vector3.forward);
+            Action bowFrame = () =>
+            {
+                head.localPosition = headLocal; head.localRotation = Quaternion.Euler(4f, 12f, 0f);
+                L.Position = headLocal + new Vector3(-0.05f, -0.12f, 0.55f);
+                L.Rotation = bowPose;
+            };
+            for (float t = 0; t < 1.2f; t += Time.deltaTime) { bowFrame(); yield return null; }
+            var bowT = rig.LeftHand.Held != null ? rig.LeftHand.Held.transform : null;
+            if (bowT != null)
+            {
+                var nockWorld = bowT.TransformPoint(new Vector3(0, 0, -0.13f));
+                R.Position = rig.transform.InverseTransformPoint(nockWorld);
+                R.Rotation = Quaternion.LookRotation(Vector3.forward, Vector3.up);
+                rig.RightHand.Teleport();
+                yield return new WaitForFixedUpdate();
+                Bow.TryDraw(rig.RightHand);
+                var pulled = headLocal + new Vector3(0.02f, -0.1f, 0.08f);
+                var start = R.Position;
+                for (float t = 0; t < 1f; t += Time.deltaTime) { bowFrame(); R.Position = Vector3.Lerp(start, pulled, t); yield return null; }
+                for (float t = 0; t < 0.6f; t += Time.deltaTime) { bowFrame(); R.Position = pulled; yield return null; }
+            }
+            yield return Shot("14_arc_bande.png", bowFrame);
+            // Vue de côté pour vérifier la tenue de l'arc
+            head.localPosition = headLocal + new Vector3(1.4f, 0.1f, 0.4f); head.localRotation = Quaternion.Euler(5f, -90f, 0f);
+            yield return null;
+            yield return Shot("15_arc_vue_de_cote.png", null);
+
             // 11) Nuit et torches
             rig.Respawn();
             yield return null;
@@ -177,6 +254,8 @@ namespace BlockForge
             yield return new WaitForSeconds(0.5f);
             Application.Quit();
         }
+
+        static Species Sp(string name) => Species.All.Find(s => s.Name == name);
 
         static Vector3 Ground(Vector3 p)
         {

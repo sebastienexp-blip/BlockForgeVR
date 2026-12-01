@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using BlockForge.Enemies;
 using BlockForge.Items;
 using BlockForge.Player;
 using BlockForge.Voxel;
@@ -24,13 +25,13 @@ namespace BlockForge.UI
         Transform _root, _content;
         readonly List<UIButton> _tabButtons = new List<UIButton>();
         readonly List<Action> _refreshers = new List<Action>();
-        int _tab, _page;
+        int _tab, _page, _gridPages = 1, _blockCat, _animalCat;
         TextMesh _title, _pageText;
         UIButton _prev, _next;
         float _nextRefresh;
         readonly Dictionary<string, float> _confirm = new Dictionary<string, float>();
 
-        static readonly string[] Tabs = { "Jeu", "Déplacement", "Mains & combat", "Construction", "Blocs", "Créer", "Météo & heure", "Graphismes", "Audio", "Monde", "Infos" };
+        static readonly string[] Tabs = { "Jeu", "Déplacement", "Mains & combat", "Construction", "Blocs", "Créer", "Animaux", "Météo & heure", "Graphismes", "Audio", "Monde", "Infos" };
 
         delegate void RowBuilder(Transform parent, float y);
         readonly List<RowBuilder> _rows = new List<RowBuilder>();
@@ -98,7 +99,7 @@ namespace BlockForge.UI
             for (int i = 0; i < Tabs.Length; i++)
             {
                 int idx = i;
-                var b = VRUI.Button(_root, Tabs[i], new Vector2(-W / 2f + 0.105f, 0.265f - i * 0.0545f), new Vector2(0.19f, 0.047f), () => ShowTab(idx), null, 0.0038f);
+                var b = VRUI.Button(_root, Tabs[i], new Vector2(-W / 2f + 0.105f, 0.27f - i * 0.0505f), new Vector2(0.19f, 0.044f), () => ShowTab(idx), null, 0.0038f);
                 _tabButtons.Add(b);
             }
 
@@ -124,6 +125,7 @@ namespace BlockForge.UI
             foreach (Transform c in _content) Destroy(c.gameObject);
             _refreshers.Clear();
             _rows.Clear();
+            _gridPages = 1;
             bool grid = false;
             switch (_tab)
             {
@@ -133,13 +135,14 @@ namespace BlockForge.UI
                 case 3: TabBuild(); break;
                 case 4: TabBlocks(); grid = true; break;
                 case 5: TabSpawn(); grid = true; break;
-                case 6: TabWeather(); break;
-                case 7: TabGraphics(); break;
-                case 8: TabAudio(); break;
-                case 9: TabWorld(); break;
-                case 10: TabInfo(); grid = true; break;
+                case 6: TabAnimals(); grid = true; break;
+                case 7: TabWeather(); break;
+                case 8: TabGraphics(); break;
+                case 9: TabAudio(); break;
+                case 10: TabWorld(); break;
+                case 11: TabInfo(); grid = true; break;
             }
-            int pages = Mathf.Max(1, Mathf.CeilToInt(_rows.Count / (float)RowsPerPage));
+            int pages = grid ? Mathf.Max(1, _gridPages) : Mathf.Max(1, Mathf.CeilToInt(_rows.Count / (float)RowsPerPage));
             _page = Mathf.Clamp(_page, 0, pages - 1);
             if (!grid)
             {
@@ -151,7 +154,7 @@ namespace BlockForge.UI
                     _rows[i](_content, y);
                 }
             }
-            bool multi = !grid && pages > 1;
+            bool multi = pages > 1;
             _prev.gameObject.SetActive(multi && _page > 0);
             _next.gameObject.SetActive(multi && _page < pages - 1);
             _pageText.text = multi ? "Page " + (_page + 1) + " / " + pages : "";
@@ -295,32 +298,82 @@ namespace BlockForge.UI
             ActionRow("Bloc en main", Blocks.Get(Sandbox.SelectedBlock).Name, () => ShowTab(4), false, "Choisir dans l'onglet Blocs");
         }
 
+        /// <summary>Petite barre « &lt; valeur &gt; » en haut d'une grille (catégorie).</summary>
+        void CategoryBar(string[] names, int current, Action<int> set)
+        {
+            VRUI.Label(_content, names[current], new Vector2(0.105f, 0.265f), 0.0042f, VRUI.Accent, TextAnchor.MiddleCenter);
+            VRUI.Button(_content, "<", new Vector2(-0.2f, 0.265f), new Vector2(0.06f, 0.042f), () => { set((current - 1 + names.Length) % names.Length); _page = 0; Rebuild(); });
+            VRUI.Button(_content, ">", new Vector2(0.41f, 0.265f), new Vector2(0.06f, 0.042f), () => { set((current + 1) % names.Length); _page = 0; Rebuild(); });
+        }
+
         void TabBlocks()
         {
-            const int cols = 7;
+            CategoryBar(Blocks.Categories, _blockCat, v => _blockCat = v);
+            var list = Blocks.InCategory(Blocks.Categories[_blockCat]);
+            const int cols = 7, rows = 3, per = cols * rows;
+            _gridPages = Mathf.CeilToInt(list.Count / (float)per);
+            _page = Mathf.Clamp(_page, 0, Mathf.Max(0, _gridPages - 1));
             var pal = Blocks.Palette;
-            for (int i = 0; i < pal.Length; i++)
+            for (int k = 0; k < per; k++)
             {
-                int idx = i;
-                int cx = i % cols, cy = i / cols;
-                var pos = new Vector2(-0.235f + cx * 0.113f, 0.19f - cy * 0.16f);
-                var b = VRUI.Button(_content, "", pos, new Vector2(0.105f, 0.15f), () => { Sandbox.Instance.SelectBlock(idx); Rebuild(); },
-                    Sandbox.SelectedBlock == pal[i] ? VRUI.Accent : VRUI.Btn);
+                int li = _page * per + k;
+                if (li >= list.Count) break;
+                var blk = list[li];
+                int idx = Array.IndexOf(pal, blk);
+                int cx = k % cols, cy = k / cols;
+                var pos = new Vector2(-0.235f + cx * 0.113f, 0.155f - cy * 0.155f);
+                var b = VRUI.Button(_content, "", pos, new Vector2(0.105f, 0.145f), () => { Sandbox.Instance.SelectBlock(idx); Rebuild(); },
+                    Sandbox.SelectedBlock == blk ? VRUI.Accent : VRUI.Btn);
                 b.Text.transform.localPosition = new Vector3(0, -0.055f, -2f * VRUI.Z);
-                b.Text.characterSize = 0.0028f;
-                b.Text.text = Blocks.Get(pal[i]).Name;
+                b.Text.characterSize = 0.0024f;
+                var name = Blocks.Get(blk).Name;
+                b.Text.text = name.Length > 16 ? name.Substring(0, 15) + "." : name;
                 var pv = new GameObject("Apercu");
                 pv.layer = Layers.UI;
                 pv.transform.SetParent(b.transform, false);
                 pv.transform.localPosition = new Vector3(0, 0.012f, -0.03f);
                 pv.transform.localRotation = Quaternion.Euler(-25f, 45f, 0f);
                 pv.transform.localScale = Vector3.one * 0.05f;
-                pv.AddComponent<MeshFilter>().sharedMesh = BlockMesh.Get(pal[i]);
+                pv.AddComponent<MeshFilter>().sharedMesh = BlockMesh.Get(blk);
                 var mr = pv.AddComponent<MeshRenderer>();
-                mr.sharedMaterial = Mats.Voxel(TextureAtlas.Build());
+                mr.sharedMaterial = Blocks.Get(blk).Transparent ? Mats.VoxelGlass(TextureAtlas.Build()) : Mats.Voxel(TextureAtlas.Build());
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
-            VRUI.Label(_content, "Clique sur un bloc pour le prendre en main (ou bouton B en jeu).", new Vector2(-0.285f, -0.31f), 0.0032f, VRUI.TextDim);
+            VRUI.Label(_content, list.Count + " blocs. Clique pour le prendre en main (B en jeu = suivant).", new Vector2(-0.285f, -0.325f), 0.0028f, VRUI.TextDim);
+        }
+
+        static readonly string[] AnimalCats = { "Tous les animaux", "Terrestres", "Marins", "Volants", "Prédateurs & dangereux", "Compagnons & paisibles" };
+
+        void TabAnimals()
+        {
+            CategoryBar(AnimalCats, _animalCat, v => _animalCat = v);
+            var list = new List<int>();
+            for (int i = 0; i < Species.All.Count; i++)
+            {
+                var sp = Species.All[i];
+                bool ok = _animalCat == 0
+                          || (_animalCat == 1 && (sp.Habitat == Habitat.Land || sp.Habitat == Habitat.Amphibious))
+                          || (_animalCat == 2 && (sp.Habitat == Habitat.Water || sp.Habitat == Habitat.Amphibious))
+                          || (_animalCat == 3 && sp.Habitat == Habitat.Air)
+                          || (_animalCat == 4 && (sp.Temper == Temper.Hostile || sp.Temper == Temper.Neutral))
+                          || (_animalCat == 5 && (sp.Temper == Temper.Passive || sp.Temper == Temper.Companion));
+                if (ok) list.Add(i);
+            }
+            const int cols = 4, rows = 7, per = cols * rows;
+            _gridPages = Mathf.CeilToInt(list.Count / (float)per);
+            _page = Mathf.Clamp(_page, 0, Mathf.Max(0, _gridPages - 1));
+            for (int k = 0; k < per; k++)
+            {
+                int li = _page * per + k;
+                if (li >= list.Count) break;
+                int idx = list[li];
+                var sp = Species.All[idx];
+                int cx = k % cols, cy = k / cols;
+                var col = sp.Temper == Temper.Hostile ? new Color(0.5f, 0.18f, 0.18f) : sp.Temper == Temper.Neutral ? new Color(0.5f, 0.38f, 0.15f)
+                        : sp.Temper == Temper.Companion ? new Color(0.2f, 0.4f, 0.55f) : new Color(0.2f, 0.42f, 0.25f);
+                VRUI.Button(_content, sp.Name, new Vector2(-0.19f + cx * 0.195f, 0.2f - cy * 0.068f), new Vector2(0.185f, 0.058f), () => Sandbox.Instance.SpawnAnimal(idx), col, 0.0036f);
+            }
+            VRUI.Label(_content, "Vert = paisible, ocre = neutre (se défend), rouge = prédateur, bleu = compagnon.", new Vector2(-0.285f, -0.29f), 0.0028f, VRUI.TextDim);
         }
 
         void TabSpawn()

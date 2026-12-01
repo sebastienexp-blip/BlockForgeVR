@@ -268,6 +268,8 @@ namespace BlockForge.Voxel
         }
 
         // ───────────────────────── Génération ─────────────────────────
+        Block bSpruceLog, bSpruceLeaves, bBirchLog, bBirchLeaves, bAcaciaLog, bAcaciaLeaves, bCherryLog, bCherryLeaves;
+
         public void Generate(int seed)
         {
             Seed = seed;
@@ -277,6 +279,15 @@ namespace BlockForge.Voxel
             float mx = rng.Next(-10000, 10000), mz = rng.Next(-10000, 10000);
             var heights = new int[SizeX, SizeZ];
             int type = Settings.WorldType;
+            Block bDeep = Blocks.Find("Ardoise des profondeurs"), bGranite = Blocks.Find("Granite"), bDiorite = Blocks.Find("Diorite"), bAndesite = Blocks.Find("Andésite");
+            Block bCoal = Blocks.Find("Minerai de charbon"), bIron = Blocks.Find("Minerai de fer"), bCopper = Blocks.Find("Minerai de cuivre"), bGold = Blocks.Find("Minerai d'or");
+            if (bGold == Block.Stone) bGold = Blocks.Find("Minerai de or");
+            Block bLapis = Blocks.Find("Minerai de lapis"), bRuby = Blocks.Find("Minerai de rubis"), bDiamond = Blocks.Find("Minerai de diamant"), bDiamondDeep = Blocks.Find("Minerai de diamant profond"), bEmerald = Blocks.Find("Minerai de émeraude");
+            Block bCactus = Blocks.Find("Cactus"), bPumpkin = Blocks.Find("Citrouille"), bMelon = Blocks.Find("Pastèque");
+            bSpruceLog = Blocks.Find("Bois de sapin"); bSpruceLeaves = Blocks.Find("Feuilles de sapin");
+            bBirchLog = Blocks.Find("Bois de bouleau"); bBirchLeaves = Blocks.Find("Feuilles de bouleau");
+            bAcaciaLog = Blocks.Find("Bois de acacia"); bAcaciaLeaves = Blocks.Find("Feuilles de acacia");
+            bCherryLog = Blocks.Find("Bois de cerisier"); bCherryLeaves = Blocks.Find("Feuilles de cerisier");
 
             for (int x = 0; x < SizeX; x++)
                 for (int z = 0; z < SizeZ; z++)
@@ -291,6 +302,14 @@ namespace BlockForge.Voxel
                     int h = Mathf.RoundToInt(22 + (hills - 0.5f) * 14f * Mathf.Lerp(0.3f, 1f, flat) + mount * mountAmp * flat);
                     if (type == 1) h = 20;
                     if (type == 3) h = Mathf.RoundToInt(22 + (hills - 0.5f) * 10f);
+                    // Lacs : des cuvettes sous le niveau de la mer, dont une toujours proche du départ
+                    if (type != 1)
+                    {
+                        float lake = Mathf.Clamp01((Mathf.PerlinNoise((x + mz) * 0.025f, (z + ox) * 0.025f) - 0.6f) / 0.12f);
+                        float near = Mathf.Clamp01(1f - Vector2.Distance(new Vector2(x, z), new Vector2(SizeX / 2f + 20f, SizeZ / 2f + 12f)) / 11f);
+                        float basin = Mathf.Max(lake, near * 1.3f);
+                        if (basin > 0f) h = Mathf.RoundToInt(Mathf.Lerp(h, SeaLevel - 2 - 5 * Mathf.Clamp01(basin), Mathf.Clamp01(basin * 1.5f)));
+                    }
                     h = Mathf.Clamp(h, 6, Height - 8);
                     heights[x, z] = h;
                     float moist = Mathf.PerlinNoise((x + oz) * 0.012f, (z + ox) * 0.012f);
@@ -333,35 +352,84 @@ namespace BlockForge.Voxel
                         if (n > 0.64f && h > SeaLevel + 2) { _blocks[Idx(x, y, z)] = 0; continue; }
                         if (_blocks[Idx(x, y, z)] == (byte)Block.Stone)
                         {
+                            // Poches de granite, diorite, andésite et ardoise profonde
+                            float pocket = Mathf.PerlinNoise((x + ox) * 0.08f + y * 0.05f, (z + oz) * 0.08f - y * 0.05f);
+                            if (y < 7) _blocks[Idx(x, y, z)] = (byte)bDeep;
+                            else if (pocket > 0.72f) _blocks[Idx(x, y, z)] = (byte)bGranite;
+                            else if (pocket < 0.22f) _blocks[Idx(x, y, z)] = (byte)bDiorite;
+                            else if (pocket > 0.66f) _blocks[Idx(x, y, z)] = (byte)bAndesite;
                             double r = rng.NextDouble();
-                            if (r < 0.006 && y < 18) _blocks[Idx(x, y, z)] = (byte)Block.Gold;
-                            else if (r < 0.018) _blocks[Idx(x, y, z)] = (byte)Block.Iron;
-                            else if (r < 0.024) _blocks[Idx(x, y, z)] = (byte)Block.Gravel;
-                            else if (r < 0.0255 && y < 10) _blocks[Idx(x, y, z)] = (byte)Block.Obsidian;
+                            Block ore = Block.Air;
+                            if (r < 0.012) ore = bCoal;
+                            else if (r < 0.020) ore = bIron;
+                            else if (r < 0.026 && y < 32) ore = bCopper;
+                            else if (r < 0.029 && y < 16) ore = bGold;
+                            else if (r < 0.031 && y < 18) ore = bLapis;
+                            else if (r < 0.033 && y < 12) ore = bRuby;
+                            else if (r < 0.0345 && y < 10) ore = y < 7 ? bDiamondDeep : bDiamond;
+                            else if (r < 0.035) ore = bEmerald;
+                            else if (r < 0.041) ore = Block.Gravel;
+                            else if (r < 0.042 && y < 8) ore = Block.Obsidian;
+                            if (ore != Block.Air) _blocks[Idx(x, y, z)] = (byte)ore;
                         }
                     }
                 }
 
-            // Arbres
+            // Arbres (chêne, bouleau, sapin, acacia, cerisier), cactus, citrouilles et pastèques
             for (int x = 3; x < SizeX - 3; x++)
                 for (int z = 3; z < SizeZ - 3; z++)
                 {
                     int h = heights[x, z];
-                    if (Get(x, h, z) != Block.Grass) continue;
+                    var top = Get(x, h, z);
+                    if (top == Block.Sand && h > SeaLevel + 1 && rng.NextDouble() < 0.006)
+                        for (int i = 1; i <= 2 + rng.Next(2); i++) if (InBounds(x, h + i, z)) _blocks[Idx(x, h + i, z)] = (byte)bCactus;
+                    if (top == Block.Grass && rng.NextDouble() < 0.0015)
+                        _blocks[Idx(x, h + 1, z)] = (byte)(rng.NextDouble() < 0.5 ? bPumpkin : bMelon);
+                }
+            for (int x = 3; x < SizeX - 3; x++)
+                for (int z = 3; z < SizeZ - 3; z++)
+                {
+                    int h = heights[x, z];
+                    var ground = Get(x, h, z);
+                    if (ground != Block.Grass && ground != Block.Snow) continue;
                     float forest = Mathf.PerlinNoise((x + mx) * 0.03f, (z + oz) * 0.03f);
                     double treeChance = type == 4 ? 0.06 : type == 1 ? 0.004 : (forest > 0.55f ? 0.035 : 0.006);
                     if (rng.NextDouble() > treeChance) continue;
                     float dc = Vector2.Distance(new Vector2(x, z), new Vector2(SizeX / 2f, SizeZ / 2f));
                     if (dc < 5f) continue;
-                    Tree(x, h + 1, z, 4 + rng.Next(3), rng);
+                    float moistT = Mathf.PerlinNoise((x + oz) * 0.012f, (z + ox) * 0.012f);
+                    double pick = rng.NextDouble();
+                    if (ground == Block.Snow || h >= 34) Spruce(x, h + 1, z, 6 + rng.Next(4), rng);
+                    else if (moistT < 0.4f && pick < 0.5) Tree(x, h + 1, z, 4 + rng.Next(2), rng, bAcaciaLog, bAcaciaLeaves);
+                    else if (pick < 0.3) Tree(x, h + 1, z, 5 + rng.Next(3), rng, bBirchLog, bBirchLeaves);
+                    else if (pick < 0.34) Tree(x, h + 1, z, 4 + rng.Next(2), rng, bCherryLog, bCherryLeaves);
+                    else Tree(x, h + 1, z, 4 + rng.Next(3), rng, Block.Log, Block.Leaves);
                 }
             _changedSinceSave = true;
         }
 
-        void Tree(int x, int y, int z, int trunk, System.Random rng)
+        void Spruce(int x, int y, int z, int trunk, System.Random rng)
+        {
+            if (y + trunk + 2 >= Height) return;
+            for (int i = 0; i < trunk; i++) _blocks[Idx(x, y + i, z)] = (byte)bSpruceLog;
+            for (int i = 2; i <= trunk + 1; i++)
+            {
+                int rad = Mathf.Max(0, (trunk + 1 - i) / 2);
+                if (i == trunk + 1) rad = 0;
+                for (int lx = -rad; lx <= rad; lx++)
+                    for (int lz = -rad; lz <= rad; lz++)
+                    {
+                        if (Mathf.Abs(lx) + Mathf.Abs(lz) > rad + 1) continue;
+                        int bx = x + lx, by = y + i, bz = z + lz;
+                        if (InBounds(bx, by, bz) && _blocks[Idx(bx, by, bz)] == 0) _blocks[Idx(bx, by, bz)] = (byte)bSpruceLeaves;
+                    }
+            }
+        }
+
+        void Tree(int x, int y, int z, int trunk, System.Random rng, Block log, Block leaves)
         {
             if (y + trunk + 3 >= Height) return;
-            for (int i = 0; i < trunk; i++) _blocks[Idx(x, y + i, z)] = (byte)Block.Log;
+            for (int i = 0; i < trunk; i++) _blocks[Idx(x, y + i, z)] = (byte)log;
             int top = y + trunk;
             for (int ly = -2; ly <= 1; ly++)
             {
@@ -372,7 +440,7 @@ namespace BlockForge.Voxel
                         if (Mathf.Abs(lx) == rad && Mathf.Abs(lz) == rad && rng.NextDouble() < 0.5) continue;
                         int bx = x + lx, by = top + ly, bz = z + lz;
                         if (!InBounds(bx, by, bz)) continue;
-                        if (_blocks[Idx(bx, by, bz)] == 0) _blocks[Idx(bx, by, bz)] = (byte)Block.Leaves;
+                        if (_blocks[Idx(bx, by, bz)] == 0) _blocks[Idx(bx, by, bz)] = (byte)leaves;
                     }
             }
         }
