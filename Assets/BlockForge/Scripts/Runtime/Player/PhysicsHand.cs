@@ -236,6 +236,9 @@ namespace BlockForge.Player
             Sfx.Play(Sfx.Pop, transform.position, 0.25f, 1.6f);
         }
 
+        /// <summary>Met directement un objet dans la main (captures d'écran, démos).</summary>
+        public void ForceGrab(Rigidbody rb) { if (!Busy && rb != null) Grab(rb); }
+
         public void ReleaseAll()
         {
             if (Climbing)

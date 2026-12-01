@@ -56,7 +56,9 @@ namespace BlockForge.EditorTools
         }
 
         [MenuItem("BlockForge/Configurer le projet")]
-        public static void Setup()
+        public static void Setup() => Setup(true);
+
+        public static void Setup(bool android)
         {
             Folder(SettingsDir); Folder(MaterialsDir); Folder(Root + "/Scenes");
             var pipe = EnsurePipeline();
@@ -71,8 +73,11 @@ namespace BlockForge.EditorTools
             PlayerSettings.colorSpace = ColorSpace.Linear;
             EnsureMaterials();
             EnsureScene();
-            ConfigureAndroid(1);
-            EnsureXR();
+            if (android)
+            {
+                ConfigureAndroid(1);
+                EnsureXR();
+            }
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
         }
@@ -334,6 +339,40 @@ namespace BlockForge.EditorTools
                 PlayerSettings.Android.useCustomKeystore = false;
                 rep.AppendLine("- ⚠️ Signature de débogage (secret BF_KEYSTORE_PASS absent) : il faudra désinstaller avant d'installer cette version");
             }
+        }
+
+        /// <summary>Version PC de test (sans casque) pour les captures d'écran automatiques du vrai rendu.</summary>
+        public static void BuildWindows()
+        {
+            var rep = new StringBuilder("# Construction PC (captures)\n\n");
+            int code = 1;
+            try
+            {
+                Directory.CreateDirectory("ci-out/windows");
+                Directory.CreateDirectory("build/Windows");
+                Setup(false);
+                PlayerSettings.companyName = "Sebrakon";
+                PlayerSettings.productName = "BlockForge VR";
+                PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+                PlayerSettings.defaultScreenWidth = 1920;
+                PlayerSettings.defaultScreenHeight = 1080;
+                PlayerSettings.runInBackground = true;
+                PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+                AssetDatabase.SaveAssets();
+                var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
+                var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                {
+                    scenes = scenes, locationPathName = "build/Windows/BlockForgeVR.exe", target = BuildTarget.StandaloneWindows64, options = BuildOptions.None
+                });
+                rep.AppendLine("- Résultat : **" + r.summary.result + "**, " + r.summary.totalErrors + " erreur(s)");
+                foreach (var step in r.steps)
+                    foreach (var m in step.messages.Where(m => m.type == LogType.Error || m.type == LogType.Exception).Take(20))
+                        rep.AppendLine("- ❌ " + step.name + " : " + m.content.Split('\n')[0]);
+                code = r.summary.result == BuildResult.Succeeded ? 0 : 1;
+            }
+            catch (Exception e) { rep.AppendLine("- ❌ Exception : " + e.Message); Debug.LogException(e); }
+            File.WriteAllText("ci-out/windows/build.md", rep.ToString());
+            EditorApplication.Exit(code);
         }
 
         static void Folder(string path)

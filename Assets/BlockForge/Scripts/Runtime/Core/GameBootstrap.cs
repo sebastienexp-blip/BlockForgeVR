@@ -56,6 +56,7 @@ namespace BlockForge
             var sign = HelpSign(spawn + new Vector3(-2.2f, 0f, 2.2f), world);
             UI.GameMenu.Create();
             EnvironmentController.Create(sun, sky, sign);
+            CaptureDirector.TryStart();
         }
 
         /// <summary>Panneau d'aide planté près du point de départ.</summary>
