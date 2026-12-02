@@ -28,7 +28,14 @@ namespace BlockForge.Player
         const float Gravity = 22f, JumpSpeed = 7.4f;
 
         CharacterController _cc;
-        float _vy;
+        float _vy, _airTime, _landSpeed;
+        int _airJumps;
+        Vector3 _overrideVel;
+        bool _wasOverride;
+        public float VerticalSpeed => _vy;
+        public CharacterController Controller => _cc;
+        /// <summary>Élan donné au joueur (pouvoirs, explosions…).</summary>
+        public void Launch(Vector3 v) { _vy = v.y; _knock = new Vector3(v.x, 0f, v.z); }
         Vector3 _knock;
         bool _snapReady = true;
         bool _sprint;
@@ -191,6 +198,15 @@ namespace BlockForge.Player
                 AfterMove();
                 return;
             }
+            // Pouvoirs : vol, balancement à la toile… (le pouvoir gère tout le déplacement)
+            if (PowerSystem.Instance != null && PowerSystem.Instance.MovementOverride(this, L.Stick, dt, out var pv))
+            {
+                _vy = 0f; _knock = Vector3.zero; _overrideVel = pv; _wasOverride = true;
+                _cc.Move(pv * dt);
+                AfterMove();
+                return;
+            }
+            if (_wasOverride) { _wasOverride = false; _vy = _overrideVel.y; _knock = new Vector3(_overrideVel.x, 0f, _overrideVel.z); }
             if (_climbVelocity.sqrMagnitude > 0.01f)
             {
                 // On lâche la paroi : on garde l'élan (se propulser vers le haut, sauter de paroi en paroi)
@@ -207,7 +223,7 @@ namespace BlockForge.Player
             var fwd = Settings.HeadRelativeMove ? Head.forward : TrackingToWorld(L.Rotation) * Vector3.forward;
             fwd.y = 0; fwd = fwd.sqrMagnitude > 1e-4f ? fwd.normalized : transform.forward;
             var right = Vector3.Cross(Vector3.up, fwd);
-            move = (fwd * stick.y + right * stick.x) * Settings.MoveSpeed * (_sprint ? Settings.SprintMult : 1f);
+            move = (fwd * stick.y + right * stick.x) * Settings.MoveSpeed * (_sprint ? Settings.SprintMult : 1f) * Powers.SpeedMult;
             if (GameMenu.AnyOpen) move = Vector3.zero;
             MoveAmount = move.magnitude / Mathf.Max(0.1f, Settings.MoveSpeed);
 
@@ -219,9 +235,18 @@ namespace BlockForge.Player
             HeadUnderwater = world != null && world.IsWater(Head.position + Vector3.up * 0.05f);
             _waterMat.SetColor("_BaseColor", new Color(0.1f, 0.3f, 0.6f, HeadUnderwater ? 0.38f : 0f));
             if (InWater != wasIn && Mathf.Abs(_vy) > 1f) { Sfx.Play(Sfx.Splash, feet, 0.8f, Random.Range(0.8f, 1.1f)); FX.Splash(feet); }
+            if (InWater && Powers.Has(Powers.WaterWalk))
+            {
+                // Marche sur l'eau : la surface porte comme un sol
+                InWater = false;
+                if (_vy < 0f) _vy = 0f;
+                if (world != null && world.IsWater(transform.position + Vector3.up * 0.05f)) _cc.Move(Vector3.up * 4f * dt);
+                if (R.PrimaryDown && !GameMenu.AnyOpen) _vy = JumpSpeed * Powers.JumpMult;
+            }
             if (InWater)
             {
-                move *= 0.6f;
+                move *= Powers.Has(Powers.AquaticId) ? 1.6f : 0.6f;
+                if (Powers.Has(Powers.AquaticId)) { var swim = Head.forward * L.Stick.y * 5f; _cc.Move(new Vector3(0f, swim.y, 0f) * dt); }
                 _vy = Mathf.MoveTowards(_vy, -0.8f, Gravity * 0.25f * dt);
                 if (R.Primary && !GameMenu.AnyOpen) _vy = Mathf.MoveTowards(_vy, 3.2f, 14f * dt);
                 // Sortir de l'eau en nageant contre un bord
@@ -246,7 +271,9 @@ namespace BlockForge.Player
                     var frag = gh.collider.GetComponent<FragileBlock>();
                     if (frag != null) frag.Touch();
                 }
-                float jump = JumpSpeed * Mathf.Sqrt(Mathf.Max(0.05f, Settings.JumpPower * Settings.Gravity));
+                float jump = JumpSpeed * Mathf.Sqrt(Mathf.Max(0.05f, Settings.JumpPower * Settings.Gravity)) * Powers.JumpMult;
+                if (_airTime > 0.25f) PowerSystem.Instance?.OnLand(this, _landSpeed);
+                _airTime = 0f; _airJumps = 0;
                 if (R.PrimaryDown && !GameMenu.AnyOpen) _vy = jump;
                 else if (Settings.AutoJump && move.sqrMagnitude > 0.5f && StepAhead(move)) _vy = Mathf.Max(jump * 0.82f, JumpSpeed * 0.82f * Mathf.Sqrt(Settings.Gravity));
                 if (move.sqrMagnitude > 0.5f)
@@ -255,7 +282,15 @@ namespace BlockForge.Player
                     if (_stepTimer <= 0f) { _stepTimer = 0.42f; if (Settings.Footsteps) { var wv = VoxelWorld.Instance; var under = wv != null ? wv.Get(VoxelWorld.ToBlock(transform.position + Vector3.down * 0.3f)) : Block.Grass; Sfx.Footstep(under, InWater, transform.position, _sprint ? 0.5f : 0.35f); } }
                 }
             }
-            _vy -= Gravity * Settings.Gravity * dt;
+            else
+            {
+                // En l'air : double saut, planeur
+                _airTime += dt; _landSpeed = Mathf.Max(_landSpeed * 0.98f, -_vy);
+                if (R.PrimaryDown && !GameMenu.AnyOpen && _airJumps < Powers.AirJumps) { _airJumps++; _vy = JumpSpeed * Powers.JumpMult; FX.Poof(transform.position, new Color(0.8f, 0.9f, 1f), 10); Sfx.Play("power/whoosh", transform.position, 0.5f, 1.3f); }
+                if (Powers.Has(Powers.Glide) && R.Primary && _vy < -2.2f) _vy = Mathf.Lerp(_vy, -2.2f, 0.25f);
+            }
+            if (_cc.isGrounded) _landSpeed = 0f;
+            _vy -= Gravity * Settings.Gravity * Powers.GravityMult * dt;
             _knock = Vector3.MoveTowards(_knock, Vector3.zero, (_cc.isGrounded ? 18f : 3f) * dt);
             _cc.Move((move + _knock + Vector3.up * _vy) * dt);
             if ((_cc.collisionFlags & CollisionFlags.Above) != 0 && _vy > 0f) _vy = 0f;
@@ -302,8 +337,8 @@ namespace BlockForge.Player
 
         public void Damage(float amount)
         {
-            if (amount <= 0f || Settings.Invincible) return;
-            amount *= Inventory.DamageFactor; // armure portée
+            if (amount <= 0f || Settings.Invincible || Powers.Has(Powers.InvincibleId)) return;
+            amount *= Inventory.DamageFactor * Powers.DamageTaken; // armure portée, peau d'acier
             Health -= amount;
             _lastHurt = Time.time;
             _flash = Mathf.Clamp01(_flash + amount / 30f);

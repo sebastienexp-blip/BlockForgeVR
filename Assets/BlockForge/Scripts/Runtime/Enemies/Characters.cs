@@ -310,7 +310,7 @@ namespace BlockForge.Enemies
             if (IsHostile)
             {
                 float best = 16f;
-                bool playerOk = rig != null && Settings.EnemiesAttack;
+                bool playerOk = rig != null && Settings.EnemiesAttack && !Powers.Invisible;
                 if (playerOk) { float d = Vector3.Distance(rig.Head.position, me); if (d < 30f) { best = Mathf.Min(d, 30f); target = rig.Head.position; aggressive = true; } }
                 foreach (var o in All)
                 {
@@ -423,7 +423,7 @@ namespace BlockForge.Enemies
         void CharacterAttack(VRRig rig, Vector3 target, float dist, bool aggressive)
         {
             if (!aggressive || _hitDamage <= 0f) return;
-            if (IsHostile && _targetChar == null && _targetAnimal == null && !Settings.EnemiesAttack) return;
+            if (IsHostile && _targetChar == null && _targetAnimal == null && (!Settings.EnemiesAttack || Powers.Invisible)) return;
             var sp = Spec;
             if (sp.Ranged || sp.Mage)
             {

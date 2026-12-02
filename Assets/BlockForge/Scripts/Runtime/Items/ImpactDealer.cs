@@ -125,14 +125,16 @@ namespace BlockForge.Items
                 float hitSpeed = Mathf.Max(along, pv.magnitude * 0.55f);
                 float massK = body != null ? Mathf.Lerp(0.8f, 1.35f, Mathf.InverseLerp(0.5f, 6f, body.mass)) : 1f;
                 float eff2 = Mathf.Max(0f, hitSpeed - MinSpeed * 0.5f);
-                float dmg = eff2 * DamagePerSpeed * mult * massK * Settings.WeaponDamage;
+                float dmg = eff2 * DamagePerSpeed * mult * massK * Settings.WeaponDamage * (Hand != null || wielded ? Powers.StrengthMult : 1f);
                 if (dmg <= 0.5f) return;
                 float weaponMass = body != null ? Mathf.Min(body.mass, 8f) : 1.5f;
                 // Lame : coupe réelle dans le sens du coup (plan contenant la lame et sa trajectoire)
                 bool sliced = false;
                 if (Settings.Dismember && sharp && wielded && hitSpeed > 3.2f && dmg > 12f && CutPlane(contact.point, pv, out var plane))
                     sliced = part.Owner.SlicePart(part, plane, contact.point, pv.normalized * Mathf.Min(3f, hitSpeed * 0.3f));
-                part.Owner.TakeHit(part, dmg, false, pv * weaponMass, contact.point);
+                part.Owner.TakeHit(part, dmg, false, pv * weaponMass * (Powers.Has(Powers.SuperStrength) ? 2.5f : 1f), contact.point);
+                if (Hand != null) PowerSystem.OnPunch(part, contact.point, dmg);
+                else if (wielded && Powers.Has(Powers.Vampire)) Player.VRRig.Instance?.HealBy(dmg * 0.15f);
                 if (Settings.Gore) part.Owner.GoreHit(part, contact.point, pv, dmg, sharp && wielded, sliced);
                 if (sharp) Sfx.Play(Sfx.Slash, contact.point, Mathf.Clamp(0.4f + dmg / 40f, 0.4f, 1f), Random.Range(0.9f, 1.2f));
                 else Sfx.Play(dmg > 25f || (body != null && body.mass >= 3f) ? "combat/punch_heavy" : "combat/punch", contact.point, Mathf.Clamp(0.35f + dmg / 30f, 0.35f, 1f), 1f / Mathf.Sqrt(massK));

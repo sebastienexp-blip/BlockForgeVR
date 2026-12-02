@@ -511,7 +511,7 @@ namespace BlockForge.Enemies
 
             // Attaque à portée
             if (Spec != null) { if (!stunned && !resync) CharacterAttack(rig, target, dist, aggressive); }
-            else if (!stunned && !resync && Settings.EnemiesAttack && _hitDamage > 0f && dist < 1.1f * s && Time.time > _nextAttack && Mathf.Abs(target.y - _head.transform.position.y) < 1.2f * s)
+            else if (!stunned && !resync && Settings.EnemiesAttack && !Powers.Invisible && _hitDamage > 0f && dist < 1.1f * s && Time.time > _nextAttack && Mathf.Abs(target.y - _head.transform.position.y) < 1.2f * s)
             {
                 _nextAttack = Time.time + Random.Range(1.1f, 1.7f);
                 _attackT = 0f;
@@ -793,6 +793,37 @@ namespace BlockForge.Enemies
             Sfx.Play("combat/dismember", p.transform.position, 0.9f, 1.05f);
             p.gameObject.AddComponent<Items.Grabbable>().DisplayName = "Morceau";
             if (p.IsHead) Die();
+        }
+
+        // ───────────────────────── Pouvoirs du joueur ─────────────────────────
+        public Rigidbody ChestBody => _chest != null ? _chest.Body : null;
+        public bool Attacking => _attackT >= 0f;
+        public void HealBy(float hp) { if (Alive) Health = Mathf.Min(Health + hp, (Spec != null && Spec.Health > 0 ? Spec.Health : 100f) * 1.2f); }
+        public Vector3 Center => _chest != null ? _chest.transform.position : transform.position;
+
+        /// <summary>Étourdi : muscles relâchés quelques secondes (il s'effondre puis se relève).</summary>
+        public void Stun(float seconds) { if (!Alive) return; ApplyDamage(0.01f, seconds); _stunUntil = Mathf.Max(_stunUntil, Time.time + seconds); _strength = Mathf.Min(_strength, 0.05f); }
+
+        /// <summary>Gelé / figé : le corps devient une statue pendant quelques secondes.</summary>
+        public void Freeze(float seconds)
+        {
+            if (_frozenUntil > Time.time) { _frozenUntil = Time.time + seconds; return; }
+            _frozenUntil = Time.time + seconds;
+            foreach (var p in _parts) if (p != null && p.Body != null && !p.Detached) { p.Body.linearVelocity = Vector3.zero; p.Body.angularVelocity = Vector3.zero; p.Body.isKinematic = true; }
+            CancelInvoke(nameof(Unfreeze)); Invoke(nameof(Unfreeze), seconds);
+        }
+        float _frozenUntil;
+        void Unfreeze() { foreach (var p in _parts) if (p != null && p.Body != null) p.Body.isKinematic = false; _frozenUntil = 0f; }
+        public bool Frozen => _frozenUntil > Time.time;
+
+        /// <summary>Contrôle mental : il change de camp.</summary>
+        public void Convert(Faction f) { Faction = f; _targetChar = null; _targetAnimal = null; }
+
+        /// <summary>Pousse tout le corps (souffle, onde de choc…).</summary>
+        public void Push(Vector3 impulse)
+        {
+            foreach (var p in _parts) if (p != null && p.Body != null && !p.Body.isKinematic) p.Body.AddForce(impulse * p.Body.mass / Mathf.Max(1f, _totalMass) * 3f, ForceMode.Impulse);
+            _rootPos += new Vector3(impulse.x, 0f, impulse.z).normalized * Mathf.Min(0.6f, impulse.magnitude * 0.02f);
         }
 
         // ───────────────────────── Mode ultra gore ─────────────────────────

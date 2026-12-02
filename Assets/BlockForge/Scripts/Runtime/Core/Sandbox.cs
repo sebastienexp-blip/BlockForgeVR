@@ -214,7 +214,7 @@ namespace BlockForge
         void Update()
         {
             AutoSpawn();
-            if (UI.GameMenu.AnyOpen) return;
+            if (UI.GameMenu.AnyOpen || Powers.PowerMode) return;
             var L = XRInput.Left; var R = XRInput.Right;
             if (R.SecondaryDown)
             {

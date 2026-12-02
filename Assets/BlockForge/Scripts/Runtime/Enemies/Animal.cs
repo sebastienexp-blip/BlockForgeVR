@@ -323,7 +323,7 @@ namespace BlockForge.Enemies
             return true;
         }
 
-        bool Aggressive => Settings.EnemiesAttack && Time.time > _friendUntil && (Sp.Temper == Temper.Hostile || Time.time < _angryUntil);
+        bool Aggressive => Settings.EnemiesAttack && !Powers.Invisible && Time.time > _friendUntil && (Sp.Temper == Temper.Hostile || Time.time < _angryUntil);
 
         // ───────────────────────── Comportement ─────────────────────────
         void FixedUpdate()

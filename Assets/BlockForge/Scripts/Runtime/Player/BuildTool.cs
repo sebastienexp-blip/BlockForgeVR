@@ -48,7 +48,7 @@ namespace BlockForge.Player
             var c = _hand.Ctrl;
             var w = VoxelWorld.Instance;
             if (w == null) return;
-            if (_hand.Busy || UI.GameMenu.AnyOpen) { Hide(); _active = false; return; }
+            if (_hand.Busy || UI.GameMenu.AnyOpen || Powers.HandsBusy) { Hide(); _active = false; return; }
 
             if (c.TriggerDown) _active = true;
             if (!_active) { Hide(); return; }

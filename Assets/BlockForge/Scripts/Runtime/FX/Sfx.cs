@@ -20,7 +20,7 @@ namespace BlockForge
         static Sfx _inst;
         static readonly Dictionary<string, AudioClip[]> Groups = new Dictionary<string, AudioClip[]>();
         static readonly Dictionary<AudioClip, string> GroupOf = new Dictionary<AudioClip, string>();
-        static readonly string[] Folders = { "ambience", "animals", "blocks", "combat", "creatures", "steps", "ui", "voices", "world" };
+        static readonly string[] Folders = { "ambience", "animals", "blocks", "combat", "creatures", "power", "steps", "ui", "voices", "world" };
 
         AudioSource[] _pool;
         int _next;

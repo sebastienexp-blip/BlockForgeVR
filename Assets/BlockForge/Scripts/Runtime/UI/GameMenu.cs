@@ -33,7 +33,7 @@ namespace BlockForge.UI
         float _nextRefresh;
         readonly Dictionary<string, float> _confirm = new Dictionary<string, float>();
 
-        static readonly string[] Tabs = { "Jeu", "Déplacement", "Mains & combat", "Construction", "Blocs", "Créer", "Personnages", "Animaux", "Météo & heure", "Graphismes", "Audio", "Maps & monde", "Infos", "Inventaire" };
+        static readonly string[] Tabs = { "Jeu", "Déplacement", "Mains & combat", "Construction", "Blocs", "Créer", "Personnages", "Animaux", "Météo & heure", "Graphismes", "Audio", "Maps & monde", "Infos", "Pouvoirs", "Inventaire" };
 
         delegate void RowBuilder(Transform parent, float y);
         readonly List<RowBuilder> _rows = new List<RowBuilder>();
@@ -146,6 +146,7 @@ namespace BlockForge.UI
                 case 10: TabAudio(); break;
                 case 11: TabWorld(); break;
                 case 12: TabInfo(); grid = true; break;
+                case 13: TabPowers(); grid = true; break;
             }
             int pages = grid ? Mathf.Max(1, _gridPages) : Mathf.Max(1, Mathf.CeilToInt(_rows.Count / (float)RowsPerPage));
             _page = Mathf.Clamp(_page, 0, pages - 1);
@@ -386,6 +387,44 @@ namespace BlockForge.UI
             VRUI.Button(_content, "Faire revenir les villageois", new Vector2(-0.1f, y), new Vector2(0.36f, 0.05f), () => Sandbox.Instance.SpawnVillagers(), VRUI.Btn, 0.0034f);
             VRUI.Button(_content, "Éliminer les ennemis", new Vector2(0.3f, y), new Vector2(0.36f, 0.05f), () => Sandbox.Instance.KillAllEnemies(), VRUI.Danger, 0.0034f);
             VRUI.Label(_content, "Clique : le personnage va dans ta main. Vise avec la gâchette droite pour le poser au sol.\nVert = villageois, bleu = alliés, rouge = ennemis.", new Vector2(-0.285f, y - 0.06f), 0.0028f, VRUI.TextDim);
+        }
+
+        int _powerCat; string _powerInfo = "";
+        void TabPowers()
+        {
+            CategoryBar(Powers.Categories, _powerCat, v => _powerCat = v);
+            var list = Powers.All.FindAll(p => p.Category == Powers.Categories[_powerCat]);
+            const int cols = 2, rows = 7, per = cols * rows;
+            _gridPages = Mathf.CeilToInt(list.Count / (float)per);
+            _page = Mathf.Clamp(_page, 0, Mathf.Max(0, _gridPages - 1));
+            for (int k = 0; k < per; k++)
+            {
+                int li = _page * per + k;
+                if (li >= list.Count) break;
+                var p = list[li];
+                int cx = k % cols, cy = k / cols;
+                bool on = Powers.Has(p.Id);
+                string label = (on ? "● " : "○ ") + p.Name + (p.Kind == PowerKind.Hand ? "  [main]" : "");
+                VRUI.Button(_content, label, new Vector2(-0.09f + cx * 0.395f, 0.205f - cy * 0.058f), new Vector2(0.385f, 0.05f),
+                    () => { Powers.Toggle(p.Id); _powerInfo = p.Name + " : " + p.Info; if (Powers.Has(p.Id) && p.Kind == PowerKind.Hand) { Powers.PowerMode = true; Powers.Save(); } Rebuild(); },
+                    on ? VRUI.On : VRUI.Btn, 0.0031f);
+            }
+            var info = string.IsNullOrEmpty(_powerInfo) ? "Clique sur un pouvoir pour l'activer / le désactiver. Tu peux en cumuler autant que tu veux.\n[main] = se lance avec la gâchette en mode pouvoirs (B maintenu). B / Y : pouvoir suivant." : _powerInfo;
+            VRUI.Label(_content, Wrap(info, 95), new Vector2(-0.285f, -0.215f), 0.0026f, VRUI.TextDim);
+            VRUI.Button(_content, Powers.PowerMode ? "Mode pouvoirs : ON" : "Mode pouvoirs : OFF", new Vector2(-0.12f, -0.272f), new Vector2(0.3f, 0.045f), () => { Powers.PowerMode = !Powers.PowerMode; Powers.Save(); Rebuild(); }, Powers.PowerMode ? VRUI.On : VRUI.Off, 0.0032f);
+            VRUI.Button(_content, "Tout désactiver (" + Powers.Count + ")", new Vector2(0.22f, -0.272f), new Vector2(0.3f, 0.045f), () => { Powers.Clear(); Rebuild(); }, VRUI.Danger, 0.0032f);
+        }
+
+        static string Wrap(string s, int width)
+        {
+            var sb = new System.Text.StringBuilder(); int col = 0;
+            foreach (var w in s.Split(' '))
+            {
+                if (w.Contains("\n")) { sb.Append(w); col = 0; sb.Append(' '); continue; }
+                if (col + w.Length > width) { sb.Append('\n'); col = 0; }
+                sb.Append(w).Append(' '); col += w.Length + 1;
+            }
+            return sb.ToString();
         }
 
         static readonly string[] AnimalCats = { "Tous les animaux", "Terrestres", "Marins", "Volants", "Prédateurs & dangereux", "Compagnons & paisibles" };

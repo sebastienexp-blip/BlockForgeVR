@@ -301,7 +301,7 @@ namespace BlockForge.Player
         static bool CanClimbAt(Vector3 palm)
         {
             int n = Physics.OverlapSphereNonAlloc(palm, Mathf.Max(0.07f, Settings.GrabRadius * 0.8f), ClimbHits, Layers.WorldMask, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < n; i++) if (ClimbHits[i].GetComponent<NoClimb>() == null) return true;
+            for (int i = 0; i < n; i++) if (ClimbHits[i].GetComponent<NoClimb>() == null || Powers.Has(Powers.SpiderClimb)) return true;
             return false;
         }
 
@@ -325,7 +325,7 @@ namespace BlockForge.Player
             if (best != null) { Grab(best); return; }
 
             // Rien à attraper : si la main touche le décor, on s'y agrippe (escalade)
-            if (Settings.Climbing && CanClimbAt(palm))
+            if ((Settings.Climbing || Powers.Has(Powers.SpiderClimb)) && CanClimbAt(palm))
             {
                 Climbing = true;
                 _climbAnchor = Body.position;
@@ -412,7 +412,7 @@ namespace BlockForge.Player
                 {
                     var v = WorldVelocity;
                     if (rb.mass < 5f && v.sqrMagnitude > 1f)
-                        rb.linearVelocity = Vector3.Lerp(rb.linearVelocity, v * Settings.ThrowPower, Mathf.InverseLerp(5f, 0.5f, rb.mass));
+                        rb.linearVelocity = Vector3.Lerp(rb.linearVelocity, v * Settings.ThrowPower * Powers.StrengthMult, Mathf.InverseLerp(5f * Powers.StrengthMult, 0.5f, rb.mass));
                     else if (Settings.ThrowPower > 1.3f) rb.linearVelocity *= Mathf.Lerp(1f, Settings.ThrowPower / 1.25f, 0.5f);
                 }
                 else Ctrl.Haptic(0.5f, 0.06f);
