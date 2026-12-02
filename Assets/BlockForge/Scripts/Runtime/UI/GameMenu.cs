@@ -473,7 +473,7 @@ namespace BlockForge.UI
             ActionRow("Tester le son", "Jouer", () => Sfx.Play("combat/clang", VRRig.Instance.Head.position + VRRig.Instance.Head.forward, 1f, 1f));
         }
 
-        static readonly string[] TowerNames = { "Tour de verre (300)", "Zigzag (150)", "Carrée (200)", "ADN (250)", "Pilier (120)", "Nuage (180)", "En huit (200)", "Échelle (160)" };
+        static readonly string[] TowerNames = { "Tour de verre (300)", "Escalade (120)", "Trampolines (200)", "Mouvante (150)", "Échelles (160)", "Labyrinthe (120)", "Poutres (150)", "Fragile (150)" };
         int _towerPick;
 
         void LoadMap()

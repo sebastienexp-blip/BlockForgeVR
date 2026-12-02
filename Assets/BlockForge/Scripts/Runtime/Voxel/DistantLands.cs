@@ -80,6 +80,11 @@ namespace BlockForge.Voxel
                     var b = new Vector3(xs[i + 1], hgt[i + 1, j], zs[j]);
                     var c = new Vector3(xs[i + 1], hgt[i + 1, j + 1], zs[j + 1]);
                     var d = new Vector3(xs[i], hgt[i, j + 1], zs[j + 1]);
+                    if (map == 2)
+                    {
+                        // Map de la Tour du ciel : le paysage épouse la courbure de la planète
+                        if (!Wrap(ref a) || !Wrap(ref b) || !Wrap(ref c) || !Wrap(ref d)) continue;
+                    }
                     Tri(a, d, c, verts, uvs, tris, rng, seed);
                     Tri(a, c, b, verts, uvs, tris, rng, seed);
                     float minH = Mathf.Min(Mathf.Min(a.y, b.y), Mathf.Min(c.y, d.y));
@@ -114,6 +119,22 @@ namespace BlockForge.Voxel
                 wr.sharedMaterial = Mats.Transparent(new Color(0.18f, 0.42f, 0.7f, 0.82f));
                 wr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
+        }
+
+        /// <summary>Enroule un point du paysage sur la sphère de la planète (à partir du bord de l'île).</summary>
+        static bool Wrap(ref Vector3 p)
+        {
+            var q = new Vector3(Mathf.Clamp(p.x, 0f, VoxelWorld.SizeX), 0f, Mathf.Clamp(p.z, 0f, VoxelWorld.SizeZ));
+            var off = new Vector3(p.x - q.x, 0f, p.z - q.z);
+            float e = off.magnitude;
+            if (e < 0.001f) return true;
+            float R = PlanetView.Radius;
+            float th = e / R;
+            if (th > 1.35f) return false;
+            var n = off / e;
+            float up = p.y - 20f;
+            p = new Vector3(q.x, 20f, q.z) + n * (Mathf.Sin(th) * (R + up)) + Vector3.up * ((Mathf.Cos(th) - 1f) * R + up * Mathf.Cos(th));
+            return true;
         }
 
         static void Tri(Vector3 a, Vector3 b, Vector3 c, List<Vector3> v, List<Vector2> uv, List<int> t, System.Random rng, int seed)

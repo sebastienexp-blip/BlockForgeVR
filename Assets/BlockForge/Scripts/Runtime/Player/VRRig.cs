@@ -236,6 +236,16 @@ namespace BlockForge.Player
             if (_cc.isGrounded)
             {
                 if (_vy < 0f) _vy = -2f;
+                // Sol spécial : plateforme mobile (elle nous emporte), trampoline, verre fragile
+                if (Physics.Raycast(transform.position + Vector3.up * 0.2f, Vector3.down, out var gh, 0.45f, Layers.WorldMask, QueryTriggerInteraction.Ignore))
+                {
+                    var mp = gh.collider.GetComponentInParent<MovingPlatform>();
+                    if (mp != null) { _cc.Move(mp.Carry(transform.position, dt)); if (mp.YawRate != 0f) RotateAroundHead(mp.YawRate * dt); }
+                    var pad = gh.collider.GetComponent<JumpPad>();
+                    if (pad != null) { _vy = Mathf.Sqrt(2f * Gravity * Settings.Gravity * pad.Height); pad.Bounce(); }
+                    var frag = gh.collider.GetComponent<FragileBlock>();
+                    if (frag != null) frag.Touch();
+                }
                 float jump = JumpSpeed * Mathf.Sqrt(Mathf.Max(0.05f, Settings.JumpPower * Settings.Gravity));
                 if (R.PrimaryDown && !GameMenu.AnyOpen) _vy = jump;
                 else if (Settings.AutoJump && move.sqrMagnitude > 0.5f && StepAhead(move)) _vy = Mathf.Max(jump * 0.82f, JumpSpeed * 0.82f * Mathf.Sqrt(Settings.Gravity));

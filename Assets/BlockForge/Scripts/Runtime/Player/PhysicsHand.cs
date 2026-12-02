@@ -295,6 +295,16 @@ namespace BlockForge.Player
             else Body.angularVelocity = Vector3.zero;
         }
 
+        static readonly Collider[] ClimbHits = new Collider[8];
+
+        /// <summary>Y a-t-il une prise à cet endroit ? (pas les surfaces trop lisses, comme le mur de la tour d'escalade)</summary>
+        static bool CanClimbAt(Vector3 palm)
+        {
+            int n = Physics.OverlapSphereNonAlloc(palm, Mathf.Max(0.07f, Settings.GrabRadius * 0.8f), ClimbHits, Layers.WorldMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++) if (ClimbHits[i].GetComponent<NoClimb>() == null) return true;
+            return false;
+        }
+
         // ───────────────────────── Saisie ─────────────────────────
         void TryGrab()
         {
@@ -315,7 +325,7 @@ namespace BlockForge.Player
             if (best != null) { Grab(best); return; }
 
             // Rien à attraper : si la main touche le décor, on s'y agrippe (escalade)
-            if (Settings.Climbing && Physics.CheckSphere(palm, Mathf.Max(0.07f, Settings.GrabRadius * 0.8f), Layers.WorldMask, QueryTriggerInteraction.Ignore))
+            if (Settings.Climbing && CanClimbAt(palm))
             {
                 Climbing = true;
                 _climbAnchor = Body.position;

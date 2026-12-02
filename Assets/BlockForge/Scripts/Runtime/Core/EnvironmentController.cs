@@ -120,9 +120,10 @@ namespace BlockForge
             RenderSettings.fogStartDistance = WeatherSystem.FogFactor < 0.5f ? 2f : fd * 0.45f;
             if (space > 0.001f)
             {
-                RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, new Color(0.02f, 0.06f, 0.13f), space); // se fond dans le bleu de la planète
-                RenderSettings.fogEndDistance = Mathf.Lerp(fd, Mathf.Max(fd, headY * 1.6f + 120f), Mathf.Clamp01(space * 3f));
-                RenderSettings.fogStartDistance = Mathf.Lerp(RenderSettings.fogStartDistance, RenderSettings.fogEndDistance * 0.7f, Mathf.Clamp01(space * 3f));
+                // Dans l'espace : on voit très loin (la planète entière), avec la brume bleutée de l'atmosphère sur le sol
+                RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, new Color(0.32f, 0.5f, 0.78f) * Mathf.Lerp(0.6f, 1f, day), space);
+                RenderSettings.fogEndDistance = Mathf.Max(fd, Mathf.Lerp(fd, 6000f, Mathf.Pow(space, 0.6f)));
+                RenderSettings.fogStartDistance = Mathf.Lerp(RenderSettings.fogStartDistance, 250f, space);
                 RenderSettings.ambientSkyColor *= Mathf.Lerp(1f, 0.35f, space);
                 RenderSettings.ambientEquatorColor *= Mathf.Lerp(1f, 0.35f, space);
             }
@@ -138,7 +139,7 @@ namespace BlockForge
                 if (_sky.HasProperty("_Exposure")) _sky.SetFloat("_Exposure", (Mathf.Lerp(0.08f, 1.25f, day) * Mathf.Lerp(1f, 0.55f, WeatherSystem.Gray) + WeatherSystem.LightningFlash) * Mathf.Lerp(1f, 0.25f, space));
                 if (_sky.HasProperty("_AtmosphereThickness")) _sky.SetFloat("_AtmosphereThickness", Mathf.Lerp(Mathf.Lerp(1f, 0.6f, WeatherSystem.Gray), 0.02f, space));
                 // Vu de l'espace, le dessous de l'horizon devient un océan bleu profond (la planète)
-                if (_sky.HasProperty("_GroundColor")) _sky.SetColor("_GroundColor", Color.Lerp(RenderSettings.fogColor * 0.85f, new Color(0.06f, 0.2f, 0.45f), space)); // au-delà du brouillard : la même brume que l'horizon
+                if (_sky.HasProperty("_GroundColor")) _sky.SetColor("_GroundColor", Color.Lerp(RenderSettings.fogColor * 0.85f, Color.black, space)); // dans l'espace : noir tout autour // au-delà du brouillard : la même brume que l'horizon
                 if (_sky.HasProperty("_SkyTint")) _sky.SetColor("_SkyTint", Color.Lerp(new Color(0.5f, 0.5f, 0.5f), new Color(0.3f, 0.3f, 0.32f), WeatherSystem.Gray));
             }
             else if (VRRig.Instance != null) VRRig.Instance.Cam.backgroundColor = RenderSettings.fogColor;
