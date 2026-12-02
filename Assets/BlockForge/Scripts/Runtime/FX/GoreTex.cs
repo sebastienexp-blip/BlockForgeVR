@@ -234,7 +234,7 @@ namespace BlockForge
                     float x = (i + 0.5f) / S * 2f - 1f, y = (j + 0.5f) / S * 2f - 1f;
                     float r = Mathf.Sqrt(x * x + y * y) * (1f + (N(x, y, 4f, 6f) - 0.5f) * 0.5f);
                     var c = Color.Lerp(new Color(0.55f, 0.06f, 0.08f), new Color(0.3f, 0.12f, 0.3f), Mathf.Clamp01(r * 1.4f));
-                    if (r < 0.3f && N(x, y, 18f, 2f) > 0.5f) c = new Color(0.6f, 0.03f, 0.03f); // écorchure qui saigne
+                    if (r < 0.32f) c = Color.Lerp(new Color(0.62f, 0.05f, 0.05f), c, Mathf.Clamp01((r - 0.18f) / 0.14f)); // écorchure au centre
                     float a = Mathf.Clamp01((1f - r) * 1.8f) * 0.85f;
                     px[j * S + i] = new Color(c.r, c.g, c.b, a);
                 }

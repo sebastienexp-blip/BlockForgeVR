@@ -407,7 +407,7 @@ namespace BlockForge
             Sandbox.Instance.ClearSpawned();
             rig.Respawn();
             yield return null;
-            var gBase = rig.transform.position + fwd22 * 2.6f;
+            var gBase = rig.transform.position + fwd22 * 3.4f;
             var side23 = Vector3.Cross(Vector3.up, fwd22);
             Sandbox.Instance.SpawnCharacterAt(0, cwv.FeetAt(gBase - side23 * 1.1f, rig.transform.position.y, 3), Quaternion.LookRotation(-fwd22).eulerAngles.y);
             Sandbox.Instance.SpawnCharacterAt(CharacterSpec.All.Count, cwv.FeetAt(gBase + side23 * 0.2f, rig.transform.position.y, 3), Quaternion.LookRotation(-fwd22).eulerAngles.y);
@@ -428,11 +428,19 @@ namespace BlockForge
                 gi++;
             }
             if (pig != null) pig.SliceBy(new Plane((fwd22 + side23 * 0.3f).normalized, pig.transform.position + Vector3.up * 0.3f), pig.transform.position + Vector3.up * 0.3f, side23 * 1.2f);
-            yield return new WaitForSeconds(1.8f);
-            for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.localPosition = headLocal; head.rotation = Quaternion.LookRotation(gBase + Vector3.up * 0.6f - head.position); yield return null; }
+            for (float t = 0; t < 0.9f; t += Time.deltaTime) { head.localPosition = headLocal + new Vector3(0f, 0.7f, -0.4f); head.rotation = Quaternion.LookRotation(gBase + Vector3.up * 0.5f - head.position); yield return null; }
             yield return Shot("23_gore.png", null);
-            yield return new WaitForSeconds(2.5f);
+            yield return new WaitForSeconds(3f);
+            for (float t = 0; t < 0.2f; t += Time.deltaTime) { head.localPosition = headLocal + new Vector3(0f, 0.7f, -0.4f); head.rotation = Quaternion.LookRotation(gBase - head.position); yield return null; }
             yield return Shot("23b_gore_sang.png", null);
+            // Gros plan sur les morceaux (tranches : peau, graisse, muscle, os)
+            GameObject piece = null;
+            foreach (var go in FindObjectsByType<Bleeder>(FindObjectsSortMode.None)) { if (go != null && go.transform.parent != null && go.transform.parent.GetComponent<Rigidbody>() != null && go.GetComponentInChildren<MeshRenderer>() != null) { piece = go.transform.parent.gameObject; break; } }
+            if (piece != null)
+            {
+                for (float t = 0; t < 0.2f; t += Time.deltaTime) { head.position = piece.transform.position + new Vector3(0.35f, 0.45f, -0.35f); head.rotation = Quaternion.LookRotation(piece.transform.position - head.position); yield return null; }
+                yield return Shot("23c_gore_tranche.png", null);
+            }
             Settings.Gore = false; Settings.Blood = false;
 
             yield return new WaitForSeconds(0.5f);

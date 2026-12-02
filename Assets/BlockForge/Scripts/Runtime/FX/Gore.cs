@@ -165,14 +165,14 @@ namespace BlockForge
                     position = pos + Random.insideUnitSphere * 0.015f,
                     velocity = v,
                     startColor = new Color(Random.Range(0.4f, 0.62f), Random.Range(0.0f, 0.03f), Random.Range(0.01f, 0.04f)),
-                    startSize = Random.Range(0.012f, 0.03f) * Mathf.Lerp(0.8f, 1.4f, Mathf.Clamp01(amount)),
+                    startSize = Random.Range(0.016f, 0.038f) * Mathf.Lerp(0.8f, 1.4f, Mathf.Clamp01(amount)),
                     startLifetime = Random.Range(0.6f, 1.4f),
                     applyShapeToPosition = false
                 };
                 g._ps.Emit(e, 1);
                 // Une goutte sur trois est suivie jusqu'au sol pour y laisser une tache
                 if (k % 3 == 0 && g._drops.Count < 600)
-                    g._drops.Add(new Drop { P = e.position, V = v, Size = Random.Range(0.05f, 0.14f) * Mathf.Lerp(0.7f, 1.6f, Mathf.Clamp01(amount)) });
+                    g._drops.Add(new Drop { P = e.position, V = v, Size = Random.Range(0.08f, 0.22f) * Mathf.Lerp(0.7f, 1.6f, Mathf.Clamp01(amount)) });
             }
             // Fine brume rouge pour les gros jets
             if (amount > 0.6f)
@@ -199,7 +199,7 @@ namespace BlockForge
                 position = pos, velocity = v, startColor = new Color(0.45f, 0.01f, 0.02f),
                 startSize = Random.Range(0.012f, 0.022f), startLifetime = 1.2f, applyShapeToPosition = false
             }, 1);
-            if (g._drops.Count < 600) g._drops.Add(new Drop { P = pos, V = v, Size = Random.Range(0.03f, 0.07f) * Mathf.Clamp(amount, 0.5f, 1.5f) });
+            if (g._drops.Count < 600) g._drops.Add(new Drop { P = pos, V = v, Size = Random.Range(0.05f, 0.1f) * Mathf.Clamp(amount, 0.5f, 1.5f) });
         }
 
         /// <summary>Flaque qui s'étend sous un corps (s'agrandit d'elle-même).</summary>
@@ -329,7 +329,7 @@ namespace BlockForge
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var mr = go.AddComponent<MeshRenderer>();
             mr.sharedMaterial = Mats.Lit(c, 0.78f);
-            var mc = go.AddComponent<MeshCollider>(); mc.sharedMesh = mesh; mc.convex = true;
+            var bc = go.AddComponent<BoxCollider>(); bc.size = Vector3.one * 0.82f;
             var rb = go.AddComponent<Rigidbody>();
             rb.mass = mass * scale * scale * scale;
             rb.linearDamping = 0.6f; rb.angularDamping = 1.2f;

@@ -13,6 +13,7 @@ namespace BlockForge.Enemies
     /// </summary>
     public sealed class Face : MonoBehaviour
     {
+        static Mesh _cube;
         Transform _head;
         readonly Transform[] _lidPivot = new Transform[2], _lowLid = new Transform[2], _brow = new Transform[2], _iris = new Transform[2];
         Transform _mouthIn, _teeth, _upL, _upR, _loL, _loR, _jaw;
@@ -104,9 +105,10 @@ namespace BlockForge.Enemies
 
         static Transform Box(Transform parent, string name, Vector3 pos, Vector3 size, Color c, bool unlit, float smooth)
         {
-            var g = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            Object.DestroyImmediate(g.GetComponent<Collider>());
-            g.name = name;
+            // Pas de primitive (son collider ne peut pas être détruit pendant un contact physique)
+            if (_cube == null) { var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube); _cube = tmp.GetComponent<MeshFilter>().sharedMesh; Object.Destroy(tmp); }
+            var g = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+            g.GetComponent<MeshFilter>().sharedMesh = _cube;
             g.layer = Layers.Enemy;
             g.transform.SetParent(parent, false);
             g.transform.localPosition = pos;

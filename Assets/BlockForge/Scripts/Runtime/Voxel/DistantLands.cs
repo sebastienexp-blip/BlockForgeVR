@@ -134,7 +134,8 @@ namespace BlockForge.Voxel
             float th = e / R;
             if (th > 0.42f) return false; // au-delà : la planète elle-même
             var n = off / e;
-            float up = p.y - 20f;
+            // Les reliefs s'aplanissent vers l'horizon pour laisser voir la courbure de la planète depuis le sommet des tours
+            float up = (p.y - 20f) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.12f, 0.42f, th)));
             p = new Vector3(q.x, 20f, q.z) + n * (Mathf.Sin(th) * (R + up)) + Vector3.up * ((Mathf.Cos(th) - 1f) * R + up * Mathf.Cos(th));
             return true;
         }
