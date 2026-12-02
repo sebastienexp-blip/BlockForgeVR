@@ -345,31 +345,31 @@ namespace BlockForge
             rig.Respawn();
             yield return null;
             RagdollEnemy.Peaceful = true;
-            var basePos = rig.transform.position + Vector3.right * 3f;
-            var wv = VoxelWorld.Instance;
-            var zf = wv.FeetAt(basePos + Vector3.forward * 3f, rig.transform.position.y, 3);
-            Sandbox.Instance.SpawnCharacterAt(CharacterSpec.All.Count, zf, 180f);
-            var vf = wv.FeetAt(basePos + Vector3.forward * 3f + Vector3.right * 1.6f, rig.transform.position.y, 3);
-            Sandbox.Instance.SpawnCharacterAt(0, vf, 180f);
-            var sheep = Animal.Spawn(Species.All.FindIndex(s => s.Name == "Mouton"), wv.FeetAt(basePos + Vector3.forward * 2.2f - Vector3.right * 1.5f, rig.transform.position.y));
-            var melon = ItemFactory.Spawn(ItemKind.Watermelon, basePos + Vector3.forward * 1.6f + Vector3.up * 0.4f, Quaternion.identity);
-            var apple = ItemFactory.Spawn(ItemKind.Apple, basePos + Vector3.forward * 1.5f + Vector3.right * 0.5f + Vector3.up * 0.3f, Quaternion.identity);
+            var cutBase = rig.transform.position + Vector3.right * 3f;
+            var cwv = VoxelWorld.Instance;
+            var czf = cwv.FeetAt(cutBase + Vector3.forward * 3f, rig.transform.position.y, 3);
+            Sandbox.Instance.SpawnCharacterAt(CharacterSpec.All.Count, czf, 180f);
+            var cvf = cwv.FeetAt(cutBase + Vector3.forward * 3f + Vector3.right * 1.6f, rig.transform.position.y, 3);
+            Sandbox.Instance.SpawnCharacterAt(0, cvf, 180f);
+            var csheep = Animal.Spawn(Species.All.FindIndex(s => s.Name == "Mouton"), cwv.FeetAt(cutBase + Vector3.forward * 2.2f - Vector3.right * 1.5f, rig.transform.position.y));
+            var cmelon = ItemFactory.Spawn(ItemKind.Watermelon, cutBase + Vector3.forward * 1.6f + Vector3.up * 0.4f, Quaternion.identity);
+            var capple = ItemFactory.Spawn(ItemKind.Apple, cutBase + Vector3.forward * 1.5f + Vector3.right * 0.5f + Vector3.up * 0.3f, Quaternion.identity);
             yield return new WaitForSeconds(2.5f);
             foreach (var e in RagdollEnemy.All)
             {
                 if (e == null) continue;
                 foreach (var p in e.GetComponentsInChildren<RagdollPart>())
                 {
-                    if (p.name == "Chest") { var pl = new Plane(new Vector3(0.5f, 1f, 0.2f).normalized, p.transform.position + Vector3.up * 0.05f); e.SlicePart(p, pl, p.transform.position, Vector3.right * 1.5f); break; }
+                    if (p.name == "Chest") { var cpl = new Plane(new Vector3(0.5f, 1f, 0.2f).normalized, p.transform.position + Vector3.up * 0.05f); e.SlicePart(p, cpl, p.transform.position, Vector3.right * 1.5f); break; }
                 }
             }
-            if (sheep != null) sheep.SliceBy(new Plane(Vector3.right, sheep.transform.position), sheep.transform.position + Vector3.up * 0.5f, Vector3.right);
-            var ms = melon.GetComponent<Sliceable>();
-            ms.Cut(new Plane(new Vector3(1f, 0.3f, 0f).normalized, melon.transform.position), melon.transform.position, Vector3.right * 0.8f);
-            apple.GetComponent<Food>().TakeBite(apple.transform.position + Vector3.back * 0.2f, false);
+            if (csheep != null) csheep.SliceBy(new Plane(Vector3.right, csheep.transform.position), csheep.transform.position + Vector3.up * 0.5f, Vector3.right);
+            var cms = cmelon.GetComponent<Sliceable>();
+            cms.Cut(new Plane(new Vector3(1f, 0.3f, 0f).normalized, cmelon.transform.position), cmelon.transform.position, Vector3.right * 0.8f);
+            capple.GetComponent<Food>().TakeBite(capple.transform.position + Vector3.back * 0.2f, false);
             yield return new WaitForSeconds(1.2f);
             for (float t = 0; t < 0.6f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(22f, 90f + 0f, 0f); yield return null; }
-            head.localRotation = Quaternion.LookRotation((basePos + Vector3.forward * 2.5f) - head.position) ;
+            head.localRotation = Quaternion.LookRotation((cutBase + Vector3.forward * 2.5f) - head.position) ;
             yield return null;
             yield return Shot("20_decoupe.png", null);
             head.localPosition = headLocal + new Vector3(0f, 0.6f, -0.6f); head.localRotation = Quaternion.Euler(38f, 0f, 0f);
