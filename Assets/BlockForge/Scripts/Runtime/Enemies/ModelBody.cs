@@ -191,10 +191,9 @@ namespace BlockForge.Enemies
             {
                 var src = smr.sharedMesh;
                 if (src == null || !src.isReadable) continue;
-                var baked = new Mesh();
-                smr.BakeMesh(baked, true);
-                var m = Matrix4x4.TRS(smr.transform.position, smr.transform.rotation, Vector3.one);
-                var bv = baked.vertices; var bn = baked.normals; var uv = src.uv;
+                ModelRig.SkinWorld(smr, out var bv, out var bn);
+                var m = Matrix4x4.identity;
+                var uv = src.uv;
                 var bw = src.boneWeights;
                 var bones = smr.bones;
                 var vp = new P[bv.Length];
@@ -247,7 +246,6 @@ namespace BlockForge.Enemies
                     var cs = ClothSkin(smr, top, bottom, wp, spec.Underwear ? 0.004f : 0.006f, spec.Shirt, spec.Pants);
                     if (cs != null) clothes.Add(cs);
                 }
-                Object.Destroy(baked);
             }
 
             // ── Ragdoll aux mesures du modèle ──
@@ -501,10 +499,8 @@ namespace BlockForge.Enemies
             foreach (var s in smrs)
             {
                 if (s.sharedMesh == null) continue;
-                var m = new Mesh(); s.BakeMesh(m, true);
-                var mt = Matrix4x4.TRS(s.transform.position, s.transform.rotation, Vector3.one);
-                foreach (var v in m.vertices) { var w = mt.MultiplyPoint3x4(v); if (first) { b = new Bounds(w, Vector3.zero); first = false; } else b.Encapsulate(w); }
-                Object.Destroy(m);
+                ModelRig.SkinWorld(s, out var wv, out _);
+                foreach (var w in wv) { if (first) { b = new Bounds(w, Vector3.zero); first = false; } else b.Encapsulate(w); }
             }
             return b;
         }
@@ -667,6 +663,50 @@ namespace BlockForge.Enemies
             return p;
         }
 
+        /// <summary>
+        /// Positions et normales de la peau dans le monde, calculées à partir des os (indépendant des échelles du
+        /// fichier, contrairement à BakeMesh) ; les formes du visage (blendshapes) actives sont incluses.
+        /// </summary>
+        public static void SkinWorld(SkinnedMeshRenderer smr, out Vector3[] pos, out Vector3[] nrm)
+        {
+            var mesh = smr.sharedMesh;
+            var v = mesh.vertices; var n = mesh.normals;
+            bool hasN = n != null && n.Length == v.Length;
+            // Formes du visage
+            if (mesh.blendShapeCount > 0)
+            {
+                var dv = new Vector3[v.Length]; var dn = new Vector3[v.Length]; var dt = new Vector3[v.Length];
+                for (int s = 0; s < mesh.blendShapeCount; s++)
+                {
+                    float w = smr.GetBlendShapeWeight(s) / 100f;
+                    if (w <= 0.001f) continue;
+                    int fr = mesh.GetBlendShapeFrameCount(s) - 1;
+                    mesh.GetBlendShapeFrameVertices(s, fr, dv, dn, dt);
+                    for (int i = 0; i < v.Length; i++) { v[i] += dv[i] * w; if (hasN) n[i] += dn[i] * w; }
+                }
+            }
+            var bones = smr.bones; var binds = mesh.bindposes; var bw = mesh.boneWeights;
+            pos = new Vector3[v.Length]; nrm = new Vector3[v.Length];
+            if (bones == null || bones.Length == 0 || bw.Length != v.Length || binds.Length != bones.Length)
+            {
+                var M = smr.transform.localToWorldMatrix;
+                for (int i = 0; i < v.Length; i++) { pos[i] = M.MultiplyPoint3x4(v[i]); nrm[i] = hasN ? M.MultiplyVector(n[i]).normalized : Vector3.up; }
+                return;
+            }
+            var mats = new Matrix4x4[bones.Length];
+            for (int b = 0; b < bones.Length; b++) mats[b] = bones[b] != null ? bones[b].localToWorldMatrix * binds[b] : smr.transform.localToWorldMatrix;
+            for (int i = 0; i < v.Length; i++)
+            {
+                var w = bw[i];
+                var p = Vector3.zero; var q = Vector3.zero;
+                void Acc(int bi, float wt) { if (wt <= 0f) return; var M = mats[bi]; p += M.MultiplyPoint3x4(v[i]) * wt; if (hasN) q += M.MultiplyVector(n[i]) * wt; }
+                Acc(w.boneIndex0, w.weight0); Acc(w.boneIndex1, w.weight1); Acc(w.boneIndex2, w.weight2); Acc(w.boneIndex3, w.weight3);
+                float tot = w.weight0 + w.weight1 + w.weight2 + w.weight3;
+                if (tot > 1e-5f && Mathf.Abs(tot - 1f) > 1e-3f) p /= tot;
+                pos[i] = p; nrm[i] = hasN && q.sqrMagnitude > 1e-12f ? q.normalized : Vector3.up;
+            }
+        }
+
         public void Freeze()
         {
             if (Frozen || Skins == null) return;
@@ -678,10 +718,9 @@ namespace BlockForge.Enemies
             {
                 if (smr == null || !smr.enabled || smr.sharedMesh == null) continue;
                 var src = smr.sharedMesh;
-                var baked = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
-                smr.BakeMesh(baked, true);
-                var m = Matrix4x4.TRS(smr.transform.position, smr.transform.rotation, Vector3.one);
-                var bv = baked.vertices; var bn = baked.normals; var uv = src.uv;
+                SkinWorld(smr, out var bv, out var bn);
+                var m = Matrix4x4.identity;
+                var uv = src.uv;
                 var bw = src.boneWeights; var bones = smr.bones;
                 var vpart = new RagdollPart[bv.Length];
                 for (int i = 0; i < bv.Length; i++)
@@ -737,7 +776,6 @@ namespace BlockForge.Enemies
                     var mr = go.AddComponent<MeshRenderer>();
                     mr.sharedMaterials = used.ToArray();
                 }
-                Destroy(baked);
                 smr.enabled = false;
             }
             Owner?.Face?.Kill();
