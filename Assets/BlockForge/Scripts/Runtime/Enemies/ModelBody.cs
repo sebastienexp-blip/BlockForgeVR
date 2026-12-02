@@ -727,6 +727,35 @@ namespace BlockForge.Enemies
             }
         }
 
+        /// <summary>Diagnostic : étendue avant/arrière de chaque pied, maillage par maillage (repère du personnage).</summary>
+        public static void FootReport(RagdollEnemy e, string when)
+        {
+            var fwd = Quaternion.Euler(0f, e.RootYaw, 0f) * Vector3.forward;
+            var sb = new System.Text.StringBuilder("[BlockForge] Pieds " + (e.Spec != null ? e.Spec.Model : "?") + " (" + when + ") :");
+            foreach (var smr in e.GetComponentsInChildren<SkinnedMeshRenderer>(false))
+            {
+                if (smr.sharedMesh == null || !smr.sharedMesh.isReadable) continue;
+                SkinWorld(smr, out var pos, out _);
+                var bw = smr.sharedMesh.boneWeights; var bones = smr.bones;
+                if (bw.Length != pos.Length) continue;
+                foreach (var side in new[] { " l ", "l foot", ".l", "_l" })
+                {
+                    float mn = 9f, mx = -9f; int n = 0; Vector3 anc = Vector3.zero; bool have = false;
+                    for (int i = 0; i < pos.Length; i++)
+                    {
+                        var b = bw[i].boneIndex0 < bones.Length ? bones[bw[i].boneIndex0] : null;
+                        if (b == null) continue;
+                        var bn = b.name.ToLowerInvariant();
+                        if (!(bn.Contains("foot") || bn.Contains("toe")) || !bn.Contains(side)) continue;
+                        if (!have) { var f = b; while (f != null && !f.name.ToLowerInvariant().Contains("foot")) f = f.parent; anc = (f != null ? f : b).position; have = true; }
+                        float d = Vector3.Dot(pos[i] - anc, fwd); mn = Mathf.Min(mn, d); mx = Mathf.Max(mx, d); n++;
+                    }
+                    if (n > 0) { sb.Append(" [" + smr.name + " '" + side + "' " + n + " pts avant " + mx.ToString("0.00") + " arrière " + mn.ToString("0.00") + "]"); break; }
+                }
+            }
+            Debug.Log(sb.ToString());
+        }
+
         public void Freeze()
         {
             if (Frozen || Skins == null) return;

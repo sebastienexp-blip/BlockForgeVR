@@ -571,6 +571,7 @@ namespace BlockForge
                 yield return new WaitForSeconds(2f);
                 RagdollEnemy who = null; foreach (var e in RagdollEnemy.All) if (e != null) who = e;
                 if (who == null) continue;
+                ModelRig.FootReport(who, "debout");
                 var fwd = Quaternion.Euler(0f, who.RootYaw, 0f) * Vector3.forward;
                 var side = Vector3.Cross(Vector3.up, fwd);
                 var fp = a28;
