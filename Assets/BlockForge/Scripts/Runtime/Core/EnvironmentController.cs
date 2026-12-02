@@ -105,7 +105,7 @@ namespace BlockForge
             }
             // Altitude : plus on monte (Tour du ciel), plus le ciel s'assombrit jusqu'à l'espace étoilé
             float headY = VRRig.Instance != null ? VRRig.Instance.Head.position.y : 0f;
-            float space = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(85f, 250f, headY));
+            float space = Voxel.VoxelWorld.Instance != null && Voxel.VoxelWorld.Instance.CurrentMap == 2 ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(85f, 250f, headY)) : 0f; // l'espace : seulement au sommet des tours
             Space = space;
             float wd = Mathf.Lerp(1f, 0.6f, WeatherSystem.Gray);
             var flash = Color.white * WeatherSystem.LightningFlash * 0.6f;

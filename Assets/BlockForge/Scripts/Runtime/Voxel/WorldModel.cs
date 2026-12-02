@@ -17,8 +17,8 @@ namespace BlockForge.Voxel
         {
             new Spec { Map = 3, Name = "Salon", Interior = true },
             // Points de départ (repère du modèle, en mètres) : une rue du centre-ville ; on cherche le sol sous ces points
-            // Manhattan est livré à l'échelle 1/12 environ : on le remet à taille réelle (gratte-ciel de 400 m)
-            new Spec { Map = 5, Name = "NewYork", Scale = 12f, Step = 45f, GroundMin = -30f, GroundMax = 90f },
+            // Manhattan : fichier en cm (×0,01 à l'import) et maquette au 1/12 environ : ×1200 = taille réelle (gratte-ciel de 400 m)
+            new Spec { Map = 5, Name = "NewYork", Scale = 1200f, Step = 45f, GroundMin = -30f, GroundMax = 90f },
             new Spec { Map = 4, Name = "Ville", SpawnHints = new[] { new Vector3(90.2f, 0f, -386.7f), new Vector3(-90.2f, 0f, -386.7f), new Vector3(90.2f, 0f, 386.7f), new Vector3(-90.2f, 0f, 386.7f) } },
         };
 
