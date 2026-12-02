@@ -17,7 +17,7 @@ namespace BlockForge.Voxel
         {
             new Spec { Map = 3, Name = "Salon", Interior = true },
             // Points de départ (repère du modèle, en mètres) : une rue du centre-ville ; on cherche le sol sous ces points
-            new Spec { Map = 4, Name = "Ville", SpawnHints = new[] { new Vector3(90.2f, 0f, -386.7f), new Vector3(-90.2f, 0f, -386.7f), new Vector3(0f, 0f, -150f), new Vector3(0f, 0f, 0f) } },
+            new Spec { Map = 4, Name = "Ville", SpawnHints = new[] { new Vector3(90.2f, 0f, -386.7f), new Vector3(-90.2f, 0f, -386.7f), new Vector3(90.2f, 0f, 386.7f), new Vector3(-90.2f, 0f, 386.7f) } },
         };
 
         static WorldModel _inst;
@@ -111,10 +111,11 @@ namespace BlockForge.Voxel
                     if (OpenStreet(new Vector3(h.x, 0f, h.z), out street)) { found = true; break; }
                 }
                 // Sinon : on cherche une rue dégagée et plate autour du centre-ville
-                for (int r = 0; r < 30 && !found; r++)
+                for (int hi = 0; hi < _spec.SpawnHints.Length && !found; hi++)
+                for (int r = 1; r < 16 && !found; r++)
                     for (int a = 0; a < 12 && !found; a++)
                     {
-                        var c = _spec.SpawnHints[0];
+                        var c = _spec.SpawnHints[hi];
                         var p = c + Quaternion.Euler(0f, a * 30f, 0f) * Vector3.forward * (r * 8f);
                         if (OpenStreet(p, out street)) found = true;
                     }

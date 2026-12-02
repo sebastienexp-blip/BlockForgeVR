@@ -116,7 +116,10 @@ namespace BlockForge.EditorTools
                     string texName = name.StartsWith("GP_Torso") ? "Torso" : name;
                     var cutTex = Tex(folder, texName, "AlbedoCut");
                     var albedo = cutTex ?? Tex(folder, texName, "Albedo", "BaseColor", "Diffuse", "Color");
-                    var normal = Tex(folder, texName, "Normal");
+                    // OBJ : textures nommées d'après le fichier (body_Albedo pour body.obj)
+                    string fileTex = Path.GetFileNameWithoutExtension(fbx);
+                    if (albedo == null && fbx.ToLowerInvariant().EndsWith(".obj")) { cutTex = Tex(folder, fileTex, "AlbedoCut"); albedo = cutTex ?? Tex(folder, fileTex, "Albedo"); }
+                    var normal = Tex(folder, texName, "Normal") ?? (fbx.ToLowerInvariant().EndsWith(".obj") ? Tex(folder, fileTex, "Normal") : null);
                     var ms = Tex(folder, texName, "MS", "MetallicSmoothness");
                     Color baseC = src.HasProperty("_Color") ? src.color : Color.white;
                     if (albedo == null && src.mainTexture is Texture2D embedded) albedo = embedded;
