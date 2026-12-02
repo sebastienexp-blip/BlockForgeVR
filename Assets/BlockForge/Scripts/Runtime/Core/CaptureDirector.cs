@@ -333,7 +333,7 @@ namespace BlockForge
                 rig.TeleportTo(TowerCourse.Instance.SummitPosition + Vector3.up * 0.1f, Quaternion.identity);
                 for (float t = 0; t < 2f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(-12f, 32f, 0f); yield return null; }
                 yield return Shot("19b_tour_espace.png", null);
-                for (float t = 0; t < 0.5f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(60f, 200f, 0f); yield return null; }
+                for (float t = 0; t < 0.5f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(38f, 200f, 0f); yield return null; }
                 yield return Shot("19c_tour_vue_en_bas.png", null);
                 // Vue d'ensemble des six tours
                 rig.TeleportTo(new Vector3(VoxelWorld.SizeX / 2f, 120f, VoxelWorld.SizeZ / 2f - 75f), Quaternion.identity);
@@ -375,6 +375,65 @@ namespace BlockForge
             head.localPosition = headLocal + new Vector3(0f, 0.6f, -0.6f); head.localRotation = Quaternion.Euler(38f, 0f, 0f);
             yield return null;
             yield return Shot("21_armurerie.png", null);
+
+            // 22) Visages : yeux, nez, bouche, expressions ; coup sur le nez (hématome précis, saignement de nez)
+            Sandbox.Instance.ClearSpawned();
+            rig.Respawn();
+            yield return null;
+            var fwd22 = rig.transform.forward; fwd22.y = 0f; fwd22.Normalize();
+            var fBase = rig.transform.position + fwd22 * 1.25f;
+            Sandbox.Instance.SpawnCharacterAt(0, cwv.FeetAt(fBase - Vector3.Cross(Vector3.up, fwd22) * 0.35f, rig.transform.position.y, 3), Quaternion.LookRotation(-fwd22).eulerAngles.y);
+            Sandbox.Instance.SpawnCharacterAt(Mathf.Min(3, CharacterSpec.All.Count - 1), cwv.FeetAt(fBase + Vector3.Cross(Vector3.up, fwd22) * 0.35f, rig.transform.position.y, 3), Quaternion.LookRotation(-fwd22).eulerAngles.y);
+            yield return new WaitForSeconds(1.5f);
+            RagdollEnemy left = null, right = null;
+            foreach (var e in RagdollEnemy.All) { if (e == null) continue; if (left == null) left = e; else if (right == null) right = e; }
+            left?.Face?.Show(Expression.Happy, 10f); left?.Face?.Talk(10f);
+            right?.Face?.Show(Expression.Angry, 10f);
+            yield return new WaitForSeconds(0.4f);
+            for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.localPosition = headLocal; head.rotation = Quaternion.LookRotation(fBase + Vector3.up * 1.68f - head.position); yield return null; }
+            yield return Shot("22_visages.png", null);
+            Settings.Blood = true;
+            if (right != null && right.Face != null)
+            {
+                foreach (var p in right.GetComponentsInChildren<RagdollPart>())
+                    if (p.IsHead) { right.TakeHit(p, 18f, false, -fwd22 * 2f, right.Face.NosePoint); right.TakeHit(p, 14f, false, -fwd22 * 2f, p.transform.TransformPoint(new Vector3(0.08f, 0.04f, 0.17f))); }
+            }
+            yield return new WaitForSeconds(0.6f);
+            for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.localPosition = headLocal; head.rotation = Quaternion.LookRotation(fBase + Vector3.up * 1.6f - head.position); yield return null; }
+            yield return Shot("22b_coup_au_visage.png", null);
+
+            // 23) Mode ultra gore : membres tranchés (os, chair), décapitation, éviscération, cochon ouvert
+            Settings.Gore = true;
+            Sandbox.Instance.ClearSpawned();
+            rig.Respawn();
+            yield return null;
+            var gBase = rig.transform.position + fwd22 * 2.6f;
+            var side23 = Vector3.Cross(Vector3.up, fwd22);
+            Sandbox.Instance.SpawnCharacterAt(0, cwv.FeetAt(gBase - side23 * 1.1f, rig.transform.position.y, 3), Quaternion.LookRotation(-fwd22).eulerAngles.y);
+            Sandbox.Instance.SpawnCharacterAt(CharacterSpec.All.Count, cwv.FeetAt(gBase + side23 * 0.2f, rig.transform.position.y, 3), Quaternion.LookRotation(-fwd22).eulerAngles.y);
+            var pig = Animal.Spawn(Sp("Cochon"), cwv.FeetAt(gBase + side23 * 1.4f - fwd22 * 0.8f, rig.transform.position.y));
+            yield return new WaitForSeconds(2f);
+            int gi = 0;
+            foreach (var e in new List<RagdollEnemy>(RagdollEnemy.All))
+            {
+                if (e == null) continue;
+                var parts = e.GetComponentsInChildren<RagdollPart>();
+                foreach (var p in parts)
+                {
+                    if (gi == 0 && p.name == "UpperArmL") e.SlicePart(p, new Plane(new Vector3(0.2f, 1f, 0.1f).normalized, p.transform.position), p.transform.position, -side23 * 1.5f);
+                    if (gi == 0 && p.name == "Pelvis") e.GoreHit(p, p.transform.position + p.transform.forward * 0.1f, -fwd22 * 4f + side23 * 3f, 24f, true, false);
+                    if (gi == 1 && p.IsHead) e.SlicePart(p, new Plane(new Vector3(0.15f, 1f, 0f).normalized, p.transform.position - Vector3.up * 0.1f), p.transform.position, Vector3.up * 1.5f + side23);
+                    if (gi == 1 && p.name == "LowerLegR") e.SlicePart(p, new Plane(Vector3.up, p.transform.position + Vector3.up * 0.05f), p.transform.position, side23);
+                }
+                gi++;
+            }
+            if (pig != null) pig.SliceBy(new Plane((fwd22 + side23 * 0.3f).normalized, pig.transform.position + Vector3.up * 0.3f), pig.transform.position + Vector3.up * 0.3f, side23 * 1.2f);
+            yield return new WaitForSeconds(1.8f);
+            for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.localPosition = headLocal; head.rotation = Quaternion.LookRotation(gBase + Vector3.up * 0.6f - head.position); yield return null; }
+            yield return Shot("23_gore.png", null);
+            yield return new WaitForSeconds(2.5f);
+            yield return Shot("23b_gore_sang.png", null);
+            Settings.Gore = false; Settings.Blood = false;
 
             yield return new WaitForSeconds(0.5f);
             Application.Quit();

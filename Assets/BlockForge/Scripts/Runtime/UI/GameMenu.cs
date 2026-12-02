@@ -291,6 +291,7 @@ namespace BlockForge.UI
             Slider("Dégâts des armes", 0.25f, 5f, 0.05f, () => Settings.WeaponDamage, v => Settings.WeaponDamage = v, X);
             Toggle("Démembrement", () => Settings.Dismember, v => Settings.Dismember = v, "Les lames tranchent les membres");
             Toggle("Sang", () => Settings.Blood, v => Settings.Blood = v, "Gouttes rouges au lieu de poussière");
+            Toggle("Mode ultra gore", () => Settings.Gore, v => Settings.Gore = v, "Os, chair, organes, jets de sang, plaies, éviscération (PNJ et animaux)");
             Choice("Style des mains", Settings.HandNames, () => Settings.HandStyle, v => Settings.HandStyle = v);
             Toggle("Corps complet", () => Settings.ShowBody, v => Settings.ShowBody = v, "Bras, torse et jambes visibles");
         }

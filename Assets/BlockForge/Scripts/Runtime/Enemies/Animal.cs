@@ -652,8 +652,28 @@ namespace BlockForge.Enemies
             if (dmg > 15f && _rb != null) Unfreeze(0.8f);
             if (Sp.Temper == Temper.Neutral || Sp.Temper == Temper.Hostile) _angryUntil = Time.time + 25f;
             else _fleeUntil = Time.time + 7f;
-            FX.Poof(point, Sp.BodyColor, 6);
+            bool gore = Settings.Gore && Sp.Name != "Méduse";
+            if (gore)
+            {
+                // Plaie, sang qui gicle (mode ultra gore)
+                var c = transform.position + Vector3.up * _height * 0.55f;
+                var nrm = point - c; nrm = nrm.sqrMagnitude > 1e-4f ? nrm.normalized : Vector3.up;
+                Gore.Wound(transform, point, nrm, Random.onUnitSphere, Mathf.Clamp(0.05f + dmg * 0.004f, 0.06f, 0.22f), dmg > 20f);
+                Gore.Spray(point, nrm, Mathf.Clamp01(dmg / 35f), 2.2f);
+                if (dmg > 10f) Gore.Stump(transform, point, nrm, Mathf.Clamp(dmg / 50f, 0.15f, 0.7f), 0f, 7f);
+                if (dmg > 25f) Sfx.Play("combat/gore_squelch", point, 0.7f, Random.Range(0.9f, 1.1f));
+            }
+            else FX.Poof(point, Sp.BodyColor, 6);
             Sfx.Play(Call(out float hp), transform.position + Vector3.up * _height * 0.7f, 0.85f, hp * 1.12f);
+            if (_health <= 0f && gore && _rb != null)
+            {
+                // Mode gore : l'animal ne disparaît pas, son corps reste au sol et saigne
+                _dead = true;
+                if (Sp.Temper == Temper.Hostile) Stats.Kills++;
+                MakeCorpse();
+                Gore.Stump(transform, point, Vector3.up, 0.9f, 0f, 12f);
+                return;
+            }
             if (_health <= 0f)
             {
                 _dead = true;
@@ -676,6 +696,26 @@ namespace BlockForge.Enemies
                 if (Sp.Temper == Temper.Hostile) Stats.Kills++;
                 Sfx.Play(Call(out float hp), transform.position + Vector3.up * _height * 0.7f, 0.9f, hp * 1.15f);
             }
+            var sl = MakeCorpse();
+            bool first = !_organsOut;
+            var other = sl.Cut(world, point, push);
+            // Mode gore : le premier coup qui ouvre le corps laisse s'échapper les organes
+            if (other != null && first && Settings.Gore && sl.Bleeds && Sp.Habitat != Habitat.Water && Sp.Body.magnitude > 0.25f)
+            {
+                _organsOut = true;
+                float sc = Mathf.Clamp(Sp.Body.magnitude / 0.75f, 0.3f, 2.2f);
+                var cc = world.ClosestPointOnPlane(transform.position + Vector3.up * _height * 0.5f);
+                Gore.SpillOrgans(cc, push.sqrMagnitude > 0.01f ? push : Vector3.up, _rb.linearVelocity, sc, Random.value < 0.5f, null, null);
+            }
+        }
+
+        bool _organsOut;
+        Sliceable _corpse;
+
+        /// <summary>Le corps devient un objet physique (on peut le prendre, le découper, le manger).</summary>
+        Sliceable MakeCorpse()
+        {
+            if (_corpse != null) return _corpse;
             _rb.constraints = RigidbodyConstraints.None;
             _rb.useGravity = true;
             // Les boîtes de collision d'origine sont remplacées par la forme exacte de chaque morceau
@@ -684,8 +724,14 @@ namespace BlockForge.Enemies
             MeshSlicer.AddColliders(all, Layers.Debris);
             gameObject.layer = Layers.Debris;
             var sl = gameObject.AddComponent<Sliceable>();
-            sl.Inside = Sp.Habitat == Habitat.Water && Sp.Name != "Dauphin" && Sp.Name != "Orque" && Sp.Name != "Baleine" ? new Color(0.95f, 0.55f, 0.45f) : MeshSlicer.Flesh;
+            bool fish = Sp.Habitat == Habitat.Water && Sp.Name != "Dauphin" && Sp.Name != "Orque" && Sp.Name != "Baleine";
+            sl.Inside = fish ? new Color(0.95f, 0.55f, 0.45f) : MeshSlicer.Flesh;
             sl.Bleeds = Sp.Name != "Méduse";
+            if (sl.Bleeds && Settings.Gore)
+            {
+                sl.CapMat = fish ? Gore.CapMaterial(Gore.Section.Limb, new Color(1f, 0.8f, 0.75f)) : Gore.CapMaterial(Gore.Section.Animal, Color.white);
+                sl.BleedStrength = Mathf.Clamp(Sp.Body.magnitude * 1.2f, 0.3f, 1.4f);
+            }
             if (GetComponent<Items.Grabbable>() == null) gameObject.AddComponent<Items.Grabbable>().DisplayName = Sp.Name;
             gameObject.AddComponent<AutoDestroy>().Init(120f);
             if (Sp.Name != "Méduse")
@@ -694,7 +740,8 @@ namespace BlockForge.Enemies
                 meat.Kind = Items.FoodKind.Meat; meat.Nutrition = Mathf.Clamp(Sp.Body.magnitude * 30f, 8f, 60f); meat.Bites = 4; meat.Crunchy = false; meat.Inside = sl.Inside; meat.Label = "viande";
             }
             enabled = false;
-            sl.Cut(world, point, push);
+            _corpse = sl;
+            return sl;
         }
     }
 }

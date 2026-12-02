@@ -119,16 +119,17 @@ namespace BlockForge.Enemies
         {
             var h = _head.transform; var ch = _chest.transform; var pel = _pelvis.transform;
             // Visage
-            AddEyes(sp.Skeleton ? new Color(0.05f, 0.05f, 0.05f) : new Color(0.12f, 0.2f, 0.45f));
+            if (sp.Skeleton) AddEyes(new Color(0.05f, 0.05f, 0.05f));
+            else
+            {
+                Color[] irises = { new Color(0.25f, 0.15f, 0.07f), new Color(0.12f, 0.25f, 0.5f), new Color(0.2f, 0.35f, 0.18f), new Color(0.35f, 0.25f, 0.12f), new Color(0.1f, 0.08f, 0.05f) };
+                var browC = sp.Bald && !sp.Beard ? skin * 0.55f : sp.Hair;
+                Face = Enemies.Face.Build(h, _scale, skin, irises[Random.Range(0, irises.Length)], browC, false);
+            }
             if (sp.Skeleton)
             {
                 Acc(h, new Vector3(0, -0.09f, 0.172f), new Vector3(0.2f, 0.035f, 0.01f), new Color(0.15f, 0.15f, 0.15f));
                 for (int i = 0; i < 4; i++) Acc(ch, new Vector3(0, 0.15f - i * 0.1f, 0.123f), new Vector3(0.34f, 0.03f, 0.01f), new Color(0.3f, 0.3f, 0.28f));
-            }
-            else
-            {
-                Acc(h, new Vector3(0, -0.02f, 0.175f), new Vector3(0.05f, 0.06f, 0.02f), skin * 0.9f);              // nez
-                Acc(h, new Vector3(0, -0.09f, 0.172f), new Vector3(0.1f, 0.02f, 0.01f), new Color(0.45f, 0.2f, 0.18f)); // bouche
             }
             if (!sp.Bald && !sp.Skeleton)
             {
@@ -444,6 +445,13 @@ namespace BlockForge.Enemies
             var rig = VRRig.Instance;
             if (rig == null) return;
             float d = Vector3.Distance(rig.Head.position, _head.transform.position);
+            if (Face != null)
+            {
+                // Humeur : en colère au combat, apeuré blessé, souriant en parlant au joueur
+                float maxH = Spec.Health > 0 ? Spec.Health : 100f;
+                bool fighting = _targetChar != null || _targetAnimal != null || (IsHostile && d < 9f && !Peaceful);
+                Face.SetBase(fighting ? Expression.Angry : (!IsHostile && Health < maxH * 0.35f) ? Expression.Fear : Expression.Neutral);
+            }
             if (!IsHostile && d < 3.2f && Time.time > _nextTalk) Say(Spec.RandomPhrase());
             else if (IsHostile && d < 7f && Time.time > _nextTalk && Spec.Phrases != null && Random.value < 0.01f) Say(Spec.RandomPhrase());
             if (_bubbleRoot != null)
@@ -463,6 +471,7 @@ namespace BlockForge.Enemies
         {
             _nextTalk = Time.time + Random.Range(8f, 14f);
             _bubbleUntil = Time.time + 3.5f;
+            if (Face != null) { Face.Talk(Mathf.Clamp(text.Length * 0.07f, 0.8f, 3f)); if (!IsHostile) Face.Show(Expression.Happy, 3f); }
             if (_bubbleRoot == null)
             {
                 _bubbleRoot = new GameObject("Bulle").transform;

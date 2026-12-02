@@ -80,13 +80,15 @@ namespace BlockForge.Voxel
                     var b = new Vector3(xs[i + 1], hgt[i + 1, j], zs[j]);
                     var c = new Vector3(xs[i + 1], hgt[i + 1, j + 1], zs[j + 1]);
                     var d = new Vector3(xs[i], hgt[i, j + 1], zs[j + 1]);
+                    Vector3 a0 = a, b0 = b, c0 = c, d0 = d; // couleurs choisies d'après le relief d'origine
                     if (map == 2)
                     {
-                        // Map de la Tour du ciel : le paysage épouse la courbure de la planète
+                        // Map de la Tour du ciel : le paysage épouse la courbure de la planète, puis laisse place
+                        // à la surface de la planète (océans, continents) vue de l'espace
                         if (!Wrap(ref a) || !Wrap(ref b) || !Wrap(ref c) || !Wrap(ref d)) continue;
                     }
-                    Tri(a, d, c, verts, uvs, tris, rng, seed);
-                    Tri(a, c, b, verts, uvs, tris, rng, seed);
+                    Tri(a, d, c, a0, d0, c0, verts, uvs, tris, rng, seed);
+                    Tri(a, c, b, a0, c0, b0, verts, uvs, tris, rng, seed);
                     float minH = Mathf.Min(Mathf.Min(a.y, b.y), Mathf.Min(c.y, d.y));
                     if (minH < Sea && map == 0)
                     {
@@ -130,18 +132,18 @@ namespace BlockForge.Voxel
             if (e < 0.001f) return true;
             float R = PlanetView.Radius;
             float th = e / R;
-            if (th > 1.35f) return false;
+            if (th > 0.42f) return false; // au-delà : la planète elle-même
             var n = off / e;
             float up = p.y - 20f;
             p = new Vector3(q.x, 20f, q.z) + n * (Mathf.Sin(th) * (R + up)) + Vector3.up * ((Mathf.Cos(th) - 1f) * R + up * Mathf.Cos(th));
             return true;
         }
 
-        static void Tri(Vector3 a, Vector3 b, Vector3 c, List<Vector3> v, List<Vector2> uv, List<int> t, System.Random rng, int seed)
+        static void Tri(Vector3 a, Vector3 b, Vector3 c, Vector3 a0, Vector3 b0, Vector3 c0, List<Vector3> v, List<Vector2> uv, List<int> t, System.Random rng, int seed)
         {
-            var n = Vector3.Cross(b - a, c - a).normalized;
-            float h = (a.y + b.y + c.y) / 3f;
-            var mid = (a + b + c) / 3f;
+            var n = Vector3.Cross(b0 - a0, c0 - a0).normalized;
+            float h = (a0.y + b0.y + c0.y) / 3f;
+            var mid = (a0 + b0 + c0) / 3f;
             float forest = Mathf.PerlinNoise(mid.x * 0.012f + seed % 97, mid.z * 0.012f);
             int row;
             if (h < 18.4f) row = 7;                                   // plage, fond de lac

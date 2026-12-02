@@ -119,7 +119,15 @@ namespace BlockForge
             float size = 0f;
             foreach (var p in uniq) size = Mathf.Max(size, (p - c).magnitude);
             size = Mathf.Max(size, 1e-4f);
-            Vector2 UVp(Vector3 p) => new Vector2(0.5f + Vector3.Dot(p - c, u) / size * 0.5f, 0.5f + Vector3.Dot(p - c, w) / size * 0.5f);
+            // UV radiales normalisées : centre de la section = (0.5, 0.5), bord = cercle de rayon 0.5 dans toutes les
+            // directions. Les textures de coupe (peau, graisse, muscle, os au centre) suivent ainsi la forme réelle.
+            Vector2 UVp(Vector3 p)
+            {
+                float du = Vector3.Dot(p - c, u), dw = Vector3.Dot(p - c, w);
+                float m = Mathf.Sqrt(du * du + dw * dw);
+                if (m < 1e-6f) return new Vector2(0.5f, 0.5f);
+                return new Vector2(0.5f + du / m * 0.5f, 0.5f + dw / m * 0.5f);
+            }
             for (int i = 0; i < uniq.Count; i++)
             {
                 var p0 = uniq[i]; var p1 = uniq[(i + 1) % uniq.Count];
@@ -165,7 +173,8 @@ namespace BlockForge
         /// Renvoie le volume (approx.) gardé et libéré, et le maillage principal de chaque côté (pour les collisions).
         /// </summary>
         public static void SplitRenderers(Transform root, Plane world, bool keepAbove, Transform freeRoot, Material cap,
-                                          out float keptVol, out float freeVol, List<MeshFilter> keptPieces, List<MeshFilter> freePieces)
+                                          out float keptVol, out float freeVol, List<MeshFilter> keptPieces, List<MeshFilter> freePieces,
+                                          System.Func<MeshFilter, Material> capFor = null)
         {
             keptVol = freeVol = 0f;
             var filters = root.GetComponentsInChildren<MeshFilter>();
@@ -175,12 +184,21 @@ namespace BlockForge
                 var mr = mf.GetComponent<MeshRenderer>();
                 if (mr == null) continue;
                 var t = mf.transform;
+                // Plaies, os et moignons (mode gore) : jamais découpés, ils suivent le morceau du côté où ils sont
+                var ga = mf.GetComponentInParent<GoreAttach>();
+                if (ga != null)
+                {
+                    if (ga.transform.parent != null && ga.transform.IsChildOf(root) && (world.GetDistanceToPoint(ga.transform.position) >= 0f) != keepAbove)
+                        ga.transform.SetParent(freeRoot, true);
+                    continue;
+                }
                 var lp = ToLocal(t, world);
                 if (Slice(mf.sharedMesh, lp, out var up, out var down))
                 {
                     var keepM = keepAbove ? up : down;
                     var freeM = keepAbove ? down : up;
                     var mat = mr.sharedMaterial;
+                    var capM = capFor != null ? (capFor(mf) ?? cap) : cap;
                     // La pièce gardée remplace l'ancienne ; la pièce libre est une copie placée au même endroit
                     var go = new GameObject(t.name + " (coupé)");
                     go.layer = Layers.Debris;
@@ -189,9 +207,9 @@ namespace BlockForge
                     go.transform.SetParent(freeRoot, true);
                     go.AddComponent<MeshFilter>().sharedMesh = freeM;
                     var r2 = go.AddComponent<MeshRenderer>();
-                    r2.sharedMaterials = new[] { mat, cap };
+                    r2.sharedMaterials = new[] { mat, capM };
                     mf.sharedMesh = keepM;
-                    mr.sharedMaterials = new[] { mat, cap };
+                    mr.sharedMaterials = new[] { mat, capM };
                     keptVol += Volume(keepM, t); freeVol += Volume(freeM, go.transform);
                     keptPieces?.Add(mf); freePieces?.Add(go.GetComponent<MeshFilter>());
                 }
@@ -215,6 +233,7 @@ namespace BlockForge
         /// <summary>Donne des collisions convexes aux morceaux assez gros d'un objet libre.</summary>
         public static void AddColliders(List<MeshFilter> pieces, int layer)
         {
+            pieces.RemoveAll(p => p == null || p.GetComponentInParent<GoreAttach>() != null);
             int n = 0;
             foreach (var mf in pieces)
             {
@@ -243,6 +262,10 @@ namespace BlockForge
     {
         public Color Inside = MeshSlicer.Flesh;
         public bool Bleeds = true;
+        /// <summary>Matériau de la tranche (mode gore : chair, graisse, os…). Null = couleur unie Inside.</summary>
+        public Material CapMat;
+        /// <summary>Mode gore : chaque nouvelle coupe fait un moignon qui saigne.</summary>
+        public float BleedStrength;
         public float MinVolume = 0.0006f;
         float _nextCut;
         static int _alive;
@@ -262,7 +285,7 @@ namespace BlockForge
             other.layer = Layers.Debris;
             other.transform.SetPositionAndRotation(transform.position, transform.rotation);
             var kept = new List<MeshFilter>(); var free = new List<MeshFilter>();
-            MeshSlicer.SplitRenderers(transform, world, true, other.transform, MeshSlicer.CapMaterial(Inside), out float kv, out float fv, kept, free);
+            MeshSlicer.SplitRenderers(transform, world, true, other.transform, CapMat != null && Settings.Gore ? CapMat : MeshSlicer.CapMaterial(Inside), out float kv, out float fv, kept, free);
             if (fv < MinVolume || kv < MinVolume || free.Count == 0)
             {
                 // Trop petit pour être recoupé : on remet les morceaux libres en place
@@ -282,13 +305,22 @@ namespace BlockForge
             MeshSlicer.AddColliders(kept, gameObject.layer);
             MeshSlicer.AddColliders(free, Layers.Debris);
             var s2 = other.AddComponent<Sliceable>();
-            s2.Inside = Inside; s2.Bleeds = Bleeds; s2.MinVolume = MinVolume;
+            s2.Inside = Inside; s2.Bleeds = Bleeds; s2.MinVolume = MinVolume; s2.CapMat = CapMat; s2.BleedStrength = BleedStrength * 0.7f;
             if (other.GetComponent<Grabbable>() == null) other.AddComponent<Grabbable>().DisplayName = "Morceau";
             other.AddComponent<AutoDestroy>().Init(90f);
             // Nourriture coupée : chaque moitié reste mangeable
             var food = GetComponent<Items.Food>();
             if (food != null) { var f2 = other.AddComponent<Items.Food>(); f2.CopyFrom(food, fv / total); food.Nutrition *= kv / total; }
-            if (Bleeds && Settings.Blood) FX.Hit(point, Inside, 14);
+            if (Bleeds && Settings.BloodOn) FX.Hit(point, Inside, 14);
+            if (Bleeds && Settings.Gore && BleedStrength > 0.05f)
+            {
+                // Les deux nouvelles tranches saignent
+                var cc = world.ClosestPointOnPlane(point);
+                Gore.Stump(transform, cc, -world.normal, BleedStrength, 0f);
+                Gore.Stump(other.transform, cc, world.normal, BleedStrength * 0.8f, 0f);
+                Gore.Spray(cc, push.sqrMagnitude > 0.01f ? push.normalized : Vector3.up, BleedStrength, 2.5f);
+                Sfx.Play("combat/gore_squelch", point, 0.7f, Random.Range(0.9f, 1.1f));
+            }
             Sandbox.Register(other);
             return other;
         }

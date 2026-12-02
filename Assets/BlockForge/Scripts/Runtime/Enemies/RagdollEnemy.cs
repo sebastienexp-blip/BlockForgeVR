@@ -16,6 +16,8 @@ namespace BlockForge.Enemies
     {
         public static readonly List<RagdollEnemy> All = new List<RagdollEnemy>();
         public EnemyKind Kind;
+        /// <summary>Visage animé (personnages et zombies).</summary>
+        public Face Face;
         public float Health { get; private set; }
         public bool Alive => Health > 0f;
 
@@ -65,7 +67,8 @@ namespace BlockForge.Enemies
             var rot = Quaternion.Euler(0, yaw, 0);
             e.BuildBody(root, feet, rot, skin, shirt, pants, arm, pants * 0.85f);
             foreach (var p in new[] { e._head, e._uArmL, e._uArmR, e._uLegL, e._uLegR, e._lArmL, e._lArmR, e._lLegL, e._lLegR }) p.CanSever = kind != EnemyKind.Golem || p == e._head;
-            e.AddEyes(kind == EnemyKind.Dummy ? new Color(0.08f, 0.08f, 0.08f) : new Color(0.9f, 0.15f, 0.1f));
+            if (kind == EnemyKind.Zombie) e.Face = Enemies.Face.Build(e._head.transform, s, skin, new Color(0.8f, 0.12f, 0.06f), skin * 0.45f, true);
+            else e.AddEyes(kind == EnemyKind.Dummy ? new Color(0.08f, 0.08f, 0.08f) : new Color(0.9f, 0.15f, 0.1f));
             if (kind == EnemyKind.Dummy) { e._spring = 1500f; e._damper = 60f; }
             e.FinishBody();
             Sandbox.Register(root);
@@ -153,6 +156,7 @@ namespace BlockForge.Enemies
             part.BindCenter = center * s;
             part.BindPivot = (parent != null ? anchor : center) * s;
             part.Muscle = name.Contains("Arm") ? 0.8f : name == "Head" ? 0.9f : 1f;
+            part.Thick = Mathf.Min(size.x, Mathf.Min(size.y, size.z)) * s;
 
             if (name.StartsWith("Lower") && name.Contains("Leg"))
                 col.sharedMaterial = new PhysicsMaterial("Feet") { dynamicFriction = 0.15f, staticFriction = 0.2f, frictionCombine = PhysicsMaterialCombine.Minimum };
@@ -602,6 +606,7 @@ namespace BlockForge.Enemies
             if (part.Detached) { FX.Poof(point, _poofColor, 4); return; }
             if (part.IsHead) damage *= 1.6f;
             FX.Hit(point, _poofColor, Mathf.Clamp((int)(damage / 3f), 4, 22));
+            if (part.IsHead) FaceHit(point, momentum, damage);
             float s3 = _scale * _scale * _scale;
             // Le membre touché perd ses muscles un court instant (la tête part en arrière, le bras est rejeté…)
             part.Flinch = Mathf.Clamp01(part.Flinch + damage / 22f);
@@ -656,6 +661,7 @@ namespace BlockForge.Enemies
         public void OnLimbRipped(RagdollPart p)
         {
             if (p.Detached) return;
+            GoreDetach(p);
             p.Joint = null;
             p.Detached = true;
             FX.Hit(p.transform.position, _poofColor, 26);
@@ -686,7 +692,7 @@ namespace BlockForge.Enemies
             freeGo.layer = Layers.Debris;
             freeGo.transform.SetPositionAndRotation(part.transform.position, part.transform.rotation);
             var kept = new List<MeshFilter>(); var free = new List<MeshFilter>();
-            MeshSlicer.SplitRenderers(part.transform, world, keepAbove, freeGo.transform, MeshSlicer.CapMaterial(InsideColor), out float kv, out float fv, kept, free);
+            MeshSlicer.SplitRenderers(part.transform, world, keepAbove, freeGo.transform, GoreOn ? Gore.CapMaterial(SectionOf(part), GoreTint) : MeshSlicer.CapMaterial(InsideColor), out float kv, out float fv, kept, free);
             float s3 = _scale * _scale * _scale;
             if (fv < 0.0004f * s3 || kv < 0.0004f * s3 || free.Count == 0)
             {
@@ -730,11 +736,14 @@ namespace BlockForge.Enemies
                     }
             }
             var sl = freeGo.AddComponent<Sliceable>();
-            sl.Inside = InsideColor; sl.Bleeds = Kind != EnemyKind.Golem && Kind != EnemyKind.Dummy && !(Spec != null && Spec.Skeleton);
+            sl.Inside = InsideColor; sl.Bleeds = Bleeds;
+            if (GoreOn) { sl.CapMat = Gore.CapMaterial(SectionOf(part), GoreTint); sl.BleedStrength = 0.45f; }
             freeGo.AddComponent<Items.Grabbable>().DisplayName = "Morceau";
             Sandbox.Register(freeGo);
-            if (Settings.Blood && sl.Bleeds) { FX.Hit(point, InsideColor, 30); FX.Hit(point, InsideColor, 18); }
+            if (Settings.BloodOn && sl.Bleeds) { FX.Hit(point, InsideColor, 30); FX.Hit(point, InsideColor, 18); }
             Sfx.Play("combat/dismember", point, 1f, 1f);
+            if (part.IsHead) Face?.Kill();
+            if (GoreOn) GoreSlice(part, world, keepAbove, freeGo, point, push, frac);
             // Conséquences : tête tranchée ou corps coupé en deux = mort ; jambe coupée = il s'effondre
             bool torso = part == _chest || part == _pelvis;
             if (lostHead || (torso && frac > 0.25f)) Die();
@@ -759,6 +768,7 @@ namespace BlockForge.Enemies
                 ? new[] { "Hmm… cru ? Bon, merci.", "Il faudrait la faire cuire !", "Merci… je crois." }
                 : new[] { "Miam ! Merci !", "Délicieux !", "C'est gentil, merci !", "J'avais faim !", "Hmm, un régal." };
             Say(thanks[Random.Range(0, thanks.Length)]);
+            Face?.Chew(1.6f); Face?.Show(Expression.Happy, 2.5f);
             FX.Poof(MouthPosition + Vector3.up * 0.3f, new Color(1f, 0.4f, 0.6f), 8);
             return true;
         }
@@ -772,6 +782,7 @@ namespace BlockForge.Enemies
         void Sever(RagdollPart p)
         {
             if (p.Joint == null) return;
+            GoreDetach(p);
             Destroy(p.Joint);
             p.Joint = null;
             p.Detached = true;
@@ -781,9 +792,187 @@ namespace BlockForge.Enemies
             if (p.IsHead) Die();
         }
 
+        // ───────────────────────── Mode ultra gore ─────────────────────────
+        bool Bleeds => Kind != EnemyKind.Golem && Kind != EnemyKind.Dummy && !(Spec != null && Spec.Skeleton);
+        bool GoreOn => Settings.Gore && Bleeds;
+        Color GoreTint => Kind == EnemyKind.Zombie ? new Color(0.62f, 0.56f, 0.46f) : Color.white;
+        Gore.Section SectionOf(RagdollPart p) => p.IsHead ? Gore.Section.Head : (p == _chest || p == _pelvis) ? Gore.Section.Torso : Gore.Section.Limb;
+        bool _eviscerated, _noseBleed;
+
+        List<Collider> MyColliders()
+        {
+            var l = new List<Collider>();
+            foreach (var p in _parts) if (p != null) l.AddRange(p.GetComponentsInChildren<Collider>());
+            return l;
+        }
+
+        /// <summary>Après une vraie coupe : moignons qui giclent, os qui dépassent, organes qui s'échappent d'un torse tranché.</summary>
+        void GoreSlice(RagdollPart part, Plane world, bool keepAbove, GameObject freeGo, Vector3 point, Vector3 push, float frac)
+        {
+            var n = world.normal;
+            var outK = keepAbove ? -n : n; // la tranche du morceau gardé regarde vers le morceau libre
+            bool torso = part == _chest || part == _pelvis;
+            var cc = world.ClosestPointOnPlane(torso ? Vector3.Lerp(part.transform.position, point, 0.35f) : part.transform.position);
+            float bone = torso || part.IsHead ? 0f : part.Thick * 0.2f;
+            float str = part.IsHead ? 1.7f : torso ? 1.4f : part.name.StartsWith("Upper") ? 1.1f : 0.8f;
+            if (!Alive) str *= 0.6f;
+            Gore.Stump(part.transform, cc, outK, str, bone, part.IsHead ? 11f : 9f);
+            Gore.Stump(freeGo.transform, cc, -outK, str * 0.7f, bone, 7f);
+            Gore.Spray(cc, outK + Vector3.up * 0.3f, str, 3.2f);
+            Gore.Spray(cc, -outK + Vector3.up * 0.2f, str * 0.6f, 2.4f);
+            Sfx.Play("combat/gore_squelch", point, 1f, Random.Range(0.9f, 1.1f));
+            if (bone > 0f || part.IsHead) Sfx.Play("combat/gore_bone", point, 0.9f, Random.Range(0.9f, 1.1f));
+            if (torso)
+            {
+                bool chest = part == _chest && cc.y > _chest.transform.position.y - 0.08f * _scale;
+                if (frac > 0.2f) Gore.SpillOrgans(cc, push.sqrMagnitude > 0.01f ? push : outK, part.Body.linearVelocity, _scale, chest, part.Body, MyColliders());
+                else if (!_eviscerated && !chest) Eviscerate(part, point, outK);
+            }
+        }
+
+        /// <summary>Membre arraché ou détaché : moignon qui saigne des deux côtés, os qui dépasse, tranche de chair visible.</summary>
+        void GoreDetach(RagdollPart p)
+        {
+            if (!GoreOn || p == null) return;
+            var anchor = p.Joint != null ? p.transform.TransformPoint(p.Joint.anchor) : p.transform.position;
+            var dir = anchor - p.transform.position;
+            if (dir.sqrMagnitude < 1e-4f) dir = p.transform.up;
+            dir.Normalize();
+            // Point exact au bout du membre (face de la boîte)
+            var face = anchor;
+            if (p.Col != null && p.Col.Raycast(new Ray(anchor + dir * 0.4f, -dir), out var h, 0.8f)) face = h.point;
+            float bone = p.IsHead ? p.Thick * 0.16f : p.Thick * 0.2f;
+            var sec = p.IsHead ? Gore.Section.Limb : SectionOf(p);
+            Gore.Disc(p.transform, face, dir, p.Thick * 1.05f, Gore.CapMaterial(sec, GoreTint));
+            Gore.Stump(p.transform, face, dir, p.IsHead ? 1.1f : 0.8f, bone, 7f);
+            if (p.Parent != null)
+            {
+                var pf = anchor;
+                if (p.Parent.Col != null && p.Parent.Col.Raycast(new Ray(anchor - dir * 0.4f, dir), out var h2, 0.8f)) pf = h2.point;
+                Gore.Disc(p.Parent.transform, pf, -dir, p.Thick * 1.05f, Gore.CapMaterial(Gore.Section.Limb, GoreTint));
+                Gore.Stump(p.Parent.transform, pf, -dir, p.IsHead ? 1.8f : 1.2f, bone, p.IsHead ? 11f : 9f);
+            }
+            Gore.Spray(anchor, -dir + Vector3.up * 0.4f, 1.3f, 3f);
+            Sfx.Play("combat/gore_bone", anchor, 1f, Random.Range(0.9f, 1.1f));
+            Sfx.Play("combat/gore_squelch", anchor, 0.9f, Random.Range(0.85f, 1f));
+        }
+
+        /// <summary>
+        /// Plaies du mode gore (appelé par l'arme après le coup) : entaille et saignement pour une lame, hématome,
+        /// os brisé, nez en sang ou crâne écrasé pour les coups contondants, éviscération d'un coup de lame au ventre.
+        /// </summary>
+        public void GoreHit(RagdollPart part, Vector3 point, Vector3 vel, float dmg, bool sharp, bool sliced, bool pierce = false)
+        {
+            if (!Settings.Gore || part == null) return;
+            if (!Bleeds)
+            {
+                if (dmg > 20f && Spec != null && Spec.Skeleton) Sfx.Play("combat/gore_bone", point, 0.8f, Random.Range(1f, 1.2f));
+                return;
+            }
+            if (sliced || part.Detached) return;
+            var c = part.Body.worldCenterOfMass;
+            var normal = (point - c).normalized;
+            var vd = vel.sqrMagnitude > 0.01f ? vel.normalized : -normal;
+            if (part.Col != null && part.Col.Raycast(new Ray(point - vd * 0.35f, vd), out var h, 0.7f)) { point = h.point; normal = h.normal; }
+            float amount = Mathf.Clamp01(dmg / 40f);
+            if (sharp)
+            {
+                if (dmg > 4f)
+                {
+                    if (pierce) Gore.Wound(part.transform, point, normal, vel, Mathf.Clamp(0.04f + dmg * 0.002f, 0.05f, 0.1f), false);
+                    else Gore.Wound(part.transform, point, normal, vel, Mathf.Clamp(0.05f + dmg * 0.0045f, 0.06f, 0.24f), true);
+                    Gore.Stump(part.transform, point + normal * 0.004f, normal, Mathf.Clamp(dmg / 45f, 0.15f, 0.9f), 0f, 8f);
+                    Gore.Spray(point, normal + vd * 0.6f, amount * 1.1f, 2f + amount * 2.2f);
+                    Sfx.Play("combat/gore_squelch", point, Mathf.Clamp(0.3f + amount, 0.3f, 0.9f), Random.Range(0.95f, 1.15f));
+                }
+                // Coup de lame au ventre : les intestins sortent
+                bool belly = part == _pelvis || (part == _chest && point.y < _chest.transform.position.y);
+                bool front = Vector3.Dot(point - part.transform.position, _pelvis.transform.forward) > 0f;
+                if (!pierce && belly && front && dmg > 13f && !_eviscerated) Eviscerate(part, point, normal);
+            }
+            else
+            {
+                if (dmg > 6f) Gore.Wound(part.transform, point, normal, vel, Mathf.Clamp(0.06f + dmg * 0.004f, 0.07f, 0.24f), false);
+                if (dmg > 16f) Gore.Spray(point, normal + Vector3.up * 0.2f, amount * 0.6f, 1.6f);
+                bool limb = !(part == _chest || part == _pelvis);
+                if (dmg > 30f && limb && Random.value < 0.6f)
+                {
+                    // Os brisé : le membre pend, sans force
+                    Sfx.Play("combat/gore_bone", point, 0.9f, Random.Range(0.9f, 1.1f));
+                    if (!part.IsHead) part.Muscle *= 0.3f;
+                }
+                if (part.IsHead)
+                {
+                    if (dmg > 75f) CrushHead(point, vel);
+                }
+            }
+        }
+
+        void Eviscerate(RagdollPart part, Vector3 point, Vector3 normal)
+        {
+            _eviscerated = true;
+            Gore.Wound(part.transform, point, normal, Vector3.ProjectOnPlane(_pelvis.transform.right, normal), 0.22f * _scale, true);
+            Gore.Intestines(part.Body, point - normal * 0.02f, normal + Vector3.down * 0.5f, _scale, Random.Range(9, 14), MyColliders());
+            Gore.Stump(part.transform, point, normal, 0.8f, 0f, 12f);
+            Gore.Spray(point, normal, 1f, 2f);
+            Sfx.Play("combat/gore_guts", point, 1f, Random.Range(0.9f, 1.05f));
+            ApplyDamage(30f, 1.6f);
+        }
+
+        /// <summary>Crâne écrasé par un énorme coup (masse, marteau) : la tête éclate en morceaux.</summary>
+        void CrushHead(Vector3 point, Vector3 vel)
+        {
+            if (_head == null || _head.Detached) return;
+            var c = _head.transform.position;
+            var vd = vel.sqrMagnitude > 0.01f ? vel.normalized : Vector3.forward;
+            for (int k = 0; k < 2 && !_head.Detached; k++)
+            {
+                _head.NextCut = 0f;
+                var n = (Random.onUnitSphere + vd * 0.5f).normalized;
+                SlicePart(_head, new Plane(n, c + Random.insideUnitSphere * 0.03f * _scale), c, vd * 1.8f + Random.insideUnitSphere);
+            }
+            Gore.SpawnOrgan(Gore.Organ.Brain, c + vd * 0.05f, vd * 2.5f + Vector3.up, _scale * 0.55f);
+            Gore.Spray(c, vd + Vector3.up * 0.5f, 1.6f, 4f);
+            Gore.Spray(c, -vd + Vector3.up, 0.8f, 2.5f);
+            Sfx.Play("combat/gore_crush", c, 1f, Random.Range(0.9f, 1.05f));
+            Die();
+        }
+
+        /// <summary>
+        /// Coup au visage : grimace, marque exactement à l'endroit touché (hématome, plaie), œil au beurre noir,
+        /// saignement de nez si le nez est touché, lèvre fendue si la bouche est touchée.
+        /// </summary>
+        void FaceHit(Vector3 point, Vector3 momentum, float dmg)
+        {
+            if (!Bleeds || _head == null || _head.Detached) return;
+            Face?.Hit(point, dmg);
+            if (dmg < 5f) return;
+            var vd = momentum.sqrMagnitude > 0.01f ? momentum.normalized : (_head.transform.position - point).normalized;
+            var normal = (point - _head.transform.position).normalized;
+            if (_head.Col != null && _head.Col.Raycast(new Ray(point - vd * 0.3f, vd), out var h, 0.6f)) { point = h.point; normal = h.normal; }
+            // Hématome (toujours visible, même sans le sang) ; le mode gore ajoute les plaies dans GoreHit
+            if (!Settings.Gore) Gore.Wound(_head.transform, point, normal, Random.onUnitSphere, Mathf.Clamp(0.04f + dmg * 0.0025f, 0.045f, 0.12f), false, true);
+            if (Face == null || !Settings.BloodOn) return;
+            if (Face.IsNose(point) && dmg > 8f && !_noseBleed)
+            {
+                _noseBleed = true;
+                Gore.Stump(_head.transform, Face.NosePoint, Face.Forward - _head.transform.up * 1.2f, Mathf.Clamp(dmg / 50f, 0.2f, 0.5f), 0f, 16f, true);
+                Gore.Spray(Face.NosePoint, Face.Forward + vd, 0.35f, 1.5f, true);
+                Sfx.Play("combat/gore_squelch", point, 0.4f, 1.3f);
+            }
+            else if (Face.IsMouth(point) && dmg > 10f && !_mouthBleed)
+            {
+                _mouthBleed = true;
+                Gore.Wound(_head.transform, Face.MouthPoint, Face.Forward, _head.transform.right, 0.035f, true, true);
+                Gore.Stump(_head.transform, Face.MouthPoint, Face.Forward - _head.transform.up * 2f, 0.2f, 0f, 14f, true);
+            }
+        }
+        bool _mouthBleed;
+
         void Die()
         {
             if (_deadTime > 0f) return;
+            Face?.Kill();
             Health = 0f;
             _deadTime = Time.time;
             _strength = 0f;
@@ -824,7 +1013,7 @@ namespace BlockForge.Enemies
         public Quaternion TargetLocal = Quaternion.identity, TargetRot = Quaternion.identity;
         public float Muscle = 1f, Flinch, TearForce = float.PositiveInfinity;
         public bool ChainOk, TargetRotKnown;
-        public float LastPlayerHit = -10f, NextCut;
+        public float LastPlayerHit = -10f, NextCut, Thick = 0.1f;
         float _nextSelfHit;
 
         void OnJointBreak(float force)

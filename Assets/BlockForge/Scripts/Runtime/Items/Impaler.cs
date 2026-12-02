@@ -64,6 +64,7 @@ namespace BlockForge.Items
             float dmg = speed * 9f * Settings.WeaponDamage;
             part.Owner?.TakeHit(part, dmg, false, _rb.linearVelocity, point);
             part.Owner?.TakeDamage(dmg * 0.3f, part, false);
+            part.Owner?.GoreHit(part, point, _rb.linearVelocity, dmg, true, false, true);
             Sfx.Play(Sfx.Slash, point, 1f, 0.7f);
             FX.Hit(point, new Color(0.6f, 0.6f, 0.55f), 10);
             HapticPulse(0.8f);

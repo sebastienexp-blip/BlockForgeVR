@@ -133,6 +133,7 @@ namespace BlockForge.Items
                 if (Settings.Dismember && sharp && wielded && hitSpeed > 3.2f && dmg > 12f && CutPlane(contact.point, pv, out var plane))
                     sliced = part.Owner.SlicePart(part, plane, contact.point, pv.normalized * Mathf.Min(3f, hitSpeed * 0.3f));
                 part.Owner.TakeHit(part, dmg, false, pv * weaponMass, contact.point);
+                if (Settings.Gore) part.Owner.GoreHit(part, contact.point, pv, dmg, sharp && wielded, sliced);
                 if (sharp) Sfx.Play(Sfx.Slash, contact.point, Mathf.Clamp(0.4f + dmg / 40f, 0.4f, 1f), Random.Range(0.9f, 1.2f));
                 else Sfx.Play(dmg > 25f || (body != null && body.mass >= 3f) ? "combat/punch_heavy" : "combat/punch", contact.point, Mathf.Clamp(0.35f + dmg / 30f, 0.35f, 1f), 1f / Mathf.Sqrt(massK));
                 HapticFeedback(Mathf.Clamp01(dmg / 30f) + 0.2f);

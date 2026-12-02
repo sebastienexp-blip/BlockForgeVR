@@ -128,7 +128,7 @@ namespace BlockForge
         /// <summary>Impact sur un corps : poussière, ou gouttes rouges si l'option « Sang » est activée.</summary>
         public static void Hit(Vector3 pos, Color c, int count)
         {
-            if (!Settings.Blood) { Poof(pos, c, count); return; }
+            if (!Settings.BloodOn) { Poof(pos, c, count); return; }
             if (_debris == null) return;
             for (int i = 0; i < Scale(count + 6); i++)
             {

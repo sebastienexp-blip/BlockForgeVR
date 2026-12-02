@@ -12,7 +12,7 @@ namespace BlockForge.Voxel
     {
         public const float Radius = 1500f;
         static PlanetView _inst;
-        Renderer _ground, _clouds;
+        Renderer _ground, _clouds, _atmo;
         Transform _cloudT;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -59,6 +59,17 @@ namespace BlockForge.Voxel
             cr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             cr.receiveShadows = false;
             _inst._clouds = cr;
+
+            // Atmosphère : fine couche bleutée autour de la planète (le liseré bleu de l'horizon vu de l'espace)
+            var at = new GameObject("Atmosphere");
+            at.transform.SetParent(go.transform, false);
+            at.transform.localScale = Vector3.one * (Radius + 45f);
+            at.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var ar = at.AddComponent<MeshRenderer>();
+            ar.sharedMaterial = new Material(Mats.Transparent(new Color(0.45f, 0.68f, 1f, 0.16f))) { name = "Atmosphere" };
+            ar.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            ar.receiveShadows = false;
+            _inst._atmo = ar;
             _inst._cloudT = c.transform;
             _inst.Show(false);
         }
@@ -68,7 +79,7 @@ namespace BlockForge.Voxel
         {
             if (_shown == on) return;
             _shown = on;
-            _ground.enabled = on; _clouds.enabled = on;
+            _ground.enabled = on; _clouds.enabled = on; _atmo.enabled = on;
         }
 
         void Update()

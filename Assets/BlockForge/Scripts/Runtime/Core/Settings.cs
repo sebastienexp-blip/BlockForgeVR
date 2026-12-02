@@ -44,6 +44,9 @@ namespace BlockForge
         public static int HandStyle;               // 0 peau, 1 gants, 2 robot, 3 or
         public static float GrabRadius = 0.11f;
         public static bool Blood;
+        /// <summary>Mode ultra gore : os, chair, organes, sang qui gicle, plaies, éviscération.</summary>
+        public static bool Gore;
+        public static bool BloodOn => Blood || Gore;
 
         // ── Construction
         public static float LaserRange = 9f;
@@ -107,7 +110,7 @@ namespace BlockForge
             Seated = B("seated", Seated); HeadRelativeMove = B("headmove", HeadRelativeMove); Footsteps = B("steps", Footsteps);
             HandStrength = F("hand", HandStrength); HeavyFeel = B("heavy", HeavyFeel); ThrowPower = F("throw", ThrowPower);
             Haptics = F("hapt", Haptics); Climbing = B("climb", Climbing); WeaponDamage = F("wdmg", WeaponDamage);
-            Dismember = B("dism", Dismember); Blood = B("blood", Blood); HandStyle = I("hstyle", HandStyle); ShowBody = B("body", ShowBody); GrabRadius = F("grab", GrabRadius);
+            Dismember = B("dism", Dismember); Blood = B("blood", Blood); Gore = B("gore", Gore); HandStyle = I("hstyle", HandStyle); ShowBody = B("body", ShowBody); GrabRadius = F("grab", GrabRadius);
             LaserRange = F("laser", LaserRange); ShowGhost = B("ghost", ShowGhost); LaserBreak = B("lbreak", LaserBreak);
             MiningPower = F("mine", MiningPower); BreakEffects = B("bfx", BreakEffects);
             RenderScale = F("rscale", RenderScale); Shadows = I("shadows", Shadows); FogDistance = F("fog", FogDistance);
@@ -127,7 +130,7 @@ namespace BlockForge
             SB("autojump", AutoJump); SF("jump", JumpPower); SI("vig", Vignette); SF("height", HeightOffset); SB("seated", Seated);
             SB("headmove", HeadRelativeMove); SB("steps", Footsteps);
             SF("hand", HandStrength); SB("heavy", HeavyFeel); SF("throw", ThrowPower); SF("hapt", Haptics); SB("climb", Climbing);
-            SF("wdmg", WeaponDamage); SB("dism", Dismember); SB("blood", Blood); SI("hstyle", HandStyle); SB("body", ShowBody); SF("grab", GrabRadius);
+            SF("wdmg", WeaponDamage); SB("dism", Dismember); SB("blood", Blood); SB("gore", Gore); SI("hstyle", HandStyle); SB("body", ShowBody); SF("grab", GrabRadius);
             SF("laser", LaserRange); SB("ghost", ShowGhost); SB("lbreak", LaserBreak); SF("mine", MiningPower); SB("bfx", BreakEffects);
             SF("rscale", RenderScale); SI("shadows", Shadows); SF("fog", FogDistance); SF("parts", Particles); SB("daycyc", DayCycle);
             SF("daymin", DayMinutes); SF("tod", TimeOfDay); SI("msaa", Msaa); SB("fps", ShowFps); SB("wrist", ShowWrist); SB("sign", ShowSign);
@@ -149,7 +152,7 @@ namespace BlockForge
             Invincible = false; Difficulty = 1; AutoSpawn = 0; TimeScale = 1f; Gravity = 1f; MaxObjects = 70; PauseInMenu = false; EnemiesAttack = true;
             MoveSpeed = 3.2f; SprintMult = 1.75f; SmoothTurn = false; SnapAngle = 45; TurnSpeed = 120f; AutoJump = true; JumpPower = 1f;
             Vignette = 1; HeightOffset = 0f; Seated = false; HeadRelativeMove = true; Footsteps = true;
-            HandStrength = 1f; HeavyFeel = true; ThrowPower = 1.25f; Haptics = 1f; Climbing = true; WeaponDamage = 1f; Dismember = true; Blood = false; HandStyle = 0; ShowBody = true; GrabRadius = 0.11f;
+            HandStrength = 1f; HeavyFeel = true; ThrowPower = 1.25f; Haptics = 1f; Climbing = true; WeaponDamage = 1f; Dismember = true; Blood = false; Gore = false; HandStyle = 0; ShowBody = true; GrabRadius = 0.11f;
             LaserRange = 9f; ShowGhost = true; LaserBreak = true; MiningPower = 1f; BreakEffects = true;
             RenderScale = 1f; Shadows = 1; FogDistance = 120f; Particles = 1f; DayCycle = false; DayMinutes = 12f; TimeOfDay = 11f; Msaa = 4;
             ShowFps = false; ShowWrist = true; ShowSign = true;
