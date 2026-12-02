@@ -64,8 +64,8 @@ namespace BlockForge
             var r = g.GetComponent<ParticleSystemRenderer>();
             r.sharedMaterial = new Material(Mats.Particle()) { name = "Sang" };
             r.renderMode = ParticleSystemRenderMode.Stretch;
-            r.velocityScale = 0.022f;
-            r.lengthScale = 1.3f;
+            r.velocityScale = 0.012f;
+            r.lengthScale = 1.0f;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             _ps.Play();
 
