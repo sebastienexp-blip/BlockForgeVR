@@ -298,11 +298,15 @@ namespace BlockForge.Enemies
         }
 
         // ───────────────────────── Décisions ─────────────────────────
+        /// <summary>Captures de contrôle : les personnages importés marchent vers ce point.</summary>
+        public static Vector3? DebugGoal;
+
         void ChooseGoal(VRRig rig, out Vector3 target, out float stopDist, out float speedMul, out bool aggressive)
         {
             var me = _pelvis.transform.position;
             target = me; stopDist = 0.85f; speedMul = 1f; aggressive = false;
             _targetChar = null; _targetAnimal = null;
+            if (DebugGoal.HasValue && Spec != null && Spec.Model != null) { target = DebugGoal.Value; stopDist = 0.3f; return; }
             if (Kind == EnemyKind.Dummy || _speed <= 0f) { stopDist = 99f; return; }
             if (Peaceful) { Wander(ref target, 3f, ref speedMul); return; }
             bool ranged = Spec != null && (Spec.Ranged || Spec.Mage);

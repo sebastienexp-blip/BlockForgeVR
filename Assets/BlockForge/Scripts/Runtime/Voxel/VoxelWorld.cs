@@ -333,8 +333,8 @@ namespace BlockForge.Voxel
             CurrentMap = Mathf.Clamp(Settings.MapType, 0, 5);
             HasVillage = false;
             if (CurrentMap == 1) { ArenaBuilder.Build(this, seed); ProtectAll(); return; }
-            if (CurrentMap == 2 || CurrentMap == 3) { TowerIsland(seed); return; }
-            if (CurrentMap >= 4) { for (int x = 0; x < SizeX; x++) for (int z = 0; z < SizeZ; z++) _blocks[Idx(x, 0, z)] = (byte)Block.Bedrock; return; } // ville : sol invisible sous les rues
+            if (CurrentMap == 2) { TowerIsland(seed); return; }
+            if (CurrentMap >= 3) { for (int x = 0; x < SizeX; x++) for (int z = 0; z < SizeZ; z++) _blocks[Idx(x, 0, z)] = (byte)Block.Bedrock; return; } // ville : sol invisible sous les rues
             GenerateOpenWorld(seed);
         }
 
@@ -355,7 +355,7 @@ namespace BlockForge.Voxel
             for (int i = 0; i < 40; i++)
             {
                 int x = rng.Next(6, SizeX - 6), z = rng.Next(6, SizeZ - 6);
-                if (Vector2.Distance(new Vector2(x, z), new Vector2(SizeX / 2f, SizeZ / 2f)) < 50f) continue;
+                if (Vector2.Distance(new Vector2(x, z), new Vector2(SizeX / 2f, SizeZ / 2f)) < 60f) continue; // loin des tours
                 int h = SurfaceY(x, z);
                 if (rng.NextDouble() < 0.5) Tree(x, h, z, 4 + rng.Next(3), rng, oakLog, oakLeaves);
                 else Tree(x, h, z, 5 + rng.Next(3), rng, bBirchLog, bBirchLeaves);

@@ -447,6 +447,7 @@ namespace BlockForge
             Settings.MapType = 3;
             VoxelWorld.Instance.Regenerate(); Sandbox.Instance.ClearSpawned(); rig.Respawn(); Sandbox.Instance.RebuildStart();
             yield return null; yield return null;
+            { float tl = 0f; while (!WorldModel.Ready && tl < 300f) { tl += Time.unscaledDeltaTime; yield return null; } Debug.Log("[Capture] monde 3D prêt en " + tl.ToString("0.0") + " s (carte " + Settings.MapType + ")"); }
             for (float t = 0; t < 1f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(8f, 0f, 0f); yield return null; }
             yield return Shot("24_salon.png", null);
             for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(8f, 180f, 0f); yield return null; }
@@ -497,6 +498,7 @@ namespace BlockForge
             Settings.MapType = 4;
             VoxelWorld.Instance.Regenerate(); Sandbox.Instance.ClearSpawned(); rig.Respawn(); Sandbox.Instance.RebuildStart();
             yield return null; yield return null;
+            { float tl = 0f; while (!WorldModel.Ready && tl < 300f) { tl += Time.unscaledDeltaTime; yield return null; } Debug.Log("[Capture] monde 3D prêt en " + tl.ToString("0.0") + " s (carte " + Settings.MapType + ")"); }
             for (float t = 0; t < 1.2f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(-15f, 0f, 0f); yield return null; }
             yield return Shot("26_ville.png", null);
             for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(-10f, 120f, 0f); yield return null; }
@@ -509,6 +511,7 @@ namespace BlockForge
             Settings.MapType = 5;
             VoxelWorld.Instance.Regenerate(); Sandbox.Instance.ClearSpawned(); rig.Respawn(); Sandbox.Instance.RebuildStart();
             yield return null; yield return null;
+            { float tl = 0f; while (!WorldModel.Ready && tl < 300f) { tl += Time.unscaledDeltaTime; yield return null; } Debug.Log("[Capture] monde 3D prêt en " + tl.ToString("0.0") + " s (carte " + Settings.MapType + ")"); }
             for (float t = 0; t < 1.2f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(-12f, 0f, 0f); yield return null; }
             yield return Shot("27_newyork.png", null);
             for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(-10f, 150f, 0f); yield return null; }
@@ -516,7 +519,49 @@ namespace BlockForge
             rig.TeleportTo(rig.transform.position + Vector3.up * 70f, Quaternion.identity);
             for (float t = 0; t < 0.4f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(30f, 40f, 0f); yield return null; }
             yield return Shot("27c_newyork_haut.png", null);
-            Settings.MapType = 0;
+            // 28) Démarche des personnages importés : chacun marche sur un terrain plat, filmé de côté puis de face
+            Settings.MapType = 0; int wtype = Settings.WorldType; Settings.WorldType = 1;
+            VoxelWorld.Instance.Regenerate(); Sandbox.Instance.ClearSpawned(); rig.Respawn(); Sandbox.Instance.RebuildStart();
+            yield return null; yield return null;
+            var wv28 = VoxelWorld.Instance;
+            var c28 = rig.transform.position + rig.transform.forward * 6f;
+            for (int xi = 0; xi < CharacterSpec.Extras.Count; xi++)
+            {
+                Sandbox.Instance.ClearSpawned();
+                yield return null;
+                var a28 = new Vector3(c28.x - 6f, 0f, c28.z); a28 = wv28.FeetAt(a28, rig.transform.position.y, 3);
+                var b28 = a28 + Vector3.right * 14f;
+                RagdollEnemy.DebugGoal = b28;
+                Sandbox.Instance.SpawnCharacterAt(CharacterSpec.ExtraBase + xi, a28, 90f);
+                yield return new WaitForSeconds(1.2f);
+                RagdollEnemy who = null; foreach (var e in RagdollEnemy.All) if (e != null) who = e;
+                for (int k8 = 0; k8 < 8; k8++)
+                {
+                    for (float t = 0; t < 0.12f; t += Time.deltaTime)
+                    {
+                        var pc = who != null ? who.Center : a28;
+                        head.position = new Vector3(pc.x, pc.y - 0.1f, pc.z - 3.4f);
+                        head.rotation = Quaternion.LookRotation(new Vector3(pc.x, pc.y - 0.35f, pc.z) - head.position);
+                        yield return null;
+                    }
+                    yield return Shot("28_marche_" + xi + "_" + k8 + ".png", null);
+                }
+                // De face : il vient vers la caméra
+                if (who != null)
+                {
+                    var pc = who.Center;
+                    for (float t = 0; t < 0.4f; t += Time.deltaTime)
+                    {
+                        pc = who.Center;
+                        head.position = new Vector3(pc.x + 3.2f, pc.y + 0.05f, pc.z + 0.6f);
+                        head.rotation = Quaternion.LookRotation(new Vector3(pc.x, pc.y - 0.3f, pc.z) - head.position);
+                        yield return null;
+                    }
+                    yield return Shot("28_face_" + xi + ".png", null);
+                }
+            }
+            RagdollEnemy.DebugGoal = null;
+            Settings.WorldType = wtype;
 
             yield return new WaitForSeconds(0.5f);
             Application.Quit();

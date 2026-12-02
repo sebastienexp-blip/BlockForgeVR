@@ -193,6 +193,28 @@ namespace BlockForge.Player
                 var delta = Vector3.zero;
                 foreach (var c in _climbers) delta += c.ConsumeClimbDelta();
                 delta /= _climbers.Count;
+                // Saut depuis la paroi (A), avec une ou deux mains agrippées : on lâche et on bondit
+                // vers le haut en s'écartant de la prise, plus l'élan du dernier mouvement de bras.
+                if (R.PrimaryDown && !GameMenu.AnyOpen)
+                {
+                    var anchor = Vector3.zero;
+                    foreach (var c in _climbers) anchor += c.transform.position;
+                    anchor /= _climbers.Count;
+                    var away = Head.position - anchor; away.y = 0f;
+                    away = away.sqrMagnitude > 1e-4f ? away.normalized : -Head.forward;
+                    var arm = Vector3.ClampMagnitude(_climbVelocity, 6f);
+                    foreach (var c in _climbers) c.ReleaseAll();
+                    _climbers.Clear();
+                    float jump = JumpSpeed * Mathf.Sqrt(Mathf.Max(0.05f, Settings.JumpPower * Settings.Gravity)) * Powers.JumpMult;
+                    _vy = Mathf.Max(jump * 1.15f, arm.y + jump * 0.8f);
+                    _knock = away * 3.2f + new Vector3(arm.x, 0f, arm.z) * 0.6f;
+                    _climbVelocity = Vector3.zero;
+                    _airTime = 0.3f;
+                    Sfx.Play("world/land", transform.position, 0.35f, 1.3f);
+                    _cc.Move((_knock + Vector3.up * _vy) * dt);
+                    AfterMove();
+                    return;
+                }
                 _vy = 0f; _knock = Vector3.zero;
                 _climbVelocity = Vector3.Lerp(_climbVelocity, delta / Mathf.Max(dt, 1e-4f), 0.5f);
                 _cc.Move(delta);

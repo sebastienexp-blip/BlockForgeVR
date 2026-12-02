@@ -199,6 +199,67 @@ namespace BlockForge.Enemies
         }
 
         /// <summary>Pose voulue d'un membre (rotation locale par rapport à son parent, en degrés).</summary>
+        // ── Démarche réaliste des personnages importés ──
+        Vector3 _sway;
+        /// <summary>Phase de marche (radians), lacet du corps, vitesse et poids de l'animation (0 = ragdoll) : lus par ModelAnim.</summary>
+        public float WalkPhase => _walkPhase;
+        public float RootYaw => _rootYaw;
+        public float MoveSpeed => _moveSpeed;
+        public float AnimWeight { get; private set; }
+        public bool Female => Spec != null && (Spec.LongHair || (Spec.Model != null && Spec.Model.ToLowerInvariant().Contains("girl")));
+
+        /// <summary>
+        /// Démarche humaine : cuisse plus ample vers l'avant, genou qui amortit l'appui puis se plie au passage,
+        /// bassin qui tourne, bascule (hanche qui descend côté jambe libre) et se déporte sur la jambe d'appui,
+        /// épaules en contre-rotation, bras qui balancent avec le coude qui se plie vers l'avant.
+        /// À l'arrêt : transfert de poids lent d'une jambe à l'autre, respiration, bras détendus.
+        /// </summary>
+        void ModelGait(float spd, float amp, float lean, bool aggressive, float dist)
+        {
+            float phi = _walkPhase, sp = Mathf.Sin(phi), cp = Mathf.Cos(phi);
+            float w = Mathf.Clamp01(spd / 1.2f);
+            bool fem = Female;
+            float t = Time.time + GetInstanceID() * 0.13f;
+            // Jambes
+            float FwdBias(float v) => v > 0f ? v : v * 0.62f;
+            float thL = -amp * FwdBias(sp), thR = -amp * FwdBias(-sp);
+            float swingK = 14f + amp * 1.45f;
+            float StanceBump(float ph) { float u = Mathf.Repeat(ph, Mathf.PI * 2f); return u > Mathf.PI * 0.5f && u < Mathf.PI ? Mathf.Sin((u - Mathf.PI * 0.5f) * 2f) : 0f; }
+            float knL = Mathf.Max(0f, cp) * swingK + StanceBump(phi) * 11f * w + 4f;
+            float knR = Mathf.Max(0f, -cp) * swingK + StanceBump(phi + Mathf.PI) * 11f * w + 4f;
+            // Pieds rapprochés de l'axe (démarche féminine : un pied devant l'autre)
+            float add = fem ? 3.5f : 1.5f;
+            // Bassin : rotation, bascule et déport latéral
+            float sway = (fem ? 7f : 4f) * w;
+            float idleShift = (1f - w) * Mathf.Sin(t * 0.45f);
+            float pelRoll = sway * cp + idleShift * 3f;
+            float pelYaw = -amp * (fem ? 0.26f : 0.2f) * sp;
+            _pelvis.TargetLocal = Quaternion.Euler(0f, pelYaw, pelRoll);
+            _sway = new Vector3((fem ? 0.035f : 0.022f) * cp * w + idleShift * 0.02f, 0f, 0f) * _scale;
+            Pose(_uLegL, thL, 0f, add - pelRoll * 0.6f); Pose(_uLegR, thR, 0f, -add - pelRoll * 0.6f);
+            // L'appui à l'arrêt : la jambe qui porte est tendue, l'autre fléchit un peu
+            Pose(_lLegL, knL + Mathf.Max(0f, idleShift) * 7f);
+            Pose(_lLegR, knR + Mathf.Max(0f, -idleShift) * 7f);
+            // Buste : contre-rotation des épaules, garde les épaules horizontales, respiration
+            float breathe = Mathf.Sin(t * 1.6f);
+            Pose(_chest, lean + breathe * 1.5f - amp * 0.05f * Mathf.Abs(cp), -pelYaw * 1.6f, -pelRoll * 0.85f);
+            // Bras (sauf attaque, visée, salut)
+            bool busyArms = _attackT >= 0f || Time.time < _bubbleUntil || (aggressive && Spec != null && (Spec.Ranged || Spec.Mage) && dist < 26f);
+            if (!busyArms)
+            {
+                float swing = amp * 0.6f * sp;           // bras gauche en avant quand la jambe droite avance
+                float aL = -swing, aR = swing;
+                float elbowL = -8f - 22f * Mathf.Max(0f, -aL / Mathf.Max(1f, amp * 0.6f)) * w - 4f * (1f - w);
+                float elbowR = -8f - 22f * Mathf.Max(0f, -aR / Mathf.Max(1f, amp * 0.6f)) * w - 4f * (1f - w);
+                float drift = (1f - w) * Mathf.Sin(t * 0.7f) * 2f;
+                float guard = aggressive && Spec != null && !Spec.Ranged && !Spec.Mage ? -35f : 0f;
+                Pose(_uArmL, aL + drift + breathe * 0.8f, 0f, -1f - (fem ? 1f : 2.5f) - pelRoll * 0.4f);
+                Pose(_uArmR, aR + guard - drift + breathe * 0.8f, 0f, 1f + (fem ? 1f : 2.5f) - pelRoll * 0.4f);
+                Pose(_lArmL, elbowL);
+                Pose(_lArmR, guard < 0f ? -60f : elbowR);
+            }
+        }
+
         static void Pose(RagdollPart p, float x, float y = 0f, float z = 0f)
         {
             if (p == null || p.Detached) return;
@@ -488,6 +549,10 @@ namespace BlockForge.Enemies
                 Pose(_lArmL, -10f); Pose(_lArmR, -10f);
             }
 
+            // Personnages importés (modèles réalistes) : démarche humaine complète (voir ModelGait)
+            _sway = Vector3.zero;
+            if (Spec != null && Spec.Model != null && crouch < 0.05f && !_airborne) ModelGait(spd, amp, lean, aggressive, dist);
+
             // Regard : la tête suit le joueur (ou sa cible) dans des limites naturelles
             float wantYaw = 0f, wantPitch = Mathf.Sin(Time.time * 0.6f + GetInstanceID()) * 3f;
             Vector3? look = null;
@@ -528,6 +593,7 @@ namespace BlockForge.Enemies
         /// <summary>Calcule la pose cible de chaque morceau (de la racine vers les extrémités) et fait suivre le corps physique.</summary>
         void TrackPose(bool resync, float yOffset, bool held, float dt)
         {
+            AnimWeight = resync || !Alive ? 0f : Mathf.Clamp01((_strength - 0.35f) / 0.4f);
             var R = Quaternion.Euler(0f, _rootYaw, 0f);
             var rig = VRRig.Instance;
             Rigidbody ha = rig != null ? rig.LeftHand.Held : null, hb = rig != null ? rig.RightHand.Held : null;
@@ -543,7 +609,7 @@ namespace BlockForge.Enemies
                     else
                     {
                         p.TargetRot = R * p.TargetLocal;
-                        p.TargetPos = _rootPos + R * p.BindCenter + Vector3.up * (yOffset + 0.01f * _scale);
+                        p.TargetPos = _rootPos + R * (p.BindCenter + _sway) + Vector3.up * (yOffset + 0.01f * _scale);
                         _lastPelvisTarget = p.TargetPos;
                     }
                 }
@@ -793,6 +859,26 @@ namespace BlockForge.Enemies
             Sfx.Play("combat/dismember", p.transform.position, 0.9f, 1.05f);
             p.gameObject.AddComponent<Items.Grabbable>().DisplayName = "Morceau";
             if (p.IsHead) Die();
+        }
+
+        /// <summary>
+        /// Démembrement selon la PUISSANCE du coup (vitesse × poids de l'arme), quelle que soit la vie restante :
+        /// un gros coup contondant arrache le membre, un coup énorme à la tête la fait éclater.
+        /// </summary>
+        public bool PowerDismember(RagdollPart part, Vector3 point, Vector3 vel, float power)
+        {
+            if (part == null || part.Detached || NoGore || !Settings.Dismember || Kind == EnemyKind.Golem) return false;
+            bool torso = part == _chest || part == _pelvis;
+            if (part.IsHead && power > 55f && Settings.Gore && Bleeds) { CrushHead(point, vel); return true; }
+            if (!torso && part.CanSever && power > (part.IsHead ? 70f : 38f))
+            {
+                Sever(part);
+                part.Body.AddForceAtPosition(Vector3.ClampMagnitude(vel, 25f) * part.Body.mass * 0.8f, point, ForceMode.Impulse);
+                if (Settings.Gore && Bleeds) Sfx.Play("combat/gore_bone", point, 1f, Random.Range(0.9f, 1.1f));
+                if (Alive) ApplyDamage(part.IsHead ? 9999f : 35f, 1.5f);
+                return true;
+            }
+            return false;
         }
 
         // ───────────────────────── Pouvoirs du joueur ─────────────────────────

@@ -257,6 +257,7 @@ namespace BlockForge.EditorTools
             PlayerSettings.productName = "BlockForge VR";
             PlayerSettings.SetApplicationIdentifier(t, "com.sebrakon.blockforgevr");
             PlayerSettings.SetScriptingBackend(t, ScriptingImplementation.IL2CPP);
+            PlayerSettings.bakeCollisionMeshes = true; // collisions des mondes 3D calculées à la construction, pas dans le casque
             PlayerSettings.SetManagedStrippingLevel(t, ManagedStrippingLevel.Low);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel32;

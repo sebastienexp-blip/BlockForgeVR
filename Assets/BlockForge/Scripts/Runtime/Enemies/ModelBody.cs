@@ -287,6 +287,13 @@ namespace BlockForge.Enemies
             var parts = new[] { e._pelvis, e._chest, e._head, e._uArmL, e._lArmL, e._uArmR, e._lArmR, e._uLegL, e._lLegL, e._uLegR, e._lLegR };
             foreach (var pt in parts) { var vis = pt.transform.Find("Visual"); if (vis != null) Object.Destroy(vis.gameObject); }
             R.SetPositionAndRotation(feet + rot * R.position, rot * R.rotation);
+            // Vertèbres entre le bassin (os des hanches) et le haut du dos : elles se partageront la flexion du tronc
+            var spineChain = new List<Transform>();
+            {
+                var top = neck.parent != null && neck.parent != thL.parent ? neck.parent : null;
+                for (var t = top != null ? top.parent : null; t != null && t != thL.parent && t != R; t = t.parent) spineChain.Insert(0, t);
+                if (top == null || !top.IsChildOf(thL.parent)) spineChain.Clear();
+            }
             void Attach(Transform bone, RagdollPart p) { if (bone != null && bone != R) bone.SetParent(p.transform, true); }
             Attach(thL.parent, e._pelvis);
             if (neck.parent != null && neck.parent != thL.parent) Attach(neck.parent, e._chest);
@@ -294,6 +301,9 @@ namespace BlockForge.Enemies
             Attach(uaL, e._uArmL); Attach(faL, e._lArmL); Attach(uaR, e._uArmR); Attach(faR, e._lArmR);
             Attach(thL, e._uLegL); Attach(shL, e._lLegL); Attach(thR, e._uLegR); Attach(shR, e._lLegR);
             R.SetParent(e._pelvis.transform, true);
+            var ma = root.AddComponent<ModelAnim>();
+            ma.Owner = e; ma.FootL = ftL; ma.FootR = ftR; ma.Pelvis = e._pelvis.transform; ma.Chest = e._chest.transform;
+            ma.Bind(yaw, spineChain);
             var invisible = Mats.Transparent(new Color(1f, 1f, 1f, 0f));
             var skins = new List<SkinnedMeshRenderer>();
             foreach (var smr in smrs)

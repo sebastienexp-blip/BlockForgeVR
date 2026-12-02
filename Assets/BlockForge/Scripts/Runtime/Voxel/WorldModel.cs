@@ -11,7 +11,7 @@ namespace BlockForge.Voxel
     /// </summary>
     public sealed class WorldModel : MonoBehaviour
     {
-        sealed class Spec { public int Map; public string Name; public bool Interior; public Vector3[] SpawnHints; public float Scale = 1f; public float Step = 10f; public int Grid = 12; public float GroundMin = -0.3f, GroundMax = 12f; }
+        sealed class Spec { public int Map; public string Name; public bool Interior; public Vector3[] SpawnHints; public float Scale = 1f; public float Step = 10f; public int Grid = 12; public float GroundMin = -0.3f, GroundMax = 12f; public bool Batch = true; }
 
         static readonly Spec[] Specs =
         {
@@ -19,11 +19,15 @@ namespace BlockForge.Voxel
             // Points de départ (repère du modèle, en mètres) : une rue du centre-ville ; on cherche le sol sous ces points
             // Manhattan : fichier en cm (×0,01 à l'import) ; ×100 = l'échelle prévue par l'auteur du modèle (la ville
             // fait 1,7 km, une maquette photographique qui reste nette à cette taille)
-            new Spec { Map = 5, Name = "NewYork", Scale = 100f, Step = 20f, Grid = 20, GroundMin = -6f, GroundMax = 10f },
+            new Spec { Map = 5, Name = "NewYork", Batch = false, Scale = 100f, Step = 20f, Grid = 20, GroundMin = -6f, GroundMax = 10f },
             new Spec { Map = 4, Name = "Ville", SpawnHints = new[] { new Vector3(90.2f, 0f, -386.7f), new Vector3(-90.2f, 0f, -386.7f), new Vector3(90.2f, 0f, 386.7f), new Vector3(-90.2f, 0f, 386.7f) } },
         };
 
         static WorldModel _inst;
+        static GameObject _walls;
+        /// <summary>Faux pendant le chargement en arrière-plan d'un monde 3D.</summary>
+        public static bool Ready { get; private set; } = true;
+        void OnDestroy() { if (_walls != null) Destroy(_walls); }
         static Spec _spec, _cur;
         static Bounds _room;
         static Vector3 _spawn;
@@ -47,19 +51,40 @@ namespace BlockForge.Voxel
         static void Build()
         {
             if (_inst != null) Destroy(_inst.gameObject);
-            _inst = null; _spec = null; _hasSpawn = false;
+            if (_walls != null) Destroy(_walls);
+            _inst = null; _spec = null; _hasSpawn = false; Ready = true;
             var w = VoxelWorld.Instance;
             if (w == null) return;
             foreach (var s in Specs) if (s.Map == w.CurrentMap) _spec = s;
+            // Salon : seul le salon existe. Le sol de blocs reste (collisions) mais on ne le voit pas.
+            bool interior = _spec != null && _spec.Interior;
+            foreach (var ch in Object.FindObjectsByType<Chunk>(FindObjectsSortMode.None))
+                foreach (var r in ch.GetComponentsInChildren<Renderer>(true)) r.enabled = !interior;
             if (_spec == null) return;
-            var prefab = Resources.Load<GameObject>("Worlds/" + _spec.Name + "/" + _spec.Name);
-            if (prefab == null) { Debug.LogWarning("[BlockForge] Modèle introuvable : " + _spec.Name); return; }
-            var go = Instantiate(prefab);
-            go.name = _spec.Name;
-            _inst = go.AddComponent<WorldModel>();
-            go.transform.position = Vector3.zero;
-            go.transform.localScale *= _spec.Scale;
+            Ready = false;
+            var loader = new GameObject("Monde 3D : " + _spec.Name);
+            _inst = loader.AddComponent<WorldModel>();
             _cur = _spec;
+            _inst.StartCoroutine(_inst.Load(w, _spec));
+        }
+
+        /// <summary>
+        /// Chargement en arrière-plan (le casque reste fluide, avec un message de progression) :
+        /// le modèle, ses matériaux, puis les collisions et la recherche du point de départ, par petits morceaux.
+        /// </summary>
+        System.Collections.IEnumerator Load(VoxelWorld w, Spec spec)
+        {
+            var msg = LoadingText("Chargement : " + spec.Name + "…");
+            var req = Resources.LoadAsync<GameObject>("Worlds/" + spec.Name + "/" + spec.Name);
+            while (!req.isDone) { SetMsg(msg, "Chargement de " + Pretty(spec.Name) + "\n" + Mathf.RoundToInt(req.progress * 70f) + " %"); yield return null; }
+            var prefab = req.asset as GameObject;
+            if (prefab == null) { Debug.LogWarning("[BlockForge] Modèle introuvable : " + spec.Name); Destroy(msg); yield break; }
+            SetMsg(msg, "Chargement de " + Pretty(spec.Name) + "\n75 %"); yield return null;
+            var go = Instantiate(prefab, transform);
+            go.name = spec.Name;
+            go.transform.localPosition = Vector3.zero;
+            go.transform.localScale *= spec.Scale;
+            SetMsg(msg, "Chargement de " + Pretty(spec.Name) + "\n80 %"); yield return null;
 
             // Matériaux préparés par l'éditeur (textures du dossier)
             var cache = new Dictionary<string, Material>();
@@ -71,28 +96,34 @@ namespace BlockForge.Voxel
                     if (mats[i] == null) continue;
                     var n = mats[i].name.Replace(" (Instance)", "");
                     int d = n.IndexOf('.'); if (d > 0) n = n.Substring(0, d);
-                    if (!cache.TryGetValue(n, out var m)) cache[n] = m = Resources.Load<Material>("Worlds/" + _spec.Name + "/Materials/" + n);
+                    if (!cache.TryGetValue(n, out var m)) cache[n] = m = Resources.Load<Material>("Worlds/" + spec.Name + "/Materials/" + n);
                     if (m != null) mats[i] = m;
                 }
                 r.sharedMaterials = mats;
-                r.shadowCastingMode = _spec.Interior ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.shadowCastingMode = spec.Interior ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
             }
             // Collisions : tout sauf le feuillage
             bool first = true;
-            foreach (var mf in go.GetComponentsInChildren<MeshFilter>(true))
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            int done = 0; var all = go.GetComponentsInChildren<MeshFilter>(true);
+            foreach (var mf in all)
             {
+                done++;
+                if (sw.ElapsedMilliseconds > 12) { SetMsg(msg, "Chargement de " + Pretty(spec.Name) + "\n" + (80 + done * 15 / Mathf.Max(1, all.Length)) + " %"); yield return null; sw.Restart(); }
                 if (mf.sharedMesh == null) continue;
                 mf.gameObject.layer = Layers.World;
                 var mr = mf.GetComponent<Renderer>();
                 if (mr != null) { if (first) { _room = mr.bounds; first = false; } else _room.Encapsulate(mr.bounds); }
                 bool leaves = false;
                 if (mr != null) foreach (var m in mr.sharedMaterials) if (m != null && (m.name.Contains("Branch") || m.name.Contains("Tree07") || m.name.ToLowerInvariant().Contains("leaf"))) leaves = true;
-                if (leaves) continue;
+                var baked = mf.GetComponent<MeshCollider>(); // collisions précalculées à la construction de l'APK
+                if (leaves) { if (baked != null) Destroy(baked); continue; }
+                if (baked != null) continue;
                 var mc = mf.gameObject.AddComponent<MeshCollider>();
                 mc.sharedMesh = mf.sharedMesh;
             }
 
-            if (_spec.Interior)
+            if (spec.Interior)
             {
                 go.transform.position = Origin(w);
                 _room.center += go.transform.position;
@@ -104,6 +135,20 @@ namespace BlockForge.Voxel
                 li.type = LightType.Point; li.range = Mathf.Max(8f, _room.size.magnitude * 0.8f);
                 li.intensity = 1.8f; li.color = new Color(1f, 0.9f, 0.75f);
                 li.shadows = LightShadows.None;
+                // Murs invisibles juste derrière les murs, le sol et le plafond du salon : impossible d'en sortir
+                // (ni à pied, ni en sautant, ni en volant ; les objets lancés restent dedans aussi)
+                var walls = new GameObject("Limites du salon");
+                _walls = walls;
+                walls.layer = Layers.World;
+                var b = _room; float t = 1f;
+                void Wall(Vector3 c, Vector3 size) { var bc = walls.AddComponent<BoxCollider>(); bc.center = c; bc.size = size; }
+                Wall(new Vector3(b.min.x - t * 0.5f, b.center.y, b.center.z), new Vector3(t, b.size.y + 4f, b.size.z + 4f));
+                Wall(new Vector3(b.max.x + t * 0.5f, b.center.y, b.center.z), new Vector3(t, b.size.y + 4f, b.size.z + 4f));
+                Wall(new Vector3(b.center.x, b.center.y, b.min.z - t * 0.5f), new Vector3(b.size.x + 4f, b.size.y + 4f, t));
+                Wall(new Vector3(b.center.x, b.center.y, b.max.z + t * 0.5f), new Vector3(b.size.x + 4f, b.size.y + 4f, t));
+                Wall(new Vector3(b.center.x, b.max.y + t * 0.5f, b.center.z), new Vector3(b.size.x + 4f, t, b.size.z + 4f));
+                Wall(new Vector3(b.center.x, b.min.y - t * 0.5f, b.center.z), new Vector3(b.size.x + 4f, t, b.size.z + 4f));
+                walls.AddComponent<NoClimb>();
             }
             else
             {
@@ -113,13 +158,14 @@ namespace BlockForge.Voxel
                 Vector3 street = Vector3.zero; bool found = false;
                 // Rue dégagée : on note des points autour des repères (sol plat au même niveau tout autour, pas d'eau)
                 int bestScore = -1; int tries = 0, hitsOk = 0;
-                var hints = _spec.SpawnHints ?? new[] { new Vector3(_room.center.x, 0f, _room.center.z) };
+                var hints = spec.SpawnHints ?? new[] { new Vector3(_room.center.x, 0f, _room.center.z) };
                 foreach (var c in hints)
-                    for (int gx = -_spec.Grid; gx <= _spec.Grid; gx++)
-                        for (int gz = -_spec.Grid; gz <= _spec.Grid; gz++)
+                    for (int gx = -spec.Grid; gx <= spec.Grid; gx++)
+                        for (int gz = -spec.Grid; gz <= spec.Grid; gz++)
                         {
-                            var p = c + new Vector3(gx * _spec.Step, 0f, gz * _spec.Step);
+                            var p = c + new Vector3(gx * spec.Step, 0f, gz * spec.Step);
                             tries++;
+                            if (sw.ElapsedMilliseconds > 12) { SetMsg(msg, "Recherche d'une rue…"); yield return null; sw.Restart(); }
                             if (!Street(p, out var g0)) continue;
                             hitsOk++;
                             int score = 0;
@@ -145,7 +191,39 @@ namespace BlockForge.Voxel
                 _hasSpawn = true;
                 Physics.SyncTransforms();
             }
-            StaticBatchingUtility.Combine(go);
+            if (spec.Batch) StaticBatchingUtility.Combine(go);
+            Destroy(msg);
+            // Le joueur attendait sur le sol vide : on le pose à l'endroit prévu
+            var rig = Player.VRRig.Instance;
+            if (rig != null && w == VoxelWorld.Instance) rig.TeleportTo(SpawnPoint(w) + Vector3.up * 0.05f, Quaternion.identity);
+            Ready = true;
+            Debug.Log("[BlockForge] Monde " + spec.Name + " chargé");
+        }
+
+        static string Pretty(string n) => n == "NewYork" ? "New York" : n == "Ville" ? "la ville portuaire" : n == "Salon" ? "le salon" : n;
+
+        GameObject LoadingText(string t)
+        {
+            var g = new GameObject("Chargement");
+            g.transform.SetParent(transform, false);
+            var tm = Player.WristDisplay.MakeText(g.transform, "Texte", 0.012f, Color.white, TextAnchor.MiddleCenter);
+            tm.text = t;
+            g.AddComponent<FollowHead>();
+            return g;
+        }
+
+        static void SetMsg(GameObject g, string t) { if (g != null) { var tm = g.GetComponentInChildren<TextMesh>(); if (tm != null) tm.text = t; } }
+
+        /// <summary>Garde le message de chargement devant les yeux.</summary>
+        sealed class FollowHead : MonoBehaviour
+        {
+            void LateUpdate()
+            {
+                var rig = Player.VRRig.Instance; if (rig == null || rig.Head == null) return;
+                var f = rig.Head.forward; f.y = 0f; if (f.sqrMagnitude < 1e-4f) f = Vector3.forward; f.Normalize();
+                transform.position = rig.Head.position + f * 2f;
+                transform.rotation = Quaternion.LookRotation(f);
+            }
         }
 
         /// <summary>Rue dégagée : sol plat au même niveau tout autour (pas une fontaine, un escalier ou un toit).</summary>

@@ -40,7 +40,7 @@ namespace BlockForge.Items
         readonly Dictionary<Object, float> _cooldown = new Dictionary<Object, float>();
 
         Vector3 _tipLocal;
-        float _nextSwish;
+        float _nextSwish, _nextClang;
 
         void Awake()
         {
@@ -93,7 +93,23 @@ namespace BlockForge.Items
             var contact = c.GetContact(0);
             bool onWorld = c.collider.GetComponent<Chunk>() != null;
             bool onBody = c.collider.GetComponent<RagdollPart>() != null;
-            if (!onWorld && !onBody) Sfx.Impact(contact.point, speed, Metal);
+            var otherDealer = !onWorld && !onBody ? c.collider.GetComponentInParent<ImpactDealer>() : null;
+            if (Metal && otherDealer != null && otherDealer.Metal && otherDealer != this)
+            {
+                // Lame contre lame (ou toute arme en métal contre une autre) : vrai choc métallique + étincelles.
+                // Une seule des deux armes joue le son.
+                if (GetInstanceID() > otherDealer.GetInstanceID() && speed > 0.8f && Time.time >= _nextClang)
+                {
+                    _nextClang = Time.time + 0.12f;
+                    float v = Mathf.Clamp01((speed - 0.8f) / 6f);
+                    if (v > 0.25f) Sfx.Play("combat/clang", contact.point, 0.35f + v * 0.65f, Random.Range(0.92f, 1.1f));
+                    else Sfx.Play("combat/clank_light", contact.point, 0.3f + v, Random.Range(1.05f, 1.25f));
+                    if (v > 0.3f) FX.Sparks(contact.point, 4 + (int)(v * 10f));
+                }
+                HapticFeedback(Mathf.Clamp01(speed / 6f));
+                otherDealer.HapticFeedback(Mathf.Clamp01(speed / 6f));
+            }
+            else if (!onWorld && !onBody) Sfx.Impact(contact.point, speed, Metal);
             else if (onWorld && VoxelWorld.Instance != null && speed > 1.2f)
             {
                 // Coup sur un bloc : le son dépend de sa matière (et de l'outil s'il est en métal)
@@ -130,8 +146,12 @@ namespace BlockForge.Items
                 float weaponMass = body != null ? Mathf.Min(body.mass, 8f) : 1.5f;
                 // Lame : coupe réelle dans le sens du coup (plan contenant la lame et sa trajectoire)
                 bool sliced = false;
-                if (Settings.Dismember && sharp && wielded && hitSpeed > 3.2f && dmg > 12f && CutPlane(contact.point, pv, out var plane))
+                // Puissance du coup (vitesse × poids) : elle décide seule de la coupe / de l'arrachage,
+                // même si l'ennemi a encore toute sa vie
+                float power = hitSpeed * weaponMass * (Hand != null || wielded ? Powers.StrengthMult : 1f);
+                if (Settings.Dismember && sharp && wielded && hitSpeed > 2.6f && (dmg > 8f || power > 6f) && CutPlane(contact.point, pv, out var plane))
                     sliced = part.Owner.SlicePart(part, plane, contact.point, pv.normalized * Mathf.Min(3f, hitSpeed * 0.3f));
+                if (!sliced && !sharp && wielded && part.Owner.PowerDismember(part, contact.point, pv, power)) sliced = true;
                 part.Owner.TakeHit(part, dmg, false, pv * weaponMass * (Powers.Has(Powers.SuperStrength) ? 2.5f : 1f), contact.point);
                 if (Hand != null) PowerSystem.OnPunch(part, contact.point, dmg);
                 else if (wielded && Powers.Has(Powers.Vampire)) Player.VRRig.Instance?.HealBy(dmg * 0.15f);
@@ -179,7 +199,7 @@ namespace BlockForge.Items
             return true;
         }
 
-        void HapticFeedback(float k)
+        internal void HapticFeedback(float k)
         {
             k = Mathf.Clamp01(k);
             if (Hand != null) { Hand.Ctrl.Haptic(0.25f + k * 0.75f, 0.05f + k * 0.1f); return; }

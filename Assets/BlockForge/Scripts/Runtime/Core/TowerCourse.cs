@@ -52,6 +52,10 @@ namespace BlockForge
         {
             if (Instance != null) Destroy(Instance.gameObject);
             Instance = null;
+            // Plateformes mobiles et dalles fragiles : elles vivent hors de la tour, on les retire aussi
+            // (sinon elles restaient en l'air dans les autres mondes : salon, monde ouvert dans les arbres…)
+            foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (t != null && t.parent == null && t.name == "TourDuCiel_Mobiles") Destroy(t.gameObject);
             if (VoxelWorld.Instance != null && VoxelWorld.Instance.CurrentMap == 2) Build();
         }
 
@@ -130,6 +134,8 @@ namespace BlockForge
         }
 
         Transform _movers;
+
+        void OnDestroy() { if (_movers != null) Destroy(_movers.gameObject); }
 
         Course NewCourse(string name, Vector3 c, int height, string how)
         {

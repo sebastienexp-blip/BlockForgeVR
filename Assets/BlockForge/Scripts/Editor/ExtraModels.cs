@@ -42,8 +42,8 @@ namespace BlockForge.EditorTools
                 ti.sRGBTexture = !normal && !data;
                 ti.alphaIsTransparency = !normal && !data;
                 ti.mipmapEnabled = true;
-                // Personnages : pleine résolution (4K) ; mondes : 2K
-                ti.maxTextureSize = folder.Contains("/Extras/Extras/") ? 8192 : folder.Contains("NewYork") ? 4096 : 2048;
+                // Personnages : pleine résolution ; mondes : 2K (New York en 4K ne tenait pas en mémoire dans le casque)
+                ti.maxTextureSize = folder.Contains("/Extras/Extras/") ? 8192 : 2048;
                 ti.textureCompression = TextureImporterCompression.Compressed;
                 ti.SaveAndReimport();
             }
@@ -55,7 +55,12 @@ namespace BlockForge.EditorTools
                 if (fe != ".fbx" && fe != ".obj") continue;
                 var mi = AssetImporter.GetAtPath(p) as ModelImporter;
                 if (mi == null) continue;
-                mi.isReadable = true;
+                bool world = folder.Contains("/Worlds/") || folder.EndsWith("/Worlds");
+                bool big = folder.Contains("NewYork");
+                // Mondes : collisions générées à l'import (précalculées dans l'APK). New York (énorme) n'est pas
+                // lisible par le processeur : moitié moins de mémoire, et pas de regroupement au chargement.
+                mi.isReadable = !big;
+                mi.addCollider = world;
                 mi.importAnimation = false;
                 mi.importBlendShapes = HasSkin(p); // expressions (clignement, bouche) des personnages
                 mi.importCameras = false; mi.importLights = false;
