@@ -121,6 +121,7 @@ namespace BlockForge.Enemies
             // Taille : ramène le modèle à une taille humaine (unités du fichier parfois en cm)
             var b0 = WorldBounds(smrs);
             float h0 = b0.size.y;
+            Debug.Log("[BlockForge] Modèle " + spec.Model + " : " + smrs.Length + " maillages, taille " + b0.size + ", os : cuisse " + thL.name + " / jambe " + shL.name + " / bras " + uaL.name + " / avant-bras " + faL.name + " / tête " + head.name + " ; regard " + face);
             float scale = h0 > 0.01f ? (h0 > 3f || h0 < 0.6f ? 1.7f : Mathf.Clamp(h0, 1.45f, 2.05f)) / h0 : 1f;
             R.localScale *= scale;
             // Pose « bras le long du corps » (légèrement écartés) et jambes droites
@@ -504,7 +505,7 @@ namespace BlockForge.Enemies
                 {
                     m = Resources.Load<Material>("Extras/" + model + "/Materials/" + names[i]);
                     if (m == null && names[i].StartsWith("GP_Torso")) m = Resources.Load<Material>("Extras/" + model + "/Materials/Torso");
-                    if (m == null) m = Mats.Lit(new Color(0.85f, 0.68f, 0.58f), 0.3f);
+                    if (m == null) { Debug.Log("[BlockForge] Matériau absent : Extras/" + model + "/Materials/" + names[i]); m = Mats.Lit(new Color(0.85f, 0.68f, 0.58f), 0.3f); }
                     ModelMats[key] = m;
                 }
                 arr[i] = m;

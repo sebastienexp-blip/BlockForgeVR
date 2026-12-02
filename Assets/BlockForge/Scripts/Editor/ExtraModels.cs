@@ -149,6 +149,7 @@ namespace BlockForge.EditorTools
                     if (low.Contains("tv") || low.Contains("kerangka") || low.Contains("pictureborder")) m.SetFloat("_Smoothness", 0.75f);
                     if (low.Contains("netflix") || low.Contains("screen")) { m.EnableKeyword("_EMISSION"); m.SetTexture("_EmissionMap", albedo); m.SetColor("_EmissionColor", Color.white * 0.8f); }
                     if (fresh) AssetDatabase.CreateAsset(m, path); else EditorUtility.SetDirty(m);
+                    Debug.Log("[ExtraModels] " + fbx + " : matériau " + src.name + " → " + path + (albedo != null ? " (texture " + albedo.name + ")" : " (sans texture)"));
                 }
         }
     }

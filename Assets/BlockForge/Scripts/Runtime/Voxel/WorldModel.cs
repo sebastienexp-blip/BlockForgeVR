@@ -120,6 +120,12 @@ namespace BlockForge.Voxel
                     }
                 if (!found) foreach (var h in _spec.SpawnHints) if (Street(new Vector3(h.x, 0f, h.z), out street)) { found = true; break; }
                 if (!found) street = new Vector3(_room.center.x, _room.min.y, _room.center.z);
+                {
+                    var hits = Physics.RaycastAll(street + Vector3.up * 50f, Vector3.down, 60f, Layers.WorldMask);
+                    var sb = new System.Text.StringBuilder("[BlockForge] Ville : départ " + street + " trouvé=" + found + " ; sous le point :");
+                    foreach (var h in hits) { var rr = h.collider.GetComponent<Renderer>(); sb.Append(" [" + h.collider.name + " y=" + h.point.y.ToString("0.00") + " mat=" + (rr != null && rr.sharedMaterial != null ? rr.sharedMaterial.name : "-") + "]"); }
+                    Debug.Log(sb.ToString());
+                }
                 var target = new Vector3(VoxelWorld.SizeX / 2f + 0.5f, 1.02f, VoxelWorld.SizeZ / 2f + 0.5f);
                 go.transform.position = target - street;
                 _room.center += go.transform.position;
