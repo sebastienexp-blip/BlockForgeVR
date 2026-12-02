@@ -455,10 +455,24 @@ namespace BlockForge
             var s24 = Vector3.Cross(Vector3.up, f24);
             var g1 = rig.transform.position + f24 * 1.6f - s24 * 0.5f;
             var g2 = rig.transform.position + f24 * 1.6f + s24 * 0.5f;
+            // Chaque PNJ extra, seul, en pied
             for (int xi = 0; xi < CharacterSpec.Extras.Count; xi++)
             {
-                var gp = rig.transform.position + f24 * 2.2f + s24 * ((xi - (CharacterSpec.Extras.Count - 1) * 0.5f) * 0.75f);
+                Sandbox.Instance.ClearSpawned();
+                yield return null;
+                var gp = rig.transform.position + f24 * 1.9f;
                 Sandbox.Instance.SpawnCharacterAt(CharacterSpec.ExtraBase + xi, new Vector3(gp.x, rig.transform.position.y, gp.z), Quaternion.LookRotation(-f24).eulerAngles.y);
+                yield return new WaitForSeconds(1.5f);
+                foreach (var e in RagdollEnemy.All) if (e != null) { e.Face?.Show(Expression.Happy, 4f); e.Face?.Talk(4f); }
+                for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.localPosition = headLocal + new Vector3(0f, 0.15f, 0f); head.rotation = Quaternion.LookRotation(gp + Vector3.up * 0.95f - head.position); yield return null; }
+                yield return Shot("25_extra_" + xi + ".png", null);
+            }
+            Sandbox.Instance.ClearSpawned();
+            yield return null;
+            for (int xi = 0; xi < CharacterSpec.Extras.Count; xi++)
+            {
+                var gp = rig.transform.position + f24 * 1.6f + s24 * ((xi % 2 == 0 ? -1f : 1f) * 0.5f);
+                if (CharacterSpec.Extras[xi].Underwear) Sandbox.Instance.SpawnCharacterAt(CharacterSpec.ExtraBase + xi, new Vector3(gp.x, rig.transform.position.y, gp.z), Quaternion.LookRotation(-f24).eulerAngles.y);
             }
             yield return new WaitForSeconds(2f);
             foreach (var e in RagdollEnemy.All) if (e != null) { e.Face?.Show(Expression.Happy, 6f); e.Face?.Talk(6f); }

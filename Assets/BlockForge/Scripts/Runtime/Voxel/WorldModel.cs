@@ -108,8 +108,17 @@ namespace BlockForge.Voxel
                 Vector3 street = Vector3.zero; bool found = false;
                 foreach (var h in _spec.SpawnHints)
                 {
-                    if (Street(new Vector3(h.x, 0f, h.z), out street)) { found = true; break; }
+                    if (OpenStreet(new Vector3(h.x, 0f, h.z), out street)) { found = true; break; }
                 }
+                // Sinon : on cherche une rue dégagée et plate autour du centre-ville
+                for (int r = 0; r < 30 && !found; r++)
+                    for (int a = 0; a < 12 && !found; a++)
+                    {
+                        var c = _spec.SpawnHints[0];
+                        var p = c + Quaternion.Euler(0f, a * 30f, 0f) * Vector3.forward * (r * 8f);
+                        if (OpenStreet(p, out street)) found = true;
+                    }
+                if (!found) foreach (var h in _spec.SpawnHints) if (Street(new Vector3(h.x, 0f, h.z), out street)) { found = true; break; }
                 if (!found) street = new Vector3(_room.center.x, _room.min.y, _room.center.z);
                 var target = new Vector3(VoxelWorld.SizeX / 2f + 0.5f, 1.02f, VoxelWorld.SizeZ / 2f + 0.5f);
                 go.transform.position = target - street;
@@ -119,6 +128,18 @@ namespace BlockForge.Voxel
                 Physics.SyncTransforms();
             }
             StaticBatchingUtility.Combine(go);
+        }
+
+        /// <summary>Rue dégagée : sol plat au même niveau tout autour (pas une fontaine, un escalier ou un toit).</summary>
+        static bool OpenStreet(Vector3 p, out Vector3 ground)
+        {
+            if (!Street(p, out ground)) return false;
+            for (int k = 0; k < 8; k++)
+            {
+                var q = p + Quaternion.Euler(0f, k * 45f, 0f) * Vector3.forward * 3f;
+                if (!Street(q, out var g2) || Mathf.Abs(g2.y - ground.y) > 0.12f) return false;
+            }
+            return true;
         }
 
         /// <summary>Sol de rue sous un point : la surface plate la plus basse au-dessus de la mer.</summary>
