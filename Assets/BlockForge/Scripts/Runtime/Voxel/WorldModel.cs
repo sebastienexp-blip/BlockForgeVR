@@ -131,6 +131,11 @@ namespace BlockForge.Voxel
             {
                 if (h.normal.y < 0.9f || h.point.y < -0.3f || h.point.y > 12f) continue;
                 if (h.collider.GetComponentInParent<WorldModel>() == null) continue;
+                // Pas dans l'eau (fontaines, bassins)
+                var r = h.collider.GetComponent<Renderer>();
+                bool water = false;
+                if (r != null) foreach (var m in r.sharedMaterials) if (m != null && m.name.ToLowerInvariant().Contains("water")) water = true;
+                if (water) continue;
                 if (h.point.y < best) { best = h.point.y; ground = h.point; ok = true; }
             }
             return ok;
