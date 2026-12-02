@@ -32,8 +32,7 @@ namespace BlockForge.Enemies
             var inst = Object.Instantiate(prefab);
             inst.name = spec.Model + " (source)";
             try { return BuildFromModel(spec, inst, feet, yaw, home); }
-            catch (System.Exception ex) { Debug.LogException(ex); return null; }
-            finally { if (inst != null) Object.Destroy(inst); }
+            catch (System.Exception ex) { Debug.LogException(ex); if (inst != null) Object.Destroy(inst); return null; }
         }
 
         // ───────────────────────── Recherche des os ─────────────────────────
@@ -140,10 +139,15 @@ namespace BlockForge.Enemies
                 else if (n.Contains("leg")) partOf[t] = t.position.x < 0 ? P.LLegL : P.LLegR;
             }
 
-            // ── Cuisson du maillage dans cette pose et répartition des triangles ──
+            // ── Cuisson du maillage dans cette pose : mesures de chaque morceau (et vêtements éventuels) ──
             var pieces = new Piece[(int)P.Count];
             for (int k = 0; k < pieces.Length; k++) pieces[k] = new Piece();
-            var headSkin = new Piece();
+            float armpit = Mathf.Min(shL0.y, shR0.y) - 0.05f;
+            var breasts = Bones(R, n => n.Contains("breast"));
+            float bustY = waistY + (neckY - waistY) * 0.62f;
+            if (breasts.Count > 0) { float s0 = 0f; foreach (var b in breasts) s0 += b.position.y; bustY = s0 / breasts.Count; }
+            bool dress = spec.AutoClothes || spec.Underwear;
+            var clothes = new List<SkinnedMeshRenderer>();
             foreach (var smr in smrs)
             {
                 var src = smr.sharedMesh;
@@ -166,22 +170,43 @@ namespace BlockForge.Enemies
                     vp[i] = p;
                 }
                 var mats = smr.sharedMaterials;
+                var top = new List<int>(); var bottom = new List<int>();
                 for (int s = 0; s < src.subMeshCount; s++)
                 {
                     string mn = s < mats.Length && mats[s] != null ? Clean(mats[s].name) : "Peau";
                     string low = mn.ToLowerInvariant();
                     bool hide = false; foreach (var h in Hidden) if (low.Contains(h)) hide = true;
                     if (hide) continue;
+                    bool skinMat = low.Contains("torso") || low.StartsWith("gp_") || low.Contains("leg") || low.Contains("arm") || low.Contains("body") || low.Contains("skin");
                     var tri = src.GetTriangles(s);
-                    for (int t = 0; t < tri.Length; t += 3)
+                    for (int t2 = 0; t2 < tri.Length; t2 += 3)
                     {
-                        int a = tri[t], b = tri[t + 1], c = tri[t + 2];
-                        // Triangle → morceau du sommet majoritaire
+                        int a = tri[t2], b = tri[t2 + 1], c = tri[t2 + 2];
                         P pa = vp[a], pb = vp[b], pc = vp[c];
                         P part = pb == pc ? pb : pa;
-                        var target = part == P.Head ? headSkin : pieces[(int)part];
-                        target.Add(mn, wp, wn, uv, a, b, c, part == P.Head ? bw : null, part == P.Head ? bones : null);
+                        pieces[(int)part].Add(mn, wp, wn, uv, a, b, c, null, null);
+                        if (!dress || !skinMat) continue;
+                        float y = (wp[a].y + wp[b].y + wp[c].y) / 3f;
+                        bool isTop, isBottom;
+                        if (spec.Underwear)
+                        {
+                            // Soutien-gorge autour de la poitrine ; culotte du haut des cuisses à sous le nombril
+                            isTop = part == P.Chest && y > bustY - 0.085f && y < bustY + 0.065f;
+                            isBottom = (part == P.Pelvis && y < waistY - 0.035f) || ((part == P.ULegL || part == P.ULegR) && y > hipY - 0.085f);
+                        }
+                        else
+                        {
+                            isTop = (part == P.Chest && y > waistY - 0.04f && y < neckY - 0.05f) || ((part == P.UArmL || part == P.UArmR) && y > armpit - 0.1f);
+                            isBottom = (part == P.Pelvis && y < waistY + 0.03f) || ((part == P.ULegL || part == P.ULegR) && y > Mathf.Lerp(knL.y, hipY, 0.5f));
+                        }
+                        if (isTop) { top.Add(a); top.Add(b); top.Add(c); }
+                        else if (isBottom) { bottom.Add(a); bottom.Add(b); bottom.Add(c); }
                     }
+                }
+                if (top.Count + bottom.Count > 0)
+                {
+                    var cs = ClothSkin(smr, top, bottom, wp, spec.Underwear ? 0.004f : 0.006f, spec.Shirt, spec.Pants);
+                    if (cs != null) clothes.Add(cs);
                 }
                 Object.Destroy(baked);
             }
@@ -221,83 +246,89 @@ namespace BlockForge.Enemies
             e._lArmL.IsHand = e._lArmR.IsHand = true;
             foreach (var p in new[] { e._head, e._uArmL, e._uArmR, e._uLegL, e._uLegR, e._lArmL, e._lArmR, e._lLegL, e._lLegR }) p.CanSever = !spec.NoGore;
 
-            // ── Habillage : morceaux du modèle à la place des cubes ──
+            // ── Le modèle garde son vrai maillage skinné : ses os suivent les morceaux du ragdoll ──
             var parts = new[] { e._pelvis, e._chest, e._head, e._uArmL, e._lArmL, e._uArmR, e._lArmR, e._uLegL, e._lLegL, e._uLegR, e._lLegR };
-            var centers = new[] { pelC, chC, hdC, Mid(shL0, elL), new Vector3(elL.x, (elL.y + wristL) * 0.5f, elL.z), Mid(shR0, elR), new Vector3(elR.x, (elR.y + wristR) * 0.5f, elR.z), Mid(hpL, knL), new Vector3(knL.x, knL.y * 0.5f, knL.z), Mid(hpR, knR), new Vector3(knR.x, knR.y * 0.5f, knR.z) };
-            var shirt = spec.Shirt; var pants = spec.Pants;
-            float armpit = Mathf.Min(shL0.y, shR0.y) - 0.05f;
-            // Hauteur de la poitrine (os « breast » s'il y en a, sinon aux deux tiers du torse)
-            var breasts = Bones(R, n => n.Contains("breast"));
-            float bustY = waistY + (neckY - waistY) * 0.62f;
-            if (breasts.Count > 0) { float s0 = 0f; foreach (var b in breasts) s0 += b.position.y; bustY = s0 / breasts.Count; }
-            for (int k = 0; k < parts.Length; k++)
-            {
-                var vis = parts[k].transform.Find("Visual");
-                if (vis != null) Object.Destroy(vis.gameObject);
-                if (k == (int)P.Head) continue;
-                var pc = pieces[k];
-                if (pc.Count == 0) continue;
-                var go = new GameObject("Modele");
-                go.layer = Layers.Enemy;
-                go.transform.SetParent(parts[k].transform, false);
-                var mesh = pc.Build(centers[k], out var names);
-                go.AddComponent<MeshFilter>().sharedMesh = mesh;
-                var mr = go.AddComponent<MeshRenderer>();
-                mr.sharedMaterials = Materials(spec.Model, names);
-                // Vêtements : haut (torse, haut des bras) et short (bassin, haut des cuisses)
-                bool top = k == (int)P.Chest || k == (int)P.UArmL || k == (int)P.UArmR;
-                bool bottom = k == (int)P.Pelvis || k == (int)P.ULegL || k == (int)P.ULegR;
-                if (spec.Underwear) { top = k == (int)P.Chest; }
-                if ((spec.AutoClothes || spec.Underwear) && (top || bottom))
-                {
-                    float lo = top ? (k == (int)P.Chest ? waistY - 0.04f : armpit - 0.1f) : Mathf.Lerp(knL.y, hipY, 0.5f);
-                    float hi = top ? (k == (int)P.Chest ? neckY - 0.05f : 9f) : waistY + 0.03f;
-                    if (spec.Underwear)
-                    {
-                        // Soutien-gorge autour de la poitrine ; culotte du haut des cuisses à sous le nombril
-                        if (top) { lo = bustY - 0.085f; hi = bustY + 0.065f; }
-                        else if (k == (int)P.Pelvis) { lo = -9f; hi = waistY - 0.035f; }
-                        else { lo = hipY - 0.085f; hi = 9f; }
-                    }
-                    var cloth = pc.Cloth(centers[k], lo, hi, 0.006f);
-                    if (cloth != null)
-                    {
-                        var cg = new GameObject("Vetement");
-                        cg.layer = Layers.Enemy;
-                        cg.transform.SetParent(parts[k].transform, false);
-                        cg.AddComponent<MeshFilter>().sharedMesh = cloth;
-                        cg.AddComponent<MeshRenderer>().sharedMaterial = Mats.Lit(top ? shirt : pants, 0.12f);
-                    }
-                }
-            }
-
-            // ── Tête animée : maillage skinné sur les os du visage, rattachés à la tête du ragdoll ──
+            foreach (var pt in parts) { var vis = pt.transform.Find("Visual"); if (vis != null) Object.Destroy(vis.gameObject); }
             R.SetPositionAndRotation(feet + rot * R.position, rot * R.rotation);
-            var headPart = e._head.transform;
-            var hgo = new GameObject("ModeleTete");
-            hgo.layer = Layers.Enemy;
-            hgo.transform.SetParent(headPart, false);
-            var faceBones = new List<Transform> { hgo.transform };
-            var boneIndex = new Dictionary<Transform, int>();
-            foreach (var t in head.GetComponentsInChildren<Transform>(true)) { boneIndex[t] = faceBones.Count; faceBones.Add(t); }
-            var hm = headSkin.BuildSkinned(hdC, boneIndex, out var hnames);
-            // Les os du visage passent sous la tête du ragdoll (même position)
-            head.SetParent(headPart, true);
-            var smrH = hgo.AddComponent<SkinnedMeshRenderer>();
-            var binds = new Matrix4x4[faceBones.Count];
-            for (int i = 0; i < faceBones.Count; i++) binds[i] = faceBones[i].worldToLocalMatrix * hgo.transform.localToWorldMatrix;
-            hm.bindposes = binds;
-            smrH.bones = faceBones.ToArray();
-            smrH.rootBone = hgo.transform;
-            smrH.sharedMesh = hm;
-            smrH.sharedMaterials = Materials(spec.Model, hnames);
-            smrH.localBounds = new Bounds(Vector3.zero, Vector3.one * 0.6f);
-            smrH.updateWhenOffscreen = false;
-            e.Face = RigFace.Build(headPart, head);
+            void Attach(Transform bone, RagdollPart p) { if (bone != null && bone != R) bone.SetParent(p.transform, true); }
+            Attach(thL.parent, e._pelvis);
+            if (neck.parent != null && neck.parent != thL.parent) Attach(neck.parent, e._chest);
+            Attach(head, e._head);
+            Attach(uaL, e._uArmL); Attach(faL, e._lArmL); Attach(uaR, e._uArmR); Attach(faR, e._lArmR);
+            Attach(thL, e._uLegL); Attach(shL, e._lLegL); Attach(thR, e._uLegR); Attach(shR, e._lLegR);
+            R.SetParent(e._pelvis.transform, true);
+            var invisible = Mats.Transparent(new Color(1f, 1f, 1f, 0f));
+            var skins = new List<SkinnedMeshRenderer>();
+            foreach (var smr in smrs)
+            {
+                if (smr == null) continue;
+                var mats = smr.sharedMaterials;
+                var names = new List<string>();
+                foreach (var mm in mats) names.Add(mm != null ? Clean(mm.name) : "Peau");
+                var res = Materials(spec.Model, names);
+                for (int i = 0; i < res.Length; i++)
+                {
+                    var low = names[i].ToLowerInvariant();
+                    foreach (var h in Hidden) if (low.Contains(h)) res[i] = invisible;
+                }
+                smr.sharedMaterials = res;
+                smr.updateWhenOffscreen = true;
+                smr.gameObject.layer = Layers.Enemy;
+                skins.Add(smr);
+            }
+            foreach (var c in clothes) { c.updateWhenOffscreen = true; c.gameObject.layer = Layers.Enemy; skins.Add(c); }
+            var rigC = root.AddComponent<ModelRig>();
+            rigC.Owner = e; rigC.Skins = skins;
+            e.Face = RigFace.Build(e._head.transform, head);
 
             e.FinishBody();
             Sandbox.Register(root);
             return e;
+        }
+
+        /// <summary>Vêtement skinné : triangles de peau choisis, gonflés de quelques millimètres, mêmes os que le corps.</summary>
+        static SkinnedMeshRenderer ClothSkin(SkinnedMeshRenderer smr, List<int> top, List<int> bottom, Vector3[] wp, float offset, Color topC, Color bottomC)
+        {
+            var src = smr.sharedMesh;
+            var sv = src.vertices; var sn = src.normals; var sw = src.boneWeights;
+            // Échelle maillage → monde (pour un décalage en mètres)
+            float k = 1f;
+            var all = new List<int>(top); all.AddRange(bottom);
+            for (int i = 0; i + 1 < all.Count; i += 3)
+            {
+                float dl = (sv[all[i]] - sv[all[i + 1]]).magnitude;
+                if (dl > 1e-6f) { k = (wp[all[i]] - wp[all[i + 1]]).magnitude / dl; break; }
+            }
+            float off = offset / Mathf.Max(1e-5f, k);
+            var map = new Dictionary<int, int>();
+            var v = new List<Vector3>(); var n = new List<Vector3>(); var w = new List<BoneWeight>();
+            List<int> Remap(List<int> src2)
+            {
+                var o = new List<int>(src2.Count);
+                foreach (var i in src2)
+                {
+                    if (!map.TryGetValue(i, out var d))
+                    {
+                        d = v.Count; map[i] = d;
+                        var nn = sn != null && sn.Length == sv.Length ? sn[i] : Vector3.up;
+                        v.Add(sv[i] + nn * off); n.Add(nn); w.Add(sw.Length == sv.Length ? sw[i] : new BoneWeight { weight0 = 1f });
+                    }
+                    o.Add(d);
+                }
+                return o;
+            }
+            var tt = Remap(top); var bt = Remap(bottom);
+            var m = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32, name = "Vetement" };
+            m.SetVertices(v); m.SetNormals(n); m.boneWeights = w.ToArray(); m.bindposes = src.bindposes;
+            m.subMeshCount = 2; m.SetTriangles(tt, 0); m.SetTriangles(bt, 1);
+            m.RecalculateBounds();
+            var go = new GameObject("Vetement");
+            go.transform.SetParent(smr.transform.parent, false);
+            go.transform.localPosition = smr.transform.localPosition; go.transform.localRotation = smr.transform.localRotation; go.transform.localScale = smr.transform.localScale;
+            var c = go.AddComponent<SkinnedMeshRenderer>();
+            c.bones = smr.bones; c.rootBone = smr.rootBone; c.sharedMesh = m;
+            c.sharedMaterials = new[] { Mats.Lit(topC, 0.25f), Mats.Lit(bottomC, 0.25f) };
+            return c;
         }
 
         static void Aim(Transform bone, Transform child, Vector3 dir)
@@ -455,6 +486,104 @@ namespace BlockForge.Enemies
                 m.SetVertices(v); m.SetNormals(n); m.SetTriangles(t, 0); m.RecalculateBounds();
                 return m;
             }
+        }
+    }
+
+    /// <summary>
+    /// Corps skinné d'un modèle importé. Avant une découpe ou un arrachage, il est « figé » : le maillage est cuit
+    /// dans sa pose actuelle et réparti en morceaux rigides sur chaque partie du ragdoll (la découpe et le gore
+    /// fonctionnent alors comme pour les autres PNJ).
+    /// </summary>
+    public sealed class ModelRig : MonoBehaviour
+    {
+        public RagdollEnemy Owner;
+        public List<SkinnedMeshRenderer> Skins;
+        public bool Frozen { get; private set; }
+
+        static RagdollPart PartOf(Transform t, Dictionary<Transform, RagdollPart> cache, RagdollPart fallback)
+        {
+            if (t == null) return fallback;
+            if (cache.TryGetValue(t, out var p)) return p;
+            var r = t.GetComponentInParent<RagdollPart>();
+            p = r != null ? r : fallback;
+            cache[t] = p;
+            return p;
+        }
+
+        public void Freeze()
+        {
+            if (Frozen || Skins == null) return;
+            Frozen = true;
+            var cache = new Dictionary<Transform, RagdollPart>();
+            RagdollPart pelvis = null;
+            foreach (var rp in GetComponentsInChildren<RagdollPart>()) if (rp.name == "Pelvis") pelvis = rp;
+            foreach (var smr in Skins)
+            {
+                if (smr == null || !smr.enabled || smr.sharedMesh == null) continue;
+                var src = smr.sharedMesh;
+                var baked = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+                smr.BakeMesh(baked, true);
+                var m = Matrix4x4.TRS(smr.transform.position, smr.transform.rotation, Vector3.one);
+                var bv = baked.vertices; var bn = baked.normals; var uv = src.uv;
+                var bw = src.boneWeights; var bones = smr.bones;
+                var vpart = new RagdollPart[bv.Length];
+                for (int i = 0; i < bv.Length; i++)
+                {
+                    var bone = bw.Length == bv.Length && bw[i].boneIndex0 < bones.Length ? bones[bw[i].boneIndex0] : smr.rootBone;
+                    vpart[i] = PartOf(bone, cache, pelvis);
+                }
+                var mats = smr.sharedMaterials;
+                // Par morceau : sommets (repère du morceau) et triangles par sous-maillage
+                var build = new Dictionary<RagdollPart, (List<Vector3> v, List<Vector3> n, List<Vector2> u, List<int>[] t, Dictionary<int, int> map)>();
+                for (int s = 0; s < src.subMeshCount; s++)
+                {
+                    var tri = src.GetTriangles(s);
+                    for (int k = 0; k < tri.Length; k += 3)
+                    {
+                        int a = tri[k], b = tri[k + 1], c = tri[k + 2];
+                        var part = vpart[b] == vpart[c] ? vpart[b] : vpart[a];
+                        if (part == null) continue;
+                        if (!build.TryGetValue(part, out var B))
+                        {
+                            B = (new List<Vector3>(), new List<Vector3>(), new List<Vector2>(), new List<int>[src.subMeshCount], new Dictionary<int, int>());
+                            build[part] = B;
+                        }
+                        if (B.t[s] == null) B.t[s] = new List<int>();
+                        foreach (var i in new[] { a, b, c })
+                        {
+                            if (!B.map.TryGetValue(i, out var d))
+                            {
+                                d = B.v.Count; B.map[i] = d;
+                                var pt = part.transform;
+                                B.v.Add(pt.InverseTransformPoint(m.MultiplyPoint3x4(bv[i])));
+                                B.n.Add(pt.InverseTransformDirection(bn.Length == bv.Length ? m.MultiplyVector(bn[i]) : Vector3.up));
+                                B.u.Add(uv != null && i < uv.Length ? uv[i] : Vector2.zero);
+                            }
+                            B.t[s].Add(d);
+                        }
+                    }
+                }
+                foreach (var kv in build)
+                {
+                    var B = kv.Value;
+                    var mesh = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32, name = "Morceau" };
+                    mesh.SetVertices(B.v); mesh.SetNormals(B.n); mesh.SetUVs(0, B.u);
+                    var used = new List<Material>(); var subs = new List<List<int>>();
+                    for (int s = 0; s < B.t.Length; s++) if (B.t[s] != null && B.t[s].Count > 0) { subs.Add(B.t[s]); used.Add(s < mats.Length ? mats[s] : null); }
+                    mesh.subMeshCount = subs.Count;
+                    for (int s = 0; s < subs.Count; s++) mesh.SetTriangles(subs[s], s);
+                    mesh.RecalculateBounds();
+                    var go = new GameObject("Modele");
+                    go.layer = Layers.Enemy;
+                    go.transform.SetParent(kv.Key.transform, false);
+                    go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                    var mr = go.AddComponent<MeshRenderer>();
+                    mr.sharedMaterials = used.ToArray();
+                }
+                Destroy(baked);
+                smr.enabled = false;
+            }
+            Owner?.Face?.Kill();
         }
     }
 }

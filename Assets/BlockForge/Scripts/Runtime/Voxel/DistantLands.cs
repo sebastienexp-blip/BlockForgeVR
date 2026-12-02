@@ -35,7 +35,7 @@ namespace BlockForge.Voxel
         {
             if (_inst != null) Destroy(_inst.gameObject);
             var w = VoxelWorld.Instance;
-            if (w == null) return;
+            if (w == null || w.CurrentMap == 4) return; // la ville importée a déjà son horizon (mer, collines)
             var go = new GameObject("TerresLointaines");
             _inst = go.AddComponent<DistantLands>();
             int map = w.CurrentMap;

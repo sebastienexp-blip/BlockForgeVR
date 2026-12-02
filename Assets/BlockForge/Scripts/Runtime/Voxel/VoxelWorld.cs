@@ -168,7 +168,7 @@ namespace BlockForge.Voxel
             int x = SizeX / 2, z = SizeZ / 2;
             if (CurrentMap == 1) x = SizeX / 2 - 18;      // dans l'arène, près de la grande porte, face au centre
             if (CurrentMap == 2) z = SizeZ / 2 - 9;       // au pied de la tour
-            if (CurrentMap == 3) return WorldModel.SpawnPoint(this);  // dans le salon
+            if (CurrentMap >= 3) return WorldModel.SpawnPoint(this);  // dans le salon / dans la ville
             return new Vector3(x + 0.5f, SurfaceY(x, z) + 0.05f, z + 0.5f);
         }
 
@@ -330,10 +330,11 @@ namespace BlockForge.Voxel
             Seed = seed;
             Array.Clear(_blocks, 0, _blocks.Length);
             Array.Clear(_prot, 0, _prot.Length);
-            CurrentMap = Mathf.Clamp(Settings.MapType, 0, 3);
+            CurrentMap = Mathf.Clamp(Settings.MapType, 0, 4);
             HasVillage = false;
             if (CurrentMap == 1) { ArenaBuilder.Build(this, seed); ProtectAll(); return; }
             if (CurrentMap == 2 || CurrentMap == 3) { TowerIsland(seed); return; }
+            if (CurrentMap == 4) { for (int x = 0; x < SizeX; x++) for (int z = 0; z < SizeZ; z++) _blocks[Idx(x, 0, z)] = (byte)Block.Bedrock; return; } // ville : sol invisible sous les rues
             GenerateOpenWorld(seed);
         }
 
@@ -610,7 +611,7 @@ namespace BlockForge.Voxel
                         HasVillage = br.ReadInt32() != 0;
                         VillageCenter = new Vector3Int(br.ReadInt32(), br.ReadInt32(), br.ReadInt32());
                     }
-                    CurrentMap = magic == 0x33574642 ? Mathf.Clamp(br.ReadInt32(), 0, 3) : 0;
+                    CurrentMap = magic == 0x33574642 ? Mathf.Clamp(br.ReadInt32(), 0, 4) : 0;
                     int len = br.ReadInt32();
                     var data = br.ReadBytes(len);
                     using (var ms = new MemoryStream(data))

@@ -661,6 +661,7 @@ namespace BlockForge.Enemies
         public void OnLimbRipped(RagdollPart p)
         {
             if (p.Detached) return;
+            FreezeSkin(p);
             GoreDetach(p);
             p.Joint = null;
             p.Detached = true;
@@ -783,6 +784,7 @@ namespace BlockForge.Enemies
         void Sever(RagdollPart p)
         {
             if (p.Joint == null) return;
+            FreezeSkin(p);
             GoreDetach(p);
             Destroy(p.Joint);
             p.Joint = null;
@@ -972,22 +974,11 @@ namespace BlockForge.Enemies
         }
         bool _mouthBleed;
 
-        /// <summary>Tête d'un modèle importé (maillage skinné) : figée en maillage simple pour pouvoir être découpée.</summary>
+        /// <summary>Corps d'un modèle importé (maillage skinné) : figé en morceaux rigides pour pouvoir être découpé.</summary>
         static void FreezeSkin(RagdollPart part)
         {
-            foreach (var smr in part.GetComponentsInChildren<SkinnedMeshRenderer>())
-            {
-                var m = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
-                smr.BakeMesh(m, true);
-                var go = new GameObject("ModeleTeteFige");
-                go.layer = smr.gameObject.layer;
-                go.transform.SetParent(smr.transform.parent, false);
-                go.transform.localPosition = smr.transform.localPosition; go.transform.localRotation = smr.transform.localRotation;
-                go.AddComponent<MeshFilter>().sharedMesh = m;
-                go.AddComponent<MeshRenderer>().sharedMaterials = smr.sharedMaterials;
-                smr.enabled = false;
-                Object.Destroy(smr.gameObject);
-            }
+            var rig = part != null && part.Owner != null ? part.Owner.GetComponent<ModelRig>() : null;
+            if (rig != null) rig.Freeze();
         }
 
         void Die()
