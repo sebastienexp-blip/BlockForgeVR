@@ -92,6 +92,30 @@ namespace BlockForge.EditorTools
             return null;
         }
 
+        /// <summary>Matériau sans texture (couleur grise par défaut) : couleur devinée d'après son nom.</summary>
+        static Color GuessColor(string name, Color c)
+        {
+            bool gray = Mathf.Abs(c.r - c.g) < 0.04f && Mathf.Abs(c.g - c.b) < 0.04f && c.r > 0.45f;
+            if (!gray) return c;
+            var n = name.ToLowerInvariant();
+            if (n.Contains("skin") || n.Contains("peau") || n.Contains("body")) return new Color(0.86f, 0.67f, 0.56f);
+            if (n.Contains("blonde")) return new Color(0.82f, 0.68f, 0.42f);
+            if (n.Contains("brown_hair") || n.Contains("brown hair")) return new Color(0.3f, 0.2f, 0.12f);
+            if (n.Contains("black_hair") || n.Contains("black hair")) return new Color(0.06f, 0.05f, 0.05f);
+            if (n.Contains("hair") || n.Contains("cheveu")) return new Color(0.16f, 0.11f, 0.08f);
+            if (n.Contains("brow") || n.Contains("lash") || n.Contains("beard")) return new Color(0.12f, 0.08f, 0.05f);
+            if (n.Contains("jean")) return new Color(0.2f, 0.3f, 0.5f);
+            if (n.Contains("blue")) return new Color(0.2f, 0.35f, 0.7f);
+            if (n.Contains("red")) return new Color(0.65f, 0.1f, 0.1f);
+            if (n.Contains("black")) return new Color(0.07f, 0.07f, 0.08f);
+            if (n.Contains("white")) return new Color(0.92f, 0.92f, 0.9f);
+            if (n.Contains("leather") || n.Contains("boot")) return new Color(0.35f, 0.22f, 0.12f);
+            if (n.Contains("teeth") || n.Contains("dent")) return new Color(0.95f, 0.93f, 0.86f);
+            if (n.Contains("eye")) return new Color(0.35f, 0.42f, 0.5f);
+            if (n.Contains("metal") || n.Contains("stainless") || n.Contains("frame")) return new Color(0.6f, 0.6f, 0.62f);
+            return c;
+        }
+
         static void MakeMaterials(string fbx, string folder)
         {
             var go = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
@@ -123,6 +147,7 @@ namespace BlockForge.EditorTools
                     var ms = Tex(folder, texName, "MS", "MetallicSmoothness");
                     Color baseC = src.HasProperty("_Color") ? src.color : Color.white;
                     if (albedo == null && src.mainTexture is Texture2D embedded) albedo = embedded;
+                    if (albedo == null) baseC = GuessColor(name, baseC);
                     m.SetColor("_BaseColor", albedo != null ? Color.white : baseC);
                     if (albedo != null) { m.SetTexture("_BaseMap", albedo); m.mainTexture = albedo; }
                     if (normal != null) { m.SetTexture("_BumpMap", normal); m.EnableKeyword("_NORMALMAP"); }
