@@ -11,6 +11,7 @@ namespace BlockForge.Player
     public sealed class PlayerAvatar : MonoBehaviour
     {
         VRRig _rig;
+        Transform _fArmL2, _fArmR2, _elbowL, _elbowR, _shoulderL, _shoulderR;
         Transform _chest, _belly, _pelvis, _uArmL, _fArmL, _uArmR, _fArmR, _thighL, _shinL, _thighR, _shinR, _footL, _footR, _neck;
         Renderer[] _all;
         // Armures et vêtements portés : des « coques » un peu plus grandes que les membres qu'elles recouvrent
@@ -50,6 +51,9 @@ namespace BlockForge.Player
             a._neck = a.Box("Neck", new Color(0.86f, 0.66f, 0.52f));
             a._uArmL = a.Box("UpperArmL", Tunic); a._fArmL = a.Box("ForeArmL", Tunic);
             a._uArmR = a.Box("UpperArmR", Tunic); a._fArmR = a.Box("ForeArmR", Tunic);
+            a._fArmL2 = a.Box("WristArmL", Tunic); a._fArmR2 = a.Box("WristArmR", Tunic);
+            a._elbowL = a.Box("ElbowL", Tunic); a._elbowR = a.Box("ElbowR", Tunic);
+            a._shoulderL = a.Box("ShoulderL", Tunic); a._shoulderR = a.Box("ShoulderR", Tunic);
             a._thighL = a.Box("ThighL", Pants); a._shinL = a.Box("ShinL", Pants);
             a._thighR = a.Box("ThighR", Pants); a._shinR = a.Box("ShinR", Pants);
             a._footL = a.Box("FootL", Boots); a._footR = a.Box("FootR", Boots);
@@ -123,6 +127,8 @@ namespace BlockForge.Player
             var skin = PhysicsHand.SkinColor(out float sm, out float me);
             var m = Mats.Lit(skin, sm, me);
             _fArmLR.sharedMaterial = m; _fArmRR.sharedMaterial = m;
+            _fArmL2.GetComponent<Renderer>().sharedMaterial = m; _fArmR2.GetComponent<Renderer>().sharedMaterial = m;
+            _elbowL.GetComponent<Renderer>().sharedMaterial = m; _elbowR.GetComponent<Renderer>().sharedMaterial = m;
             _neck.GetComponent<Renderer>().sharedMaterial = m;
         }
 
@@ -240,9 +246,17 @@ namespace BlockForge.Player
             // Le coude part vers le bas, l'extérieur et un peu en arrière (posture naturelle)
             var pole = shoulder + chestRot * new Vector3(side * 0.35f, -0.6f, -0.35f);
             var elbow = SolveTwoBone(shoulder, wrist, pole, UpperArm, ForeArm);
-            Bone(upper, shoulder, elbow, 0.085f, 0.085f, chestRot * Vector3.forward);
-            // L'avant-bras s'oriente comme la main (le dessus du poignet suit le pouce)
-            Bone(fore, elbow, wrist, 0.072f, 0.072f, hand.transform.rotation * (PhysicsHand.ModelRot * Vector3.up));
+            Bone(upper, shoulder, elbow, 0.092f, 0.088f, chestRot * Vector3.forward);
+            // L'avant-bras s'oriente comme la main (le dessus du poignet suit le pouce) et s'affine vers le poignet
+            var up = hand.VisualRotation * Vector3.up;
+            var mid = Vector3.Lerp(elbow, wrist, 0.55f);
+            Bone(fore, elbow, mid, 0.078f, 0.072f, up);
+            var low = side < 0 ? _fArmL2 : _fArmR2;
+            Bone(low, mid, wrist, 0.062f, 0.054f, up);
+            var cap = side < 0 ? _elbowL : _elbowR;
+            Place(cap, elbow, Quaternion.LookRotation(elbow - shoulder, up), Vector3.one * 0.082f);
+            var sh = side < 0 ? _shoulderL : _shoulderR;
+            Place(sh, shoulder + chestRot * new Vector3(side * 0.01f, 0.01f, 0f), chestRot, new Vector3(0.12f, 0.1f, 0.12f));
         }
 
         void Leg(Vector3 hip, float floorY, Vector3 fwd, Vector3 right, Vector3 moveDir, float side, float reach, float s, float c, bool airborne,

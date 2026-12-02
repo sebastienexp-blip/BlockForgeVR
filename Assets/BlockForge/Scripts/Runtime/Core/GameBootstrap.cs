@@ -14,7 +14,7 @@ namespace BlockForge
 
             Settings.Load();
             Stats.Load();
-            Time.fixedDeltaTime = 1f / 90f;
+            Time.fixedDeltaTime = 1f / 72f;
             Physics.defaultSolverIterations = 8;
             Physics.defaultSolverVelocityIterations = 2;
             Physics.bounceThreshold = 1.5f;

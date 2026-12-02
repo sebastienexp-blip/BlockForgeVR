@@ -20,6 +20,21 @@ namespace BlockForge
         Material _sky;
         GameObject _sign;
         float _night;
+        /// <summary>
+        /// Fréquence d'affichage du casque (72, 90 ou 120 Hz) : la physique tourne au même rythme que l'image,
+        /// sinon les mains et les objets tenus tremblent quand on se déplace.
+        /// </summary>
+        public static float DisplayHz
+        {
+            get
+            {
+                var list = new System.Collections.Generic.List<UnityEngine.XR.XRDisplaySubsystem>();
+                SubsystemManager.GetSubsystems(list);
+                foreach (var d in list) if (d.running && d.TryGetDisplayRefreshRate(out float hz) && hz > 30f) return hz;
+                return 72f;
+            }
+        }
+
         /// <summary>0 au sol, 1 dans l'espace (haut de la Tour du ciel).</summary>
         public static float Space { get; private set; }
         float _saveTimer;
@@ -47,7 +62,7 @@ namespace BlockForge
         public void Apply()
         {
             if (!GameMenu.IsOpen || !Settings.PauseInMenu) Time.timeScale = Settings.TimeScale;
-            Time.fixedDeltaTime = (1f / 90f) * Mathf.Clamp(Settings.TimeScale, 0.1f, 1f);
+            Time.fixedDeltaTime = (1f / DisplayHz) * Mathf.Clamp(Settings.TimeScale, 0.1f, 1f);
             Physics.gravity = new Vector3(0, -9.81f * Settings.Gravity, 0);
             AudioListener.volume = Settings.MasterVolume;
             XRSettings.eyeTextureResolutionScale = Mathf.Clamp(Settings.RenderScale, 0.5f, 2f);
@@ -105,7 +120,7 @@ namespace BlockForge
             RenderSettings.fogStartDistance = WeatherSystem.FogFactor < 0.5f ? 2f : fd * 0.45f;
             if (space > 0.001f)
             {
-                RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, Color.black, space);
+                RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, new Color(0.02f, 0.06f, 0.13f), space); // se fond dans le bleu de la planète
                 RenderSettings.fogEndDistance = Mathf.Lerp(fd, Mathf.Max(fd, headY * 1.6f + 120f), Mathf.Clamp01(space * 3f));
                 RenderSettings.fogStartDistance = Mathf.Lerp(RenderSettings.fogStartDistance, RenderSettings.fogEndDistance * 0.7f, Mathf.Clamp01(space * 3f));
                 RenderSettings.ambientSkyColor *= Mathf.Lerp(1f, 0.35f, space);

@@ -30,7 +30,10 @@ namespace BlockForge.Player
         int _heldIters;
         Vector3 _heldInertia;
         Transform _fingers;
-        float _curl;
+        float _curl, _indexCurl, _thumbCurl;
+        Transform[] _fingerRoots, _fingerTips;
+        Transform _thumbRoot, _thumbTip;
+        Vector3 _physTarget;
         static readonly Collider[] Overlaps = new Collider[32];
 
         public Vector3 TargetPosition => _rig.TrackingToWorld(Ctrl.Position);
@@ -68,15 +71,41 @@ namespace BlockForge.Player
             h._model = model;
             float side = left ? -1f : 1f; // côté du dos de la main
             Box(model, "Sleeve", new Vector3(0, 0, -0.115f), new Vector3(0.07f, 0.07f, 0.11f), sleeve, false);
-            var palm = Box(model, "Palm", new Vector3(side * 0.012f, 0f, -0.012f), new Vector3(0.03f, 0.085f, 0.085f), skin, false);
-            var fingers = new GameObject("Fingers").transform;
-            fingers.SetParent(model, false);
-            fingers.localPosition = new Vector3(side * 0.005f, -0.004f, 0.03f);
-            Box(fingers, "F", new Vector3(0, 0, 0.034f), new Vector3(0.026f, 0.078f, 0.07f), skin * 0.95f, false);
-            h._fingers = fingers;
+            // Paume, quatre doigts articulés (deux phalanges chacun) et pouce
+            var palm = Box(model, "Palm", new Vector3(side * 0.011f, -0.002f, -0.012f), new Vector3(0.028f, 0.084f, 0.088f), skin, false);
+            Box(model, "Wrist", new Vector3(side * 0.006f, -0.002f, -0.064f), new Vector3(0.034f, 0.058f, 0.03f), skin * 0.97f, false);
+            var skinParts = new System.Collections.Generic.List<Renderer> { palm.GetComponent<Renderer>(), model.Find("Wrist").GetComponent<Renderer>() };
+            float[] fy = { 0.031f, 0.0105f, -0.0105f, -0.03f };          // index, majeur, annulaire, auriculaire
+            float[] fl = { 0.044f, 0.048f, 0.045f, 0.036f };              // longueur de la première phalange
+            h._fingerRoots = new Transform[4]; h._fingerTips = new Transform[4];
+            for (int k = 0; k < 4; k++)
+            {
+                var root1 = new GameObject("Doigt" + k).transform;
+                root1.SetParent(model, false);
+                root1.localPosition = new Vector3(side * 0.006f, fy[k], 0.03f);
+                var p1 = Box(root1, "P1", new Vector3(0, 0, fl[k] * 0.5f), new Vector3(0.019f, 0.0185f, fl[k]), skin * 0.98f, false);
+                var root2 = new GameObject("Bout").transform;
+                root2.SetParent(root1, false);
+                root2.localPosition = new Vector3(0, 0, fl[k]);
+                var p2 = Box(root2, "P2", new Vector3(0, 0, fl[k] * 0.36f), new Vector3(0.017f, 0.0165f, fl[k] * 0.72f), skin * 0.95f, false);
+                Box(root2, "Ongle", new Vector3(side * 0.0088f, 0, fl[k] * 0.5f), new Vector3(0.002f, 0.012f, fl[k] * 0.32f), new Color(0.95f, 0.8f, 0.75f), false);
+                h._fingerRoots[k] = root1; h._fingerTips[k] = root2;
+                skinParts.Add(p1.GetComponent<Renderer>()); skinParts.Add(p2.GetComponent<Renderer>());
+            }
+            h._fingers = model; // compatibilité
             h._side = side;
-            var thumb = Box(model, "Thumb", new Vector3(-side * 0.008f, 0.048f, 0.012f), new Vector3(0.024f, 0.024f, 0.058f), skin * 0.92f, false);
-            thumb.transform.localRotation = Quaternion.Euler(-20f, -side * 15f, 0f);
+            var thumbRoot = new GameObject("Pouce").transform;
+            thumbRoot.SetParent(model, false);
+            thumbRoot.localPosition = new Vector3(-side * 0.004f, 0.04f, -0.03f);
+            thumbRoot.localRotation = Quaternion.Euler(-35f, -side * 25f, 0f);
+            var t1 = Box(thumbRoot, "T1", new Vector3(0, 0, 0.022f), new Vector3(0.022f, 0.022f, 0.044f), skin * 0.95f, false);
+            var thumbTip = new GameObject("PouceBout").transform;
+            thumbTip.SetParent(thumbRoot, false);
+            thumbTip.localPosition = new Vector3(0, 0, 0.044f);
+            var t2 = Box(thumbTip, "T2", new Vector3(0, 0, 0.016f), new Vector3(0.019f, 0.019f, 0.032f), skin * 0.93f, false);
+            h._thumbRoot = thumbRoot; h._thumbTip = thumbTip;
+            skinParts.Add(t1.GetComponent<Renderer>()); skinParts.Add(t2.GetComponent<Renderer>());
+            var thumb = t1;
             // Collision : un bloc qui englobe le poing
             var colGo = new GameObject("HandCollider");
             colGo.layer = Layers.Hands;
@@ -87,7 +116,8 @@ namespace BlockForge.Player
             var pm = new PhysicsMaterial("Hand") { dynamicFriction = 0.9f, staticFriction = 1f, bounciness = 0f, frictionCombine = PhysicsMaterialCombine.Maximum };
             bc.sharedMaterial = pm;
             h._myColliders = new Collider[] { bc };
-            h._skinParts = new[] { palm.GetComponent<Renderer>(), fingers.GetComponentInChildren<Renderer>(), thumb.GetComponent<Renderer>() };
+            h._skinParts = skinParts.ToArray();
+            Application.onBeforeRender += h.SmoothVisual;
             h._sleeve = model.Find("Sleeve").GetComponent<Renderer>();
             h.ApplyStyle();
 
@@ -122,7 +152,9 @@ namespace BlockForge.Player
         /// <summary>Rotation du modèle de main par rapport à la poignée : avant = jointures, haut = pouce.</summary>
         public static readonly Quaternion ModelRot = Quaternion.Euler(55f, 0f, 0f);
         /// <summary>Point du poignet (là où s'attache l'avant-bras du corps).</summary>
-        public Vector3 WristPosition => transform.TransformPoint(ModelRot * new Vector3(0f, 0f, -0.055f));
+        public Vector3 WristPosition => _model != null ? _model.TransformPoint(new Vector3(0f, 0f, -0.07f)) : transform.TransformPoint(ModelRot * new Vector3(0f, 0f, -0.07f));
+        /// <summary>Orientation affichée de la main (pour l'avant-bras).</summary>
+        public Quaternion VisualRotation => _model != null ? _model.rotation : transform.rotation * ModelRot;
         /// <summary>Direction « vers l'avant » de la main (jointures).</summary>
         public Vector3 HandForward => transform.rotation * (ModelRot * Vector3.forward);
         /// <summary>Le manchon n'est affiché que si le corps complet est masqué.</summary>
@@ -141,9 +173,30 @@ namespace BlockForge.Player
         }
         int _style = -1;
 
-        void OnDestroy() => Settings.Changed -= ApplyStyle;
+        void OnDestroy() { Settings.Changed -= ApplyStyle; Application.onBeforeRender -= SmoothVisual; }
 
         /// <summary>Style des mains choisi dans le menu (peau, gants, robot, or).</summary>
+        /// <summary>
+        /// Juste avant l'affichage : si la main n'est bloquée par rien, le modèle de main est placé exactement
+        /// sur la manette (aucun tremblement en marchant ou en courant). Bloquée par un mur ou un objet,
+        /// elle reste là où la physique l'arrête.
+        /// </summary>
+        void SmoothVisual()
+        {
+            if (_model == null || this == null) return;
+            if (Held != null || Climbing || _rig == null)
+            {
+                _model.localPosition = Vector3.zero; _model.localRotation = ModelRot;
+                return;
+            }
+            var dev = Body.position - _physTarget;
+            float k = Mathf.Clamp01((dev.magnitude - 0.03f) / 0.05f); // 0 = libre, 1 = bloquée
+            var free = TargetPosition;
+            var freeRot = TargetRotation * ModelRot;
+            _model.SetPositionAndRotation(Vector3.Lerp(free, transform.position, k), Quaternion.Slerp(freeRot, transform.rotation * ModelRot, k));
+        }
+
+
         public void ApplyStyle()
         {
             if (_skinParts == null || _style == Settings.HandStyle) return;
@@ -187,7 +240,23 @@ namespace BlockForge.Player
             }
             // Doigts qui se referment avec le grip
             _curl = Mathf.Lerp(_curl, Mathf.Max(c.Grip, Held != null || Climbing ? 1f : 0f), Time.deltaTime * 18f);
-            if (_fingers != null) _fingers.localRotation = Quaternion.Euler(0f, -_side * _curl * 95f, 0f);
+            // Doigts : l'index suit la gâchette, les autres doigts la poignée, le pouce se replie sur le poing
+            bool fist = Held != null || Climbing;
+            _indexCurl = Mathf.Lerp(_indexCurl, fist ? 1f : Mathf.Max(c.Trigger * 0.9f, c.Grip * 0.35f), Time.deltaTime * 18f);
+            _thumbCurl = Mathf.Lerp(_thumbCurl, fist ? 1f : Mathf.Max(c.Grip, c.Trigger) * 0.6f, Time.deltaTime * 14f);
+            if (_fingerRoots != null)
+                for (int k = 0; k < 4; k++)
+                {
+                    float cu = k == 0 ? _indexCurl : _curl * (1f + k * 0.03f);
+                    float spread = (1.5f - k) * 3f * (1f - cu);              // doigts légèrement écartés main ouverte
+                    _fingerRoots[k].localRotation = Quaternion.Euler(spread, -_side * (cu * 78f + 4f), 0f);
+                    _fingerTips[k].localRotation = Quaternion.Euler(0f, -_side * (cu * 95f + 6f), 0f);
+                }
+            if (_thumbRoot != null)
+            {
+                _thumbRoot.localRotation = Quaternion.Euler(-35f + _thumbCurl * 30f, -_side * (25f + _thumbCurl * 30f), 0f);
+                _thumbTip.localRotation = Quaternion.Euler(0f, -_side * (10f + _thumbCurl * 45f), 0f);
+            }
         }
 
         void FixedUpdate()
@@ -199,7 +268,9 @@ namespace BlockForge.Player
                 return;
             }
             float dt = Time.fixedDeltaTime;
-            var tp = TargetPosition; var tr = TargetRotation;
+            // Le corps du joueur se déplace entre deux pas physiques : on vise là où sera la manette
+            var tp = TargetPosition + _rig.Velocity * dt; var tr = TargetRotation;
+            _physTarget = tp;
             var toTarget = tp - Body.position;
             if (toTarget.magnitude > 0.7f)
             {

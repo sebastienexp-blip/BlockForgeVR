@@ -115,28 +115,27 @@ namespace BlockForge
                 else t.Step(p, h, i);
             }
 
-            // Les autres tours, chacune avec son style
-            t.BuildStyled("Tour arc-en-ciel", center + new Vector3(-36f, 0, 0), 150, Style.Square, 11);
-            t.BuildStyled("Tour de glace", center + new Vector3(36f, 0, 0), 200, Style.IceSpiral, 12);
-            t.BuildStyled("Tour néon", center + new Vector3(0, 0, 36f), 250, Style.Neon, 13);
-            t.BuildStyled("Tour de la forêt", center + new Vector3(-28f, 0, -28f), 120, Style.Forest, 14);
-            t.BuildStyled("Tour du volcan", center + new Vector3(28f, 0, -28f), 180, Style.Volcano, 15);
+            // Les autres tours : même verre multicolore, mais une forme de parcours différente pour chacune
+            t.BuildStyled("Tour zigzag", center + new Vector3(-36f, 0, 0), 150, Style.Zigzag, 11);
+            t.BuildStyled("Tour carrée", center + new Vector3(36f, 0, 0), 200, Style.Square, 12);
+            t.BuildStyled("Tour ADN", center + new Vector3(0, 0, 36f), 250, Style.Helix, 13);
+            t.BuildStyled("Tour pilier", center + new Vector3(-28f, 0, -28f), 120, Style.Pillar, 14);
+            t.BuildStyled("Tour nuage", center + new Vector3(28f, 0, -28f), 180, Style.Cloud, 15);
+            t.BuildStyled("Tour en huit", center + new Vector3(28f, 0, 28f), 200, Style.Eight, 16);
+            t.BuildStyled("Tour échelle", center + new Vector3(-28f, 0, 28f), 160, Style.Ladder, 17);
             // Rassemble les blocs par matière : beaucoup moins d'objets à dessiner (fluidité sur le Quest)
             StaticBatchingUtility.Combine(go);
         }
 
-        enum Style { Square, IceSpiral, Neon, Forest, Volcano }
+        enum Style { Zigzag, Square, Helix, Pillar, Cloud, Eight, Ladder }
 
-        static readonly string[] Rainbow = { "rouge", "orange", "jaune", "vert clair", "vert", "cyan", "bleu clair", "bleu", "violet", "magenta", "rose" };
-        static readonly Color[] NeonColors =
-        {
-            new Color(1f, 0.15f, 0.6f), new Color(0.1f, 0.95f, 1f), new Color(0.6f, 1f, 0.15f), new Color(1f, 0.85f, 0.1f),
-            new Color(0.65f, 0.3f, 1f), new Color(1f, 0.4f, 0.1f),
-        };
-
-        static Block FindOr(string name, Block fallback) { var b = Blocks.Find(name); return b == Block.Stone && name != "Pierre" ? fallback : b; }
-
-        /// <summary>Construit une tour de parcours d'un style donné (blocs espacés d'un vide, paliers tous les 50 blocs).</summary>
+        /// <summary>
+        /// Construit une tour de parcours : blocs de verre espacés d'un vide, paliers dorés tous les 50 blocs.
+        /// Zigzag : va-et-vient sur un mur. Carrée : on fait le tour d'un carré. ADN : deux hélices reliées par
+        /// des barreaux, on passe de l'une à l'autre. Pilier : colimaçon serré autour d'une colonne.
+        /// Nuage : blocs éparpillés au hasard. En huit : boucle en forme de 8 qui se croise.
+        /// Échelle : on monte face à un mur, en sautant à gauche puis à droite, avec des sauts en arrière.
+        /// </summary>
         void BuildStyled(string name, Vector3 c, int height, Style style, int seed)
         {
             var w = VoxelWorld.Instance;
@@ -144,84 +143,120 @@ namespace BlockForge
             var rng = new System.Random(seed);
             var course = new Course { Name = name, Center = c, Base = baseY, Height = height };
             Courses.Add(course);
-            Block padBlock = Block.Gold;
-            switch (style)
-            {
-                case Style.IceSpiral: padBlock = FindOr("Glace compacte", Block.Snow); break;
-                case Style.Neon: padBlock = FindOr("Lanterne marine", Block.Glow); break;
-                case Style.Forest: padBlock = FindOr("Planches de chêne", Block.Planks); break;
-                case Style.Volcano: padBlock = Block.Obsidian; break;
-            }
-            // Départ et panneau
-            var start = c + new Vector3(0f, baseY - 0.5f, -7f);
+            var start = c + new Vector3(0f, baseY - 0.5f, -8f);
             Pad(start, 3, Color.gray, false, 0);
             course.Start = start + Vector3.up * 0.5f;
-            Sign(c + new Vector3(0f, baseY + 2.6f, -9f), name + "\n" + height + " blocs", style == Style.Neon ? new Color(1f, 0.4f, 0.9f) : style == Style.Volcano ? new Color(1f, 0.55f, 0.2f) : style == Style.IceSpiral ? new Color(0.7f, 0.9f, 1f) : Color.white);
+            Sign(c + new Vector3(0f, baseY + 2.6f, -10f), name + "\n" + height + " blocs", new Color(0.75f, 0.95f, 1f));
 
-            float ang = -90f, radius = style == Style.IceSpiral ? 7f : style == Style.Volcano ? 4.5f : 3.5f;
-            float sq = 0f; // position le long du carré
-            int h = 0, i = 0, pass = 0, xi = 0, dir = 1;
-            var log = FindOr("Bois de chêne", Block.Log);
-            var leaves = new[] { FindOr("Feuilles de chêne", Block.Leaves), FindOr("Feuilles de bouleau", Block.Leaves), FindOr("Feuilles de cerisier", Block.Leaves) };
+            var placed = new List<Vector3>();
+            var clear = Blocks.Find("Verre");
+            Vector3 prev = start;
+            float ang = -90f, t8 = 0f, sq = 0f;
+            int h = 0, i = 0, xi = 0, dir = 1, pass = 0, strand = 0, onStrand = 0;
             while (h < height)
             {
-                bool longJump = h > 8 && rng.NextDouble() < (style == Style.Volcano ? 0.25 : 0.1);
+                bool longJump = h > 8 && rng.NextDouble() < 0.1;
                 float dist = longJump ? 3f : 2f;
                 int dh = longJump ? 0 : 1;
-                h += dh; i++;
-                Vector3 p;
+                Vector3 off;
                 switch (style)
                 {
-                    case Style.Square:
-                    {
-                        // Carré de 10 blocs de côté : on fait le tour en montant
-                        sq = (sq + dist) % 40f;
-                        float side = Mathf.Floor(sq / 10f), u = sq % 10f - 5f;
-                        var off = side == 0 ? new Vector3(u, 0, -5) : side == 1 ? new Vector3(5, 0, u) : side == 2 ? new Vector3(-u, 0, 5) : new Vector3(-5, 0, -u);
-                        p = c + off;
-                        break;
-                    }
-                    case Style.Neon:
-                    {
-                        // Zigzag : va-et-vient sur une ligne, décalé à chaque passage pour ne jamais se cogner la tête
+                    case Style.Zigzag:
                         xi += dir;
                         if (xi > 3 || xi < -3) { dir = -dir; xi += 2 * dir; pass++; }
-                        p = c + new Vector3(xi * dist, 0, (pass % 2) * 2.5f - 1.25f);
+                        off = new Vector3(xi * 2f, 0, (pass % 2) * 2.5f - 1.25f);
+                        dh = 1;
+                        break;
+                    case Style.Square:
+                    {
+                        sq = (sq + dist) % 40f;
+                        float side = Mathf.Floor(sq / 10f), u = sq % 10f - 5f;
+                        off = side == 0 ? new Vector3(u, 0, -5) : side == 1 ? new Vector3(5, 0, u) : side == 2 ? new Vector3(-u, 0, 5) : new Vector3(-5, 0, -u);
                         break;
                     }
-                    default:
+                    case Style.Helix:
                     {
-                        if (style == Style.IceSpiral) radius = Mathf.Clamp(radius + (float)(rng.NextDouble() - 0.5f) * 0.6f, 6f, 8f);
-                        ang += Mathf.Rad2Deg * 2f * Mathf.Asin(Mathf.Min(1f, dist / (2f * radius)));
-                        p = c + new Vector3(Mathf.Cos(ang * Mathf.Deg2Rad) * radius, 0, Mathf.Sin(ang * Mathf.Deg2Rad) * radius);
+                        // On grimpe 7 marches sur un brin, puis on traverse par un barreau jusqu'à l'autre brin
+                        if (onStrand >= 7)
+                        {
+                            onStrand = 0;
+                            var from = new Vector3(Mathf.Cos(ang * Mathf.Deg2Rad), 0, Mathf.Sin(ang * Mathf.Deg2Rad)) * 4.5f * (strand == 0 ? 1 : -1);
+                            for (int k = 1; k <= 3; k++) { h += k == 2 ? 1 : 0; i++; var rp = c + Vector3.Lerp(from, -from, k / 4f); rp.y = baseY + h - 0.5f; BlockCube(rp, GlassAt(h, i)); placed.Add(rp); }
+                            strand = 1 - strand;
+                        }
+                        ang += Mathf.Rad2Deg * 2f * Mathf.Asin(Mathf.Min(1f, dist / 9f));
+                        onStrand++;
+                        off = new Vector3(Mathf.Cos(ang * Mathf.Deg2Rad), 0, Mathf.Sin(ang * Mathf.Deg2Rad)) * 4.5f * (strand == 0 ? 1 : -1);
+                        // L'autre brin, pour la forme de double hélice (blocs décoratifs, où l'on peut aussi grimper)
+                        if (h % 2 == 0) { var dp = c - off; dp.y = baseY + h - 0.5f; BlockCube(dp, GlassAt(h, i + 1)); }
+                        break;
+                    }
+                    case Style.Pillar:
+                        ang += 62f;
+                        off = new Vector3(Mathf.Cos(ang * Mathf.Deg2Rad), 0, Mathf.Sin(ang * Mathf.Deg2Rad)) * 2.2f;
+                        dh = 1;
+                        break;
+                    case Style.Cloud:
+                    {
+                        // Marche au hasard dans un rayon de 7 blocs, sans jamais placer un bloc juste au-dessus d'un autre
+                        off = prev - c; off.y = 0;
+                        Vector3 best = off;
+                        for (int tries = 0; tries < 12; tries++)
+                        {
+                            float a = (float)rng.NextDouble() * 360f;
+                            var cand = off + new Vector3(Mathf.Cos(a * Mathf.Deg2Rad), 0, Mathf.Sin(a * Mathf.Deg2Rad)) * (dist + (float)rng.NextDouble() * 0.4f);
+                            if (cand.magnitude > 7f) continue;
+                            bool ok = true;
+                            for (int k = Mathf.Max(0, placed.Count - 6); k < placed.Count; k++)
+                            { var d2 = placed[k] - (c + cand); d2.y = 0; if (d2.magnitude < 1.6f) { ok = false; break; } }
+                            if (ok) { best = cand; break; }
+                            best = cand;
+                        }
+                        off = best;
+                        break;
+                    }
+                    case Style.Eight:
+                    {
+                        // Lemniscate (∞) : on avance d'environ 2 blocs le long de la courbe
+                        float a8 = 7.5f;
+                        for (int k = 0; k < 40; k++)
+                        {
+                            float sp = a8 * Mathf.Sqrt(Mathf.Sin(t8) * Mathf.Sin(t8) + Mathf.Cos(2f * t8) * Mathf.Cos(2f * t8));
+                            t8 += dist / 40f / Mathf.Max(0.5f, sp);
+                        }
+                        off = new Vector3(a8 * Mathf.Cos(t8), 0, a8 * Mathf.Sin(t8) * Mathf.Cos(t8));
+                        break;
+                    }
+                    default: // Ladder : on monte face au mur, à gauche, à droite, parfois en reculant d'un pas
+                    {
+                        int k = i % 4;
+                        float x = k == 0 ? -1.5f : k == 1 ? 0.5f : k == 2 ? 1.5f : -0.5f;
+                        float z = (i / 4) % 2 == 0 ? (k % 2 == 0 ? 0f : 1.6f) : (k % 2 == 0 ? 1.6f : 0f);
+                        off = new Vector3(x * 1.4f, 0, z);
+                        dh = 1;
                         break;
                     }
                 }
+                h += dh; i++;
+                var p = c + off;
                 p.y = baseY + h - 0.5f;
-                if (style == Style.Forest) BlockCube(new Vector3(c.x, p.y, c.z), log); // tronc central
+                if (style == Style.Pillar) BlockCube(new Vector3(c.x, p.y, c.z), clear); // colonne centrale
+                if (style == Style.Ladder && h % 2 == 0) BlockCube(c + new Vector3(0, p.y - c.y, 3.2f), clear); // le mur
                 if (h >= height)
                 {
-                    Pad(p, 5, Color.white, true, h, padBlock, height);
+                    Pad(p, 5, Color.white, true, h, Block.Air, height);
                     _checkpoints.Add(p + Vector3.up * 0.5f);
                     Summit(p + Vector3.up * 0.5f);
                     course.Summit = p + Vector3.up * 0.5f;
                 }
                 else if (h % 50 == 0 && dh == 1)
                 {
-                    Pad(p, 3, Color.yellow, true, h, padBlock, height);
+                    Pad(p, 3, Color.yellow, true, h, Block.Air, height);
                     _checkpoints.Add(p + Vector3.up * 0.5f);
                 }
-                else
-                {
-                    switch (style)
-                    {
-                        case Style.Square: BlockCube(p, FindOr("Laine " + Rainbow[i % Rainbow.Length], Block.WoolWhite)); break;
-                        case Style.IceSpiral: BlockCube(p, i % 3 == 0 ? Block.Snow : i % 3 == 1 ? FindOr("Glace", Block.Snow) : FindOr("Glace compacte", Block.Snow)); break;
-                        case Style.Neon: NeonCube(p, NeonColors[(h / 10) % NeonColors.Length]); break;
-                        case Style.Forest: BlockCube(p, leaves[(h / 20) % leaves.Length]); break;
-                        case Style.Volcano: BlockCube(p, i % 4 == 0 ? FindOr("Magma", Block.Glow) : i % 4 == 2 ? Block.Glow : Block.Obsidian); break;
-                    }
-                }
+                else BlockCube(p, GlassAt(h, i));
+                placed.Add(p);
+                prev = p;
             }
         }
 
