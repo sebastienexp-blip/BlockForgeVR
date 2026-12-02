@@ -11,14 +11,15 @@ namespace BlockForge.Voxel
     /// </summary>
     public sealed class WorldModel : MonoBehaviour
     {
-        sealed class Spec { public int Map; public string Name; public bool Interior; public Vector3[] SpawnHints; public float Scale = 1f; public float Step = 10f; public float GroundMin = -0.3f, GroundMax = 12f; }
+        sealed class Spec { public int Map; public string Name; public bool Interior; public Vector3[] SpawnHints; public float Scale = 1f; public float Step = 10f; public int Grid = 12; public float GroundMin = -0.3f, GroundMax = 12f; }
 
         static readonly Spec[] Specs =
         {
             new Spec { Map = 3, Name = "Salon", Interior = true },
             // Points de départ (repère du modèle, en mètres) : une rue du centre-ville ; on cherche le sol sous ces points
-            // Manhattan : fichier en cm (×0,01 à l'import) et maquette au 1/12 environ : ×1200 = taille réelle (gratte-ciel de 400 m)
-            new Spec { Map = 5, Name = "NewYork", Scale = 1200f, Step = 45f, GroundMin = -30f, GroundMax = 90f },
+            // Manhattan : fichier en cm (×0,01 à l'import) ; ×100 = l'échelle prévue par l'auteur du modèle (la ville
+            // fait 1,7 km, une maquette photographique qui reste nette à cette taille)
+            new Spec { Map = 5, Name = "NewYork", Scale = 100f, Step = 20f, Grid = 20, GroundMin = -6f, GroundMax = 10f },
             new Spec { Map = 4, Name = "Ville", SpawnHints = new[] { new Vector3(90.2f, 0f, -386.7f), new Vector3(-90.2f, 0f, -386.7f), new Vector3(90.2f, 0f, 386.7f), new Vector3(-90.2f, 0f, 386.7f) } },
         };
 
@@ -114,8 +115,8 @@ namespace BlockForge.Voxel
                 int bestScore = -1; int tries = 0, hitsOk = 0;
                 var hints = _spec.SpawnHints ?? new[] { new Vector3(_room.center.x, 0f, _room.center.z) };
                 foreach (var c in hints)
-                    for (int gx = -12; gx <= 12; gx++)
-                        for (int gz = -12; gz <= 12; gz++)
+                    for (int gx = -_spec.Grid; gx <= _spec.Grid; gx++)
+                        for (int gz = -_spec.Grid; gz <= _spec.Grid; gz++)
                         {
                             var p = c + new Vector3(gx * _spec.Step, 0f, gz * _spec.Step);
                             tries++;

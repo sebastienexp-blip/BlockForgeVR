@@ -513,7 +513,7 @@ namespace BlockForge
             yield return Shot("27_newyork.png", null);
             for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(-10f, 150f, 0f); yield return null; }
             yield return Shot("27b_newyork.png", null);
-            rig.TeleportTo(rig.transform.position + Vector3.up * 350f, Quaternion.identity);
+            rig.TeleportTo(rig.transform.position + Vector3.up * 70f, Quaternion.identity);
             for (float t = 0; t < 0.4f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(30f, 40f, 0f); yield return null; }
             yield return Shot("27c_newyork_haut.png", null);
             Settings.MapType = 0;
