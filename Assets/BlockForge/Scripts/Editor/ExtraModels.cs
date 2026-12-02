@@ -43,7 +43,7 @@ namespace BlockForge.EditorTools
                 ti.alphaIsTransparency = !normal && !data;
                 ti.mipmapEnabled = true;
                 // Personnages : pleine résolution (4K) ; mondes : 2K
-                ti.maxTextureSize = folder.Contains("/Extras/Extras/") ? 8192 : 2048;
+                ti.maxTextureSize = folder.Contains("/Extras/Extras/") ? 8192 : folder.Contains("NewYork") ? 4096 : 2048;
                 ti.textureCompression = TextureImporterCompression.Compressed;
                 ti.SaveAndReimport();
             }
@@ -162,6 +162,14 @@ namespace BlockForge.EditorTools
                         m.renderQueue = 2450;
                     }
                     // Verre, vitres, miroir : transparent ; lampe : émissive
+                    if (low.Contains("watt") || low.Contains("water"))
+                    {
+                        m.SetFloat("_Surface", 1f); m.SetFloat("_Blend", 0f);
+                        m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha); m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                        m.SetFloat("_ZWrite", 0f); m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                        m.SetColor("_BaseColor", new Color(0.55f, 0.7f, 0.8f, 0.82f)); m.SetFloat("_Smoothness", 0.92f);
+                        m.renderQueue = 3000; m.SetOverrideTag("RenderType", "Transparent");
+                    }
                     if (low.Contains("kaca") || low.Contains("glass") || low.Contains("gelas") || low.Contains("window") || low.Contains("verre"))
                     {
                         m.SetFloat("_Surface", 1f); m.SetFloat("_Blend", 0f);

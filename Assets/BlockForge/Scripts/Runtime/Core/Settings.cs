@@ -82,7 +82,7 @@ namespace BlockForge
         // ── Monde
         public static int MapType;                 // 0 monde, 1 arène romaine, 2 tour du ciel
         public static bool ArenaIndestructible = true, TowerCheckpoints = true;
-        public static readonly string[] MapNames = { "Monde ouvert", "Arène romaine", "Tour du ciel (300 blocs)", "Salon (modèle 3D)", "Ville portuaire (modèle 3D)" };
+        public static readonly string[] MapNames = { "Monde ouvert", "Arène romaine", "Tour du ciel (300 blocs)", "Salon (modèle 3D)", "Ville portuaire (modèle 3D)", "New York — Manhattan (modèle 3D)" };
         public static int WorldType;               // 0 normal, 1 plat, 2 montagnes, 3 désert, 4 forêt
 
         public static readonly string[] DifficultyNames = { "Facile", "Normal", "Difficile", "Cauchemar" };

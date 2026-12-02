@@ -504,6 +504,18 @@ namespace BlockForge
             rig.TeleportTo(rig.transform.position + Vector3.up * 120f, Quaternion.identity);
             for (float t = 0; t < 0.4f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(25f, 200f, 0f); yield return null; }
             yield return Shot("26c_ville_haut.png", null);
+
+            // 27) Map « New York — Manhattan » (modèle 3D importé, taille réelle)
+            Settings.MapType = 5;
+            VoxelWorld.Instance.Regenerate(); Sandbox.Instance.ClearSpawned(); rig.Respawn(); Sandbox.Instance.RebuildStart();
+            yield return null; yield return null;
+            for (float t = 0; t < 1.2f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(-12f, 0f, 0f); yield return null; }
+            yield return Shot("27_newyork.png", null);
+            for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(-10f, 150f, 0f); yield return null; }
+            yield return Shot("27b_newyork.png", null);
+            rig.TeleportTo(rig.transform.position + Vector3.up * 350f, Quaternion.identity);
+            for (float t = 0; t < 0.4f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(30f, 40f, 0f); yield return null; }
+            yield return Shot("27c_newyork_haut.png", null);
             Settings.MapType = 0;
 
             yield return new WaitForSeconds(0.5f);

@@ -11,17 +11,19 @@ namespace BlockForge.Voxel
     /// </summary>
     public sealed class WorldModel : MonoBehaviour
     {
-        sealed class Spec { public int Map; public string Name; public bool Interior; public Vector3[] SpawnHints; }
+        sealed class Spec { public int Map; public string Name; public bool Interior; public Vector3[] SpawnHints; public float Scale = 1f; public float Step = 10f; public float GroundMin = -0.3f, GroundMax = 12f; }
 
         static readonly Spec[] Specs =
         {
             new Spec { Map = 3, Name = "Salon", Interior = true },
             // Points de départ (repère du modèle, en mètres) : une rue du centre-ville ; on cherche le sol sous ces points
+            // Manhattan est livré à l'échelle 1/12 environ : on le remet à taille réelle (gratte-ciel de 400 m)
+            new Spec { Map = 5, Name = "NewYork", Scale = 12f, Step = 45f, GroundMin = -30f, GroundMax = 90f },
             new Spec { Map = 4, Name = "Ville", SpawnHints = new[] { new Vector3(90.2f, 0f, -386.7f), new Vector3(-90.2f, 0f, -386.7f), new Vector3(90.2f, 0f, 386.7f), new Vector3(-90.2f, 0f, 386.7f) } },
         };
 
         static WorldModel _inst;
-        static Spec _spec;
+        static Spec _spec, _cur;
         static Bounds _room;
         static Vector3 _spawn;
         static bool _hasSpawn;
@@ -55,6 +57,8 @@ namespace BlockForge.Voxel
             go.name = _spec.Name;
             _inst = go.AddComponent<WorldModel>();
             go.transform.position = Vector3.zero;
+            go.transform.localScale *= _spec.Scale;
+            _cur = _spec;
 
             // Matériaux préparés par l'éditeur (textures du dossier)
             var cache = new Dictionary<string, Material>();
@@ -108,11 +112,12 @@ namespace BlockForge.Voxel
                 Vector3 street = Vector3.zero; bool found = false;
                 // Rue dégagée : on note des points autour des repères (sol plat au même niveau tout autour, pas d'eau)
                 int bestScore = -1; int tries = 0, hitsOk = 0;
-                foreach (var c in _spec.SpawnHints)
+                var hints = _spec.SpawnHints ?? new[] { new Vector3(_room.center.x, 0f, _room.center.z) };
+                foreach (var c in hints)
                     for (int gx = -12; gx <= 12; gx++)
                         for (int gz = -12; gz <= 12; gz++)
                         {
-                            var p = c + new Vector3(gx * 10f, 0f, gz * 10f);
+                            var p = c + new Vector3(gx * _spec.Step, 0f, gz * _spec.Step);
                             tries++;
                             if (!Street(p, out var g0)) continue;
                             hitsOk++;
@@ -158,20 +163,21 @@ namespace BlockForge.Voxel
         static bool Street(Vector3 p, out Vector3 ground)
         {
             ground = Vector3.zero;
-            var hits = Physics.RaycastAll(new Vector3(p.x, 600f, p.z), Vector3.down, 1200f, Layers.WorldMask, QueryTriggerInteraction.Ignore);
-            float best = float.MaxValue; bool ok = false;
+            var hits = Physics.RaycastAll(new Vector3(p.x, 3000f, p.z), Vector3.down, 6000f, Layers.WorldMask, QueryTriggerInteraction.Ignore);
+            System.Array.Sort(hits, (a, b) => b.point.y.CompareTo(a.point.y));
             foreach (var h in hits)
             {
-                if (h.normal.y < 0.9f || h.point.y < -0.3f || h.point.y > 12f) continue;
                 if (h.collider.GetComponentInParent<WorldModel>() == null) continue;
-                // Pas dans l'eau (fontaines, bassins)
                 var r = h.collider.GetComponent<Renderer>();
                 bool water = false;
-                if (r != null) foreach (var m in r.sharedMaterials) if (m != null && m.name.ToLowerInvariant().Contains("water")) water = true;
-                if (water) continue;
-                if (h.point.y < best) { best = h.point.y; ground = h.point; ok = true; }
+                if (r != null) foreach (var m in r.sharedMaterials) if (m != null) { var mn = m.name.ToLowerInvariant(); if (mn.Contains("water") || mn.Contains("watt")) water = true; }
+                if (water) return false;
+                // Le premier élément touché depuis le ciel doit être un sol plat au niveau de la rue (pas un toit)
+                if (h.normal.y < 0.9f || h.point.y < _cur.GroundMin || h.point.y > _cur.GroundMax) return false;
+                ground = h.point;
+                return true;
             }
-            return ok;
+            return false;
         }
 
         /// <summary>Vrai si un point est à l'intérieur d'un monde « intérieur » (pas de pluie, etc.).</summary>
