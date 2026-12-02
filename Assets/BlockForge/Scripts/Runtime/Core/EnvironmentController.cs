@@ -138,7 +138,7 @@ namespace BlockForge
                 if (_sky.HasProperty("_Exposure")) _sky.SetFloat("_Exposure", (Mathf.Lerp(0.08f, 1.25f, day) * Mathf.Lerp(1f, 0.55f, WeatherSystem.Gray) + WeatherSystem.LightningFlash) * Mathf.Lerp(1f, 0.25f, space));
                 if (_sky.HasProperty("_AtmosphereThickness")) _sky.SetFloat("_AtmosphereThickness", Mathf.Lerp(Mathf.Lerp(1f, 0.6f, WeatherSystem.Gray), 0.02f, space));
                 // Vu de l'espace, le dessous de l'horizon devient un océan bleu profond (la planète)
-                if (_sky.HasProperty("_GroundColor")) _sky.SetColor("_GroundColor", Color.Lerp(new Color(0.37f, 0.35f, 0.34f), new Color(0.06f, 0.2f, 0.45f), space));
+                if (_sky.HasProperty("_GroundColor")) _sky.SetColor("_GroundColor", Color.Lerp(RenderSettings.fogColor * 0.85f, new Color(0.06f, 0.2f, 0.45f), space)); // au-delà du brouillard : la même brume que l'horizon
                 if (_sky.HasProperty("_SkyTint")) _sky.SetColor("_SkyTint", Color.Lerp(new Color(0.5f, 0.5f, 0.5f), new Color(0.3f, 0.3f, 0.32f), WeatherSystem.Gray));
             }
             else if (VRRig.Instance != null) VRRig.Instance.Cam.backgroundColor = RenderSettings.fogColor;
