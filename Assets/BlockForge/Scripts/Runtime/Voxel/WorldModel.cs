@@ -106,20 +106,25 @@ namespace BlockForge.Voxel
                 // de la zone de construction (le sol de blocs invisible est juste sous les rues)
                 Physics.SyncTransforms();
                 Vector3 street = Vector3.zero; bool found = false;
-                foreach (var h in _spec.SpawnHints)
-                {
-                    if (OpenStreet(new Vector3(h.x, 0f, h.z), out street)) { found = true; break; }
-                }
-                // Sinon : on cherche une rue dégagée et plate autour du centre-ville
-                for (int hi = 0; hi < _spec.SpawnHints.Length && !found; hi++)
-                for (int r = 1; r < 16 && !found; r++)
-                    for (int a = 0; a < 12 && !found; a++)
-                    {
-                        var c = _spec.SpawnHints[hi];
-                        var p = c + Quaternion.Euler(0f, a * 30f, 0f) * Vector3.forward * (r * 8f);
-                        if (OpenStreet(p, out street)) found = true;
-                    }
-                if (!found) foreach (var h in _spec.SpawnHints) if (Street(new Vector3(h.x, 0f, h.z), out street)) { found = true; break; }
+                // Rue dégagée : on note des points autour des repères (sol plat au même niveau tout autour, pas d'eau)
+                int bestScore = -1; int tries = 0, hitsOk = 0;
+                foreach (var c in _spec.SpawnHints)
+                    for (int gx = -12; gx <= 12; gx++)
+                        for (int gz = -12; gz <= 12; gz++)
+                        {
+                            var p = c + new Vector3(gx * 10f, 0f, gz * 10f);
+                            tries++;
+                            if (!Street(p, out var g0)) continue;
+                            hitsOk++;
+                            int score = 0;
+                            for (int k = 0; k < 8; k++)
+                            {
+                                var q = p + Quaternion.Euler(0f, k * 45f, 0f) * Vector3.forward * 2.5f;
+                                if (Street(q, out var g2) && Mathf.Abs(g2.y - g0.y) < 0.2f) score++;
+                            }
+                            if (score > bestScore) { bestScore = score; street = g0; found = true; }
+                        }
+                Debug.Log("[BlockForge] Ville : " + tries + " essais, " + hitsOk + " sols trouvés, meilleur score " + bestScore);
                 if (!found) street = new Vector3(_room.center.x, _room.min.y, _room.center.z);
                 {
                     var hits = Physics.RaycastAll(street + Vector3.up * 50f, Vector3.down, 60f, Layers.WorldMask);
