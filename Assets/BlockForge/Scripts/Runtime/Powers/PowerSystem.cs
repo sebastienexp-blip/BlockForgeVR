@@ -216,7 +216,7 @@ namespace BlockForge
             var p = rig.transform.position;
             Shockwave(p, Mathf.Clamp(speed * 0.35f, 4f, 12f), speed * 1.2f, false);
             FX.Dust(p, new Color(0.6f, 0.55f, 0.45f), 60);
-            Sfx.Play("combat/explosion", p, 0.8f, 0.7f);
+            Sfx.Play("power/slam", p, 1f, Random.Range(0.9f, 1.05f));
         }
 
         // ───────────────────────── Pouvoirs de main ─────────────────────────
@@ -252,7 +252,7 @@ namespace BlockForge
                     Vector3 o = id == Powers.LaserEyes ? rig.Head.position + rig.Head.forward * 0.1f - rig.Head.up * 0.02f : hand.transform.position;
                     Vector3 d = id == Powers.LaserEyes ? rig.Head.forward : dir;
                     Continuous(rig, h, id, o, d);
-                    if (Time.time > _nextFire[h]) { _nextFire[h] = Time.time + 0.35f; Sfx.Play(id == Powers.LaserEyes ? "power/zap" : id == Powers.Flamethrower ? "power/flame" : "power/freeze", o, 0.45f, Random.Range(0.9f, 1.1f)); }
+                    if (Time.time > _nextFire[h]) { _nextFire[h] = Time.time + 0.35f; Sfx.Play(id == Powers.LaserEyes ? "power/laser" : id == Powers.Flamethrower ? "power/flame" : "power/freeze", o, 0.45f, Random.Range(0.9f, 1.1f)); }
                     c.Haptic(0.25f, 0.02f);
                 }
                 else lr.enabled = false;
@@ -343,7 +343,8 @@ namespace BlockForge
                 FX.Poof(rig.transform.position + Vector3.up, col, 20);
                 Sfx.Play("power/whoosh", hp, 0.8f, 1.4f);
             }
-            else if (id == Powers.KiBlast) StartCoroutine(Burst(hand, dir, 5, 0.07f, () => Shoot(hand.transform.position, hand.Ctrl, 34f, 0.09f, col, 0f, (p, n, c) => Blast(p, 1.2f, 22f, 6f, col))));
+            _shotSound = id == Powers.KiBlast ? "power/kiblast" : id == Powers.LightArrows ? "power/lightarrow" : id == Powers.IceBlast ? "power/freeze" : null;
+            if (id == Powers.KiBlast) StartCoroutine(Burst(hand, dir, 5, 0.07f, () => Shoot(hand.transform.position, hand.Ctrl, 34f, 0.09f, col, 0f, (p, n, c) => Blast(p, 1.2f, 22f, 6f, col))));
             else if (id == Powers.Repulsor) { Shoot(hp, hand.Ctrl, 60f, 0.12f, Color.white, 0f, (p, n, c) => Blast(p, 2f, 30f, 22f, Color.white)); Sfx.Play("power/blast", hp, 0.8f, 1.3f); }
             else if (id == Powers.ForcePush) Cone(rig.Head.position, dir, 14f, 40f, 30f, 18f, false);
             else if (id == Powers.ForcePull) Cone(rig.Head.position, dir, 25f, 30f, -18f, 0f, false);
@@ -356,7 +357,7 @@ namespace BlockForge
                 var k = id == Powers.SummonBlade ? ItemKind.Katana : kinds[Random.Range(0, kinds.Length)];
                 var pos = id == Powers.SummonBlade ? hp + dir * 0.3f : rig.Head.position + rig.Head.forward * 0.8f;
                 ItemFactory.Spawn(k, pos, Quaternion.LookRotation(dir));
-                FX.Poof(pos, col, 20); Sfx.Play("power/teleport", pos, 0.6f, 1.4f);
+                FX.Poof(pos, col, 20); Sfx.Play("power/summon", pos, 0.7f, 1.2f);
             }
             else if (id == Powers.Fireball) { Shoot(hp, hand.Ctrl, 32f, 0.18f, col, 0.15f, (p, n, c) => { Explosion.Detonate(p, 2.2f, 0.8f); }); Sfx.Play("power/flame", hp, 0.8f, 1f); }
             else if (id == Powers.Lightning) ChainLightning(hand, origin, dir);
@@ -367,19 +368,19 @@ namespace BlockForge
             else if (id == Powers.IceBlast) StartCoroutine(Burst(hand, dir, 4, 0.06f, () => Shoot(hand.transform.position, hand.Ctrl, 40f, 0.08f, Powers.All[id].Color, 0.05f, (p, n, c) => { FreezeAt(p, 1.6f, 5f); FX.Hit(p, Powers.All[id].Color, 10); })));
             else if (id == Powers.MeteorRain) { if (Aim(origin, dir, 160f, out var mh)) StartCoroutine(Meteors(mh.point)); }
             else if (id == Powers.Tornado) StartCoroutine(TornadoRun(rig.transform.position + Flat(dir) * 4f, Flat(dir)));
-            else if (id == Powers.Earthquake) { Shockwave(rig.transform.position, 12f, 25f, true); Sfx.Play("combat/explosion", rig.transform.position, 1f, 0.5f); }
+            else if (id == Powers.Earthquake) { Shockwave(rig.transform.position, 12f, 25f, true); Sfx.Play("power/earthquake", rig.transform.position, 1f, 1f); }
             else if (id == Powers.TimeStop) StopTime(8f);
-            else if (id == Powers.MindControl) { var e = EnemyAt(origin, dir); if (e != null && e.IsHostile) { e.Convert(Faction.Ally); FX.Poof(e.Center, Powers.All[id].Color, 30); Sfx.Play("power/teleport", e.Center, 0.7f, 0.7f); } }
+            else if (id == Powers.MindControl) { var e = EnemyAt(origin, dir); if (e != null && e.IsHostile) { e.Convert(Faction.Ally); FX.Poof(e.Center, Powers.All[id].Color, 30); Sfx.Play("power/mindcontrol", e.Center, 0.8f, 1f); } }
             else if (id == Powers.Fear)
             {
                 foreach (var e in new List<RagdollEnemy>(RagdollEnemy.All))
                     if (e != null && e.IsHostile && e.Alive && (e.Center - rig.Head.position).magnitude < 14f) { e.Push((e.Center - rig.Head.position).normalized * 25f + Vector3.up * 5f); e.Stun(4f); }
-                FX.Poof(rig.Head.position, Powers.All[id].Color, 50); Sfx.Play("power/sonic", rig.Head.position, 0.7f, 0.6f);
+                FX.Poof(rig.Head.position, Powers.All[id].Color, 50); Sfx.Play("power/fear", rig.Head.position, 1f, 1f);
             }
             else if (id == Powers.MassLevitation) StartCoroutine(Levitate(rig.transform.position, 14f, 5f));
             else if (id == Powers.BlackHole) { if (Aim(origin, dir, 60f, out var bh)) StartCoroutine(BlackHoleRun(bh.point + bh.normal * 2f)); else StartCoroutine(BlackHoleRun(origin + dir * 15f)); }
             else if (id == Powers.ShrinkRay || id == Powers.GrowRay) Resize(origin, dir, id == Powers.GrowRay ? 2f : 0.5f, h, hp);
-            else if (id == Powers.Shield) { _shieldUntil = Time.time + 8f; Sfx.Play("power/charge", rig.Head.position, 0.6f, 1.4f); }
+            else if (id == Powers.Shield) { _shieldUntil = Time.time + 8f; Sfx.Play("power/shield", rig.Head.position, 0.8f, 1f); }
             else if (id == Powers.SummonAllies || id == Powers.Clone)
             {
                 var spec = CharacterSpec.All.Find(s => s.Name == (id == Powers.Clone ? "Garde du village" : "Chevalier")) ?? CharacterSpec.All[0];
@@ -392,7 +393,7 @@ namespace BlockForge
                     if (a != null) a.Convert(Faction.Ally);
                     FX.Poof(feet + Vector3.up, Powers.All[id].Color, 30);
                 }
-                Sfx.Play("power/teleport", rig.transform.position, 0.8f, 0.8f);
+                Sfx.Play("power/summon", rig.transform.position, 0.9f, 0.9f);
             }
             else if (id == Powers.InstantWall) { if (Aim(origin, dir, 60f, out var wh2)) BuildWall(wh2.point, Flat(dir)); }
             else if (id == Powers.PillarRise) StartCoroutine(Pillar(rig));
@@ -462,7 +463,7 @@ namespace BlockForge
             if (breakBlocks && VoxelWorld.Instance != null)
                 for (int i = 2; i < (int)range; i += 2) VoxelWorld.Instance.Blast(o + d * i, 1.1f);
             FX.Dust(o + d * 2f, new Color(0.85f, 0.85f, 1f), 25);
-            Sfx.Play("power/whoosh", o, 0.8f, 0.7f);
+            Sfx.Play(push >= 0f ? "power/forcepush" : "power/forcepull", o, 0.9f, Random.Range(0.92f, 1.08f));
         }
 
         void Shockwave(Vector3 p, float radius, float push, bool breakBlocks)
@@ -499,6 +500,9 @@ namespace BlockForge
         }
 
         /// <summary>Projectile lumineux (trajectoire balayée chaque image, effet à l'impact).</summary>
+        string _shotSound;
+        float _nextHealSfx;
+
         void Shoot(Vector3 from, XRController c, float speed, float size, Color col, float gravity, System.Action<Vector3, Vector3, Collider> onHit, float stretch = 1f)
         {
             var rig = VRRig.Instance;
@@ -515,7 +519,7 @@ namespace BlockForge
             tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             var pr = go.AddComponent<PowerProjectile>();
             pr.Velocity = dir * speed; pr.Gravity = gravity; pr.OnHit = onHit; pr.Radius = size;
-            Sfx.Play("power/blast", from, 0.4f, Random.Range(1.2f, 1.5f));
+            Sfx.Play(_shotSound ?? "power/blast", from, _shotSound != null ? 0.6f : 0.4f, _shotSound != null ? Random.Range(0.92f, 1.1f) : Random.Range(1.2f, 1.5f));
         }
 
         System.Collections.IEnumerator Burst(PhysicsHand hand, Vector3 dir, int count, float gap, System.Action shot)
@@ -580,7 +584,7 @@ namespace BlockForge
             var pr = go.AddComponent<PowerProjectile>();
             pr.Velocity = dir * 14f; pr.Radius = o.localScale.x * 0.5f;
             pr.OnHit = (p, n, c) => { Explosion.Detonate(p, 3f + power * 6f, 1.5f + power * 2f); Blast(p, 4f + power * 8f, 120f * power, 80f, Color.white); };
-            Sfx.Play("power/blast", o.position, 1f, 0.6f);
+            Sfx.Play("power/spiritbomb", o.position, 1f, 1f);
         }
 
         void Continuous(VRRig rig, int h, int id, Vector3 o, Vector3 d)
@@ -610,7 +614,7 @@ namespace BlockForge
             if (rb == null || rb.isKinematic) return;
             _held[h] = rb;
             _heldDist[h] = Mathf.Clamp(hit.distance, 2f, 20f);
-            Sfx.Play("power/charge", rb.position, 0.5f, 1.6f);
+            Sfx.Play("power/grab", rb.position, 0.7f, 1f);
         }
 
         void ThrowBoulder(PhysicsHand hand, Vector3 dir)
@@ -628,7 +632,7 @@ namespace BlockForge
             go.AddComponent<AutoDestroy>().Init(40f);
             Sandbox.Register(go);
             FX.Dust(go.transform.position, new Color(0.5f, 0.45f, 0.4f), 20);
-            Sfx.Play("power/whoosh", go.transform.position, 0.8f, 0.6f);
+            Sfx.Play("power/boulder", go.transform.position, 1f, 1f);
         }
 
         void ChainLightning(PhysicsHand hand, Vector3 o, Vector3 d)
@@ -704,6 +708,7 @@ namespace BlockForge
                 var pr = go.AddComponent<PowerProjectile>();
                 pr.Velocity = (target - go.transform.position).normalized * 45f; pr.Radius = 0.6f;
                 pr.OnHit = (p, n, col) => Explosion.Detonate(p, 2.5f, 1f);
+                Sfx.Play("power/meteor", target + Vector3.up * 25f, 1f, Random.Range(0.85f, 1.15f));
                 yield return new WaitForSeconds(Random.Range(0.1f, 0.3f));
             }
         }
@@ -718,7 +723,7 @@ namespace BlockForge
             var vel = ps.velocityOverLifetime; vel.enabled = true; vel.orbitalY = 6f; vel.y = 8f;
             root.GetComponent<ParticleSystemRenderer>().sharedMaterial = Mats.Particle();
             float t = 0f; var pos = start;
-            Sfx.Play("power/whoosh", start, 1f, 0.5f);
+            Sfx.Play("power/tornado", start, 1f, 1f);
             while (t < 8f)
             {
                 t += Time.deltaTime;
@@ -746,7 +751,7 @@ namespace BlockForge
             foreach (var col in Physics.OverlapSphere(c, radius, ~((1 << Layers.Player) | (1 << Layers.Hands) | (1 << Layers.World)), QueryTriggerInteraction.Ignore))
                 if (col.attachedRigidbody != null && !col.attachedRigidbody.isKinematic && !list.Contains(col.attachedRigidbody)) list.Add(col.attachedRigidbody);
             foreach (var e in RagdollEnemy.All) if (e != null && (e.Center - c).magnitude < radius) e.Stun(seconds + 1f);
-            Sfx.Play("power/charge", c, 0.8f, 0.5f);
+            Sfx.Play("power/levitate", c, 0.9f, 1f);
             float t = 0f;
             while (t < seconds)
             {
@@ -766,7 +771,7 @@ namespace BlockForge
             Destroy(ring.GetComponent<Collider>());
             ring.transform.SetParent(go.transform, false); ring.transform.localScale = new Vector3(2.6f, 0.01f, 2.6f);
             ring.GetComponent<Renderer>().sharedMaterial = Mats.Unlit(new Color(0.6f, 0.3f, 1f));
-            Sfx.Play("power/charge", c, 1f, 0.4f);
+            Sfx.Play("power/blackhole", c, 1f, 1f);
             float t = 0f;
             while (t < 6f)
             {
@@ -798,7 +803,7 @@ namespace BlockForge
             t.localScale = s;
             rb.mass *= factor * factor * factor;
             StartCoroutine(Flash(h, hp, hit.point, new Color(0.4f, 1f, 0.5f), 0.03f, 0.2f));
-            Sfx.Play("power/teleport", hit.point, 0.6f, factor > 1f ? 0.6f : 1.6f);
+            Sfx.Play(factor > 1f ? "power/grow" : "power/shrink", hit.point, 0.8f, 1f);
         }
 
         void BuildWall(Vector3 p, Vector3 dir)
@@ -810,7 +815,7 @@ namespace BlockForge
                 for (int y = 0; y < 4; y++)
                     w.Set(VoxelWorld.ToBlock(p + right * x + Vector3.up * (y + 0.5f)), stone);
             FX.Dust(p + Vector3.up, new Color(0.6f, 0.6f, 0.6f), 40);
-            Sfx.Play("blocks/place_stone", p, 1f, 0.7f);
+            Sfx.Play("power/wall", p, 1f, 1f);
         }
 
         System.Collections.IEnumerator Pillar(VRRig rig)
@@ -818,11 +823,12 @@ namespace BlockForge
             var w = VoxelWorld.Instance; if (w == null) yield break;
             var stone = Blocks.Find("Pierre sculptée");
             var b = VoxelWorld.ToBlock(rig.transform.position);
+            Sfx.Play("power/pillar", rig.transform.position, 1f, 1f);
             for (int i = 0; i < 12; i++)
             {
                 w.Set(new Vector3Int(b.x, b.y + i, b.z), stone);
                 rig.TeleportTo(new Vector3(b.x + 0.5f, b.y + i + 1.02f, b.z + 0.5f), null);
-                Sfx.Play("blocks/place_stone", rig.transform.position, 0.6f, 0.8f + i * 0.03f);
+                if (i % 4 == 0) Sfx.Play("blocks/place_stone", rig.transform.position, 0.3f, 0.8f + i * 0.03f);
                 yield return new WaitForSeconds(0.08f);
             }
         }
@@ -843,10 +849,11 @@ namespace BlockForge
             var w = VoxelWorld.Instance; if (w == null) yield break;
             var glass = Blocks.Find("Verre bleu clair");
             var right = Vector3.Cross(Vector3.up, dir);
+            Sfx.Play("power/bridge", start + dir * 4f, 1f, 1f);
             for (int i = 1; i < 40; i++)
             {
                 for (int x = -1; x <= 1; x++) w.Set(VoxelWorld.ToBlock(start + dir * i + right * x), glass);
-                if (i % 3 == 0) Sfx.Play("blocks/place_glass", start + dir * i, 0.4f, 1.2f);
+                if (i % 6 == 0) Sfx.Play("blocks/place_glass", start + dir * i, 0.25f, 1.2f);
                 yield return new WaitForSeconds(0.03f);
             }
         }
@@ -935,6 +942,7 @@ namespace BlockForge
             if (Powers.Has(Powers.HealAura))
             {
                 rig.HealBy(3f);
+                if (Time.time > _nextHealSfx) { _nextHealSfx = Time.time + 4f; Sfx.Play2D("power/heal", 0.35f, 1f); }
                 foreach (var e in RagdollEnemy.All) if (e != null && e.Alive && !e.IsHostile && (e.Center - rig.Head.position).magnitude < 8f) e.HealBy(4f);
             }
             // Sens d'araignée : un ennemi qui attaque tout près

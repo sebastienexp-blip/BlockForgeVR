@@ -20,7 +20,7 @@ namespace BlockForge
         static Sfx _inst;
         static readonly Dictionary<string, AudioClip[]> Groups = new Dictionary<string, AudioClip[]>();
         static readonly Dictionary<AudioClip, string> GroupOf = new Dictionary<AudioClip, string>();
-        static readonly string[] Folders = { "ambience", "animals", "blocks", "combat", "creatures", "power", "steps", "ui", "voices", "world" };
+        static readonly string[] Folders = { "ambience", "animals", "blocks", "combat", "creatures", "power", "steps", "ui", "voices", "world", "guns" };
 
         AudioSource[] _pool;
         int _next;
@@ -168,6 +168,8 @@ namespace BlockForge
             if (n.Contains("Gravier")) return "gravel";
             if (n.Contains("Sable")) return "sand";
             if (n.Contains("Neige")) return "snow";
+            if (n.StartsWith("Bloc d'or") || n.StartsWith("Bloc de fer") || n.StartsWith("Bloc d'acier") || n.StartsWith("Bloc de cuivre") || n.StartsWith("Bloc de bronze")
+                || n.StartsWith("Bloc d'étain") || n.StartsWith("Bloc d'argent") || n.StartsWith("Bloc de platine") || n.StartsWith("Bloc de netherite") || n.Contains("Métal") || n.Contains("Rail")) return "metal";
             if (info.Tool == Blocks.ToolAxe || n.Contains("Planches") || n.StartsWith("Bois") || n.Contains("Bibliothèque") || n.Contains("Établi")) return "wood";
             if (info.Tool == Blocks.ToolShovel || n.StartsWith("Laine") || n.Contains("Terre") || n.Contains("Herbe") || n.Contains("Boue") || n.Contains("Mousse") || n.Contains("foin")) return "dirt";
             return "stone";
@@ -176,14 +178,16 @@ namespace BlockForge
         public static void BlockBreak(Block b, Vector3 pos)
         {
             string m = BlockMat(b);
-            string k = m == "grass" || m == "gravel" ? "dirt" : m == "snow" ? "sand" : m;
+            string k = m == "grass" ? "dirt" : m;
+            if (!Has("blocks/break_" + k)) k = m == "gravel" ? "dirt" : m == "snow" ? "sand" : m == "metal" ? "stone" : k;
             Play("blocks/break_" + k, pos, 0.9f);
         }
 
         public static void BlockPlace(Block b, Vector3 pos)
         {
             string m = BlockMat(b);
-            string k = m == "wood" ? "wood" : m == "glass" ? "glass" : m == "stone" ? "stone" : "dirt";
+            string k = m == "wood" ? "wood" : m == "glass" ? "glass" : m == "stone" ? "stone" : m == "metal" ? "metal" : m == "sand" || m == "snow" ? "sand" : "dirt";
+            if (!Has("blocks/place_" + k)) k = m == "metal" ? "stone" : "dirt";
             Play("blocks/place_" + k, pos, 0.8f);
         }
 
@@ -193,7 +197,7 @@ namespace BlockForge
             string m = BlockMat(b);
             if (m == "glass") Play("blocks/place_glass", pos, volume, 1.2f);
             else if (m == "leaves") Play("blocks/break_leaves", pos, volume * 0.5f, 1.3f);
-            else Play("blocks/hit_" + (m == "wood" ? "wood" : m == "stone" ? "stone" : "dirt"), pos, volume);
+            else Play("blocks/hit_" + (m == "wood" ? "wood" : m == "stone" ? "stone" : m == "metal" && Has("blocks/hit_metal") ? "metal" : m == "metal" ? "stone" : "dirt"), pos, volume);
         }
 
         /// <summary>Bruit de pas selon le sol (herbe, pierre, bois, sable, neige, gravier, eau).</summary>
@@ -201,6 +205,7 @@ namespace BlockForge
         {
             string m = inWater ? "water" : BlockMat(under);
             string k = m == "dirt" || m == "leaves" || m == "grass" ? "grass" : m == "glass" ? "stone" : m;
+            if (!Has("steps/" + k)) k = "stone";
             Play("steps/" + k, pos, volume);
         }
 

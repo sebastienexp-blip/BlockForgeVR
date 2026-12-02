@@ -4,7 +4,8 @@ namespace BlockForge.Items
 {
     public enum ItemKind { Sword, Axe, Pickaxe, Shovel, Hammer, Spear, Blaster, Tnt, Crate, Ball, Bow, Torch,
         Dagger, Katana, BattleAxe, Mace, Halberd, Scythe, Shield, ThrowingKnife, Watermelon, Pumpkin, Barrel, Lantern, Chair,
-        Apple, Pear, Banana, Orange, Grapes, Carrot, Potato, Tomato, Bread, Count }
+        Apple, Pear, Banana, Orange, Grapes, Carrot, Potato, Tomato, Bread,
+        Pistol, Revolver, Smg, Rifle, Shotgun, Sniper, Count }
 
     /// <summary>Fabrique des objets en cubes (style Minecraft), entièrement physiques.</summary>
     public static class ItemFactory
@@ -52,6 +53,12 @@ namespace BlockForge.Items
                 case ItemKind.Potato: return "Pomme de terre";
                 case ItemKind.Tomato: return "Tomate";
                 case ItemKind.Bread: return "Pain";
+                case ItemKind.Pistol: return "Pistolet";
+                case ItemKind.Revolver: return "Revolver";
+                case ItemKind.Smg: return "Mitraillette";
+                case ItemKind.Rifle: return "Fusil d'assaut";
+                case ItemKind.Shotgun: return "Fusil à pompe";
+                case ItemKind.Sniper: return "Fusil de précision";
                 default: return k.ToString();
             }
         }
@@ -474,6 +481,10 @@ namespace BlockForge.Items
                     MakeFood(root, rb, 0.12f, FoodKind.Vegetable, 9f, 3, false, new Color(0.95f, 0.3f, 0.22f));
                     break;
                 }
+                case ItemKind.Pistol: case ItemKind.Revolver: case ItemKind.Smg:
+                case ItemKind.Rifle: case ItemKind.Shotgun: case ItemKind.Sniper:
+                    d = BuildGun(kind, root, rb, g);
+                    break;
                 case ItemKind.Bread:
                 {
                     Part(root, Vector3.zero, new Vector3(0.1f, 0.065f, 0.22f), new Color(0.78f, 0.5f, 0.22f), 0.2f);
@@ -485,6 +496,65 @@ namespace BlockForge.Items
             if (d != null) d.MinSpeed = 1.8f;
             Sandbox.Register(root);
             return root;
+        }
+
+
+        static readonly Color GunBlack = new Color(0.12f, 0.12f, 0.13f), GunGrey = new Color(0.32f, 0.33f, 0.35f), GunWood = new Color(0.42f, 0.26f, 0.14f);
+
+        /// <summary>Armes à feu en cubes : corps, canon, crosse, chargeur, viseur.</summary>
+        static ImpactDealer BuildGun(ItemKind kind, GameObject root, Rigidbody rb, Grabbable g)
+        {
+            var gun = root.AddComponent<Gun>();
+            var s = gun.Spec;
+            // Poignée commune (le poing la traverse), canon vers +Z
+            Part(root, new Vector3(0, -0.06f, -0.01f), new Vector3(0.035f, 0.11f, 0.05f), kind == ItemKind.Revolver ? GunWood : GunBlack, 0.3f);
+            switch (kind)
+            {
+                case ItemKind.Pistol:
+                    Part(root, new Vector3(0, 0.02f, 0.06f), new Vector3(0.035f, 0.045f, 0.2f), GunGrey, 0.6f, 0.7f);
+                    Part(root, new Vector3(0, -0.01f, 0.04f), new Vector3(0.03f, 0.025f, 0.14f), GunBlack, 0.3f);
+                    NoCol(Part(root, new Vector3(0, 0.047f, 0.14f), new Vector3(0.008f, 0.01f, 0.01f), GunBlack));
+                    s.Shot = "guns/pistol_shot"; s.Damage = 24f; s.Interval = 0.16f; s.Mag = 15; s.Recoil = 1.1f; s.Kick = 7f; s.Muzzle = new Vector3(0, 0.02f, 0.17f);
+                    rb.mass = 0.9f; break;
+                case ItemKind.Revolver:
+                    Part(root, new Vector3(0, 0.025f, 0.03f), new Vector3(0.04f, 0.05f, 0.08f), GunGrey, 0.7f, 0.8f);
+                    Part(root, new Vector3(0, 0.03f, 0.03f), new Vector3(0.055f, 0.055f, 0.05f), GunGrey * 0.8f, 0.7f, 0.8f);
+                    Part(root, new Vector3(0, 0.035f, 0.15f), new Vector3(0.022f, 0.022f, 0.18f), GunGrey, 0.8f, 0.9f);
+                    s.Shot = "guns/revolver_shot"; s.Reload = "guns/revolver_cock"; s.Damage = 55f; s.Interval = 0.45f; s.Mag = 6; s.Recoil = 2.2f; s.Kick = 16f; s.Push = 14f; s.ReloadTime = 1.6f; s.Shells = false; s.Muzzle = new Vector3(0, 0.035f, 0.25f);
+                    rb.mass = 1.2f; break;
+                case ItemKind.Smg:
+                    Part(root, new Vector3(0, 0.025f, 0.08f), new Vector3(0.045f, 0.06f, 0.28f), GunBlack, 0.4f, 0.4f);
+                    Part(root, new Vector3(0, 0.03f, 0.25f), new Vector3(0.02f, 0.02f, 0.08f), GunGrey, 0.7f, 0.8f);
+                    Part(root, new Vector3(0, -0.07f, 0.09f), new Vector3(0.025f, 0.12f, 0.03f), GunGrey);
+                    Part(root, new Vector3(0, 0.02f, -0.1f), new Vector3(0.025f, 0.04f, 0.1f), GunBlack);
+                    s.Shot = "guns/smg_shot"; s.Damage = 14f; s.Interval = 0.07f; s.Auto = true; s.Mag = 32; s.Spread = 1.6f; s.Recoil = 0.55f; s.Kick = 3f; s.Muzzle = new Vector3(0, 0.03f, 0.3f);
+                    rb.mass = 1.6f; break;
+                case ItemKind.Rifle:
+                    Part(root, new Vector3(0, 0.03f, 0.12f), new Vector3(0.05f, 0.07f, 0.36f), GunBlack, 0.4f, 0.4f);
+                    Part(root, new Vector3(0, 0.035f, 0.42f), new Vector3(0.022f, 0.022f, 0.26f), GunGrey, 0.7f, 0.8f);
+                    Part(root, new Vector3(0, -0.08f, 0.11f), new Vector3(0.03f, 0.13f, 0.05f), GunBlack);
+                    Part(root, new Vector3(0, 0.0f, -0.18f), new Vector3(0.04f, 0.09f, 0.22f), GunBlack, 0.3f);
+                    Part(root, new Vector3(0, 0.08f, 0.1f), new Vector3(0.03f, 0.03f, 0.12f), GunGrey, 0.6f, 0.6f);
+                    s.Shot = "guns/rifle_shot"; s.Damage = 30f; s.Interval = 0.1f; s.Auto = true; s.Mag = 30; s.Spread = 0.9f; s.Recoil = 1f; s.Kick = 5f; s.Push = 9f; s.ReloadTime = 1.8f; s.Range = 200f; s.Muzzle = new Vector3(0, 0.035f, 0.56f);
+                    rb.mass = 3f; break;
+                case ItemKind.Shotgun:
+                    Part(root, new Vector3(0, 0.03f, 0.1f), new Vector3(0.05f, 0.06f, 0.24f), GunBlack, 0.4f, 0.4f);
+                    Part(root, new Vector3(0, 0.04f, 0.4f), new Vector3(0.03f, 0.03f, 0.42f), GunGrey, 0.7f, 0.8f);
+                    Part(root, new Vector3(0, 0.005f, 0.36f), new Vector3(0.04f, 0.035f, 0.16f), GunWood, 0.3f);
+                    Part(root, new Vector3(0, -0.005f, -0.18f), new Vector3(0.045f, 0.09f, 0.24f), GunWood, 0.3f);
+                    s.Shot = "guns/shotgun_shot"; s.Reload = "guns/shotgun_pump"; s.Damage = 13f; s.Pellets = 9; s.Spread = 4.5f; s.Interval = 0.8f; s.Mag = 6; s.Recoil = 3f; s.Kick = 18f; s.Push = 10f; s.Range = 60f; s.ReloadTime = 1.5f; s.BlockDamage = 0.35f; s.Muzzle = new Vector3(0, 0.04f, 0.62f);
+                    rb.mass = 3.2f; break;
+                case ItemKind.Sniper:
+                    Part(root, new Vector3(0, 0.03f, 0.14f), new Vector3(0.05f, 0.065f, 0.4f), GunBlack, 0.4f, 0.4f);
+                    Part(root, new Vector3(0, 0.035f, 0.55f), new Vector3(0.024f, 0.024f, 0.45f), GunBlack, 0.7f, 0.7f);
+                    Part(root, new Vector3(0, 0.095f, 0.14f), new Vector3(0.04f, 0.04f, 0.22f), GunBlack, 0.8f, 0.6f);
+                    NoCol(Part(root, new Vector3(0, 0.095f, 0.255f), new Vector3(0.034f, 0.034f, 0.01f), new Color(0.3f, 0.6f, 0.9f), 0.95f));
+                    Part(root, new Vector3(0, 0f, -0.22f), new Vector3(0.045f, 0.1f, 0.26f), GunGrey * 0.6f, 0.3f);
+                    s.Shot = "guns/sniper_shot"; s.Damage = 140f; s.Interval = 1.3f; s.Mag = 5; s.Spread = 0.05f; s.Recoil = 3.4f; s.Kick = 20f; s.Push = 30f; s.Range = 400f; s.ReloadTime = 2.2f; s.BlockDamage = 1f; s.Muzzle = new Vector3(0, 0.035f, 0.79f);
+                    rb.mass = 4f; break;
+            }
+            g.SetGrip(new Vector3(0, -0.06f, -0.01f), Quaternion.LookRotation(Vector3.up, Vector3.back));
+            return Dealer(root, 3f, 0.4f, true, ToolKind.None);
         }
 
         static GameObject Part(GameObject root, Vector3 pos, Vector3 size, Color c, float smooth = 0.2f, float metal = 0f)

@@ -22,6 +22,7 @@ namespace BlockForge.Player
         /// <summary>Vitesse de déplacement du joueur (marche, course, saut).</summary>
         public Vector3 Velocity => _cc != null ? _cc.velocity : Vector3.zero;
         public bool InWater { get; private set; }
+        float _swimTimer;
         public bool HeadUnderwater { get; private set; }
         Material _waterMat;
 
@@ -249,6 +250,8 @@ namespace BlockForge.Player
                 if (Powers.Has(Powers.AquaticId)) { var swim = Head.forward * L.Stick.y * 5f; _cc.Move(new Vector3(0f, swim.y, 0f) * dt); }
                 _vy = Mathf.MoveTowards(_vy, -0.8f, Gravity * 0.25f * dt);
                 if (R.Primary && !GameMenu.AnyOpen) _vy = Mathf.MoveTowards(_vy, 3.2f, 14f * dt);
+                _swimTimer -= dt * (move.sqrMagnitude > 0.3f || R.Primary ? 1f : 0f);
+                if (_swimTimer <= 0f) { _swimTimer = 0.9f; Sfx.Play("world/swim", transform.position + Vector3.up * 0.8f, 0.45f, Random.Range(0.9f, 1.1f)); }
                 // Sortir de l'eau en nageant contre un bord
                 if (R.Primary && (_cc.collisionFlags & CollisionFlags.Sides) != 0) _vy = 5f;
                 _knock = Vector3.MoveTowards(_knock, Vector3.zero, 6f * dt);
@@ -273,6 +276,7 @@ namespace BlockForge.Player
                 }
                 float jump = JumpSpeed * Mathf.Sqrt(Mathf.Max(0.05f, Settings.JumpPower * Settings.Gravity)) * Powers.JumpMult;
                 if (_airTime > 0.25f) PowerSystem.Instance?.OnLand(this, _landSpeed);
+                if (_airTime > 0.45f && _landSpeed > 5f) Sfx.Play("world/land", transform.position, Mathf.Clamp01(_landSpeed / 14f), Random.Range(0.9f, 1.1f));
                 _airTime = 0f; _airJumps = 0;
                 if (R.PrimaryDown && !GameMenu.AnyOpen) _vy = jump;
                 else if (Settings.AutoJump && move.sqrMagnitude > 0.5f && StepAhead(move)) _vy = Mathf.Max(jump * 0.82f, JumpSpeed * 0.82f * Mathf.Sqrt(Settings.Gravity));
