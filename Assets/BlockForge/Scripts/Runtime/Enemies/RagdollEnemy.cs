@@ -17,7 +17,7 @@ namespace BlockForge.Enemies
         public static readonly List<RagdollEnemy> All = new List<RagdollEnemy>();
         public EnemyKind Kind;
         /// <summary>Visage animé (personnages et zombies).</summary>
-        public Face Face;
+        public FaceBase Face;
         public float Health { get; private set; }
         public bool Alive => Health > 0f;
 
@@ -366,7 +366,7 @@ namespace BlockForge.Enemies
             foreach (var p in _parts)
             {
                 if (p.Joint == null || p.Detached) continue;
-                bool ok = on && Settings.Dismember;
+                bool ok = on && Settings.Dismember && !NoGore;
                 p.Joint.breakForce = ok ? p.TearForce : float.PositiveInfinity;
                 p.Joint.breakTorque = ok ? 4000f * s3 : float.PositiveInfinity;
             }
@@ -605,7 +605,7 @@ namespace BlockForge.Enemies
             if (damage <= 0f) return;
             if (part.Detached) { FX.Poof(point, _poofColor, 4); return; }
             if (part.IsHead) damage *= 1.6f;
-            FX.Hit(point, _poofColor, Mathf.Clamp((int)(damage / 3f), 4, 22));
+            if (NoGore) FX.Poof(point, _poofColor, 4); else FX.Hit(point, _poofColor, Mathf.Clamp((int)(damage / 3f), 4, 22));
             if (part.IsHead) FaceHit(point, momentum, damage);
             float s3 = _scale * _scale * _scale;
             // Le membre touché perd ses muscles un court instant (la tête part en arrière, le bras est rejeté…)
@@ -682,8 +682,9 @@ namespace BlockForge.Enemies
         /// </summary>
         public bool SlicePart(RagdollPart part, Plane world, Vector3 point, Vector3 push)
         {
-            if (part == null || part.Detached || Time.time < part.NextCut) return false;
+            if (part == null || part.Detached || Time.time < part.NextCut || NoGore) return false;
             part.NextCut = Time.time + 0.15f;
+            FreezeSkin(part);
             // Côté gardé : celui de l'articulation avec le parent (pour le bassin : celui du torse)
             Vector3 anchor = part.Joint != null ? part.transform.TransformPoint(part.Joint.anchor)
                            : (_chest != null && _chest.Joint != null ? _chest.transform.TransformPoint(_chest.Joint.anchor) : part.transform.position);
@@ -793,7 +794,8 @@ namespace BlockForge.Enemies
         }
 
         // ───────────────────────── Mode ultra gore ─────────────────────────
-        bool Bleeds => Kind != EnemyKind.Golem && Kind != EnemyKind.Dummy && !(Spec != null && Spec.Skeleton);
+        bool Bleeds => Kind != EnemyKind.Golem && Kind != EnemyKind.Dummy && !(Spec != null && (Spec.Skeleton || Spec.NoGore));
+        bool NoGore => Spec != null && Spec.NoGore;
         bool GoreOn => Settings.Gore && Bleeds;
         Color GoreTint => Kind == EnemyKind.Zombie ? new Color(0.62f, 0.56f, 0.46f) : Color.white;
         Gore.Section SectionOf(RagdollPart p) => p.IsHead ? Gore.Section.Head : (p == _chest || p == _pelvis) ? Gore.Section.Torso : Gore.Section.Limb;
@@ -944,8 +946,9 @@ namespace BlockForge.Enemies
         /// </summary>
         void FaceHit(Vector3 point, Vector3 momentum, float dmg)
         {
-            if (!Bleeds || _head == null || _head.Detached) return;
+            if (_head == null || _head.Detached) return;
             Face?.Hit(point, dmg);
+            if (!Bleeds) return;
             if (dmg < 5f) return;
             var vd = momentum.sqrMagnitude > 0.01f ? momentum.normalized : (_head.transform.position - point).normalized;
             var normal = (point - _head.transform.position).normalized;
@@ -968,6 +971,24 @@ namespace BlockForge.Enemies
             }
         }
         bool _mouthBleed;
+
+        /// <summary>Tête d'un modèle importé (maillage skinné) : figée en maillage simple pour pouvoir être découpée.</summary>
+        static void FreezeSkin(RagdollPart part)
+        {
+            foreach (var smr in part.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                var m = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+                smr.BakeMesh(m, true);
+                var go = new GameObject("ModeleTeteFige");
+                go.layer = smr.gameObject.layer;
+                go.transform.SetParent(smr.transform.parent, false);
+                go.transform.localPosition = smr.transform.localPosition; go.transform.localRotation = smr.transform.localRotation;
+                go.AddComponent<MeshFilter>().sharedMesh = m;
+                go.AddComponent<MeshRenderer>().sharedMaterials = smr.sharedMaterials;
+                smr.enabled = false;
+                Object.Destroy(smr.gameObject);
+            }
+        }
 
         void Die()
         {

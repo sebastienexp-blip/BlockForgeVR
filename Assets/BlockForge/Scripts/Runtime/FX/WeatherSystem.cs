@@ -161,8 +161,9 @@ namespace BlockForge
             var p = rig.Head.position + Vector3.up * 14f;
             _rain.transform.position = p;
             _snow.transform.position = rig.Head.position + Vector3.up * 9f;
-            var er = _rain.emission; er.rateOverTime = rain * k * 1800f * Settings.Particles;
-            var es = _snow.emission; es.rateOverTime = snow * k * 320f * Settings.Particles;
+            float inside = Voxel.WorldModel.Inside(rig.Head.position) ? 0f : 1f; // pas de pluie dans le salon
+            var er = _rain.emission; er.rateOverTime = rain * k * 1800f * Settings.Particles * inside;
+            var es = _snow.emission; es.rateOverTime = snow * k * 320f * Settings.Particles * inside;
             Sfx.SetRain(Mathf.Clamp01(rain * k) * Settings.AmbienceVolume);
 
             // Nuages qui dérivent (et disparaissent quand il fait beau)

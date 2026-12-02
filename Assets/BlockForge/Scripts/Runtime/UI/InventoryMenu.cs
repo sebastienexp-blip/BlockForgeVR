@@ -139,7 +139,7 @@ namespace BlockForge.UI
                     foreach (var b in Blocks.InCategory(Blocks.Categories[_sub])) entries.Add(new Entry(EntryType.Block, Array.IndexOf(pal, b)));
                     break;
                 case 1: for (int i = 0; i < (int)ItemKind.Count; i++) entries.Add(new Entry(EntryType.Item, i)); break;
-                case 2: for (int i = 0; i < Inventory.CharacterCount; i++) entries.Add(new Entry(EntryType.Character, i)); break;
+                case 2: for (int i = 0; i < Inventory.CharacterCount; i++) entries.Add(new Entry(EntryType.Character, i)); for (int i = 0; i < CharacterSpec.Extras.Count; i++) entries.Add(new Entry(EntryType.Character, CharacterSpec.ExtraBase + i)); break;
                 case 3:
                     for (int i = 0; i < Species.All.Count; i++)
                     {

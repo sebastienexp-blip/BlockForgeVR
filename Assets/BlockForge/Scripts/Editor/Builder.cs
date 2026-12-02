@@ -72,6 +72,7 @@ namespace BlockForge.EditorTools
             }
             PlayerSettings.colorSpace = ColorSpace.Linear;
             EnsureMaterials();
+            ExtraModels.Prepare();
             EnsureScene();
             if (android)
             {

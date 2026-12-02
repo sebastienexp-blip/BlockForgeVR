@@ -370,6 +370,19 @@ namespace BlockForge.UI
                 VRUI.Button(_content, name, new Vector2(-0.19f + cx * 0.195f, 0.25f - cy * 0.066f), new Vector2(0.185f, 0.056f), () => { Inventory.Give(new Entry(EntryType.Character, idx)); Toggle(); }, col, 0.0034f);
             }
             float y = 0.25f - Mathf.CeilToInt(total / (float)cols) * 0.066f - 0.01f;
+            // PNJ extra : modèles ajoutés, uniquement posés par le joueur
+            if (CharacterSpec.Extras.Count > 0)
+            {
+                VRUI.Label(_content, "PNJ extra (n'apparaissent que si tu les poses)", new Vector2(-0.285f, y + 0.005f), 0.003f, VRUI.TextDim);
+                y -= 0.04f;
+                for (int i = 0; i < CharacterSpec.Extras.Count; i++)
+                {
+                    int idx = CharacterSpec.ExtraBase + i;
+                    int cx = i % cols;
+                    VRUI.Button(_content, CharacterSpec.Extras[i].Name, new Vector2(-0.19f + cx * 0.195f, y - (i / cols) * 0.066f), new Vector2(0.185f, 0.056f), () => { Inventory.Give(new Entry(EntryType.Character, idx)); Toggle(); }, new Color(0.45f, 0.3f, 0.55f), 0.0034f);
+                }
+                y -= Mathf.CeilToInt(CharacterSpec.Extras.Count / (float)cols) * 0.066f + 0.01f;
+            }
             VRUI.Button(_content, "Faire revenir les villageois", new Vector2(-0.1f, y), new Vector2(0.36f, 0.05f), () => Sandbox.Instance.SpawnVillagers(), VRUI.Btn, 0.0034f);
             VRUI.Button(_content, "Éliminer les ennemis", new Vector2(0.3f, y), new Vector2(0.36f, 0.05f), () => Sandbox.Instance.KillAllEnemies(), VRUI.Danger, 0.0034f);
             VRUI.Label(_content, "Clique : le personnage va dans ta main. Vise avec la gâchette droite pour le poser au sol.\nVert = villageois, bleu = alliés, rouge = ennemis.", new Vector2(-0.285f, y - 0.06f), 0.0028f, VRUI.TextDim);

@@ -121,7 +121,8 @@ namespace BlockForge
         public void SpawnCharacterAt(int index, Vector3 feet, float yaw)
         {
             int n = CharacterSpec.All.Count;
-            if (index < n) RagdollEnemy.SpawnCharacter(CharacterSpec.All[index], feet, yaw);
+            if (index >= CharacterSpec.ExtraBase) RagdollEnemy.SpawnCharacter(CharacterSpec.Extras[Mathf.Clamp(index - CharacterSpec.ExtraBase, 0, CharacterSpec.Extras.Count - 1)], feet, yaw);
+            else if (index < n) RagdollEnemy.SpawnCharacter(CharacterSpec.All[index], feet, yaw);
             else RagdollEnemy.Spawn((EnemyKind)Mathf.Clamp(index - n, 0, 2), feet, yaw);
             FX.Poof(feet + Vector3.up, Color.white, 25);
             Sfx.Play(Sfx.Pop, feet, 0.6f, 0.9f);

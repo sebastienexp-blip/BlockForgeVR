@@ -43,6 +43,7 @@ namespace BlockForge
                     case EntryType.Block: return new Color(0.22f, 0.3f, 0.42f);
                     case EntryType.Item: return new Color(0.4f, 0.32f, 0.18f);
                     case EntryType.Character:
+                        if (Index >= CharacterSpec.ExtraBase) return new Color(0.45f, 0.3f, 0.55f);
                         if (Index < CharacterSpec.All.Count)
                         {
                             var f = CharacterSpec.All[Index].Faction;
@@ -86,6 +87,7 @@ namespace BlockForge
         public static string CharacterName(int index)
         {
             int n = CharacterSpec.All.Count;
+            if (index >= CharacterSpec.ExtraBase) return CharacterSpec.Extras[Mathf.Clamp(index - CharacterSpec.ExtraBase, 0, CharacterSpec.Extras.Count - 1)].Name;
             return index < n ? CharacterSpec.All[Mathf.Max(0, index)].Name : EnemyKinds[Mathf.Clamp(index - n, 0, 2)];
         }
         public static int CharacterCount => CharacterSpec.All.Count + EnemyKinds.Length;
@@ -227,7 +229,7 @@ namespace BlockForge
                 case EntryType.None: return true;
                 case EntryType.Block: return e.Index < Blocks.Palette.Length;
                 case EntryType.Item: return e.Index < (int)ItemKind.Count;
-                case EntryType.Character: return e.Index < CharacterCount;
+                case EntryType.Character: return e.Index < CharacterCount || (e.Index >= CharacterSpec.ExtraBase && e.Index < CharacterSpec.ExtraBase + CharacterSpec.Extras.Count);
                 case EntryType.Animal: return e.Index < Species.All.Count;
             }
             return false;

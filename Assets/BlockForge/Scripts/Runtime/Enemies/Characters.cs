@@ -26,6 +26,25 @@ namespace BlockForge.Enemies
         public float Health = 80f, Speed = 1.4f, Damage = 12f;
         public bool FollowPlayer;
         public string[] Phrases;
+        /// <summary>Modèle 3D importé (dossier Resources/Extras/&lt;Model&gt;) ; null = personnage en cubes.</summary>
+        public string Model;
+        /// <summary>Exclu du gore et du démembrement (ni découpe, ni sang, ni plaies).</summary>
+        public bool NoGore;
+        /// <summary>Modèle importé : ajoute une tenue simple (haut et short) par-dessus le corps.</summary>
+        public bool AutoClothes;
+        /// <summary>Modèle importé : ajoute des sous-vêtements (soutien-gorge et culotte) par-dessus le corps.</summary>
+        public bool Underwear;
+
+        /// <summary>Indice des « PNJ extra » dans l'inventaire (ils n'apparaissent que si le joueur les pose).</summary>
+        public const int ExtraBase = 1000;
+        /// <summary>PNJ extra : modèles ajoutés par le joueur. Jamais générés automatiquement (villages, vagues…).</summary>
+        public static readonly List<CharacterSpec> Extras = new List<CharacterSpec>
+        {
+            new CharacterSpec { Name = "Girl", Model = "Girl", NoGore = true, Faction = Faction.Villager, Shirt = new Color(0.16f, 0.17f, 0.2f), Pants = new Color(0.22f, 0.28f, 0.42f), Health = 90f, Speed = 1.35f,
+                                Phrases = new[] { "Salut !", "Tu construis quoi ?", "Il fait beau aujourd'hui.", "Fais attention aux zombies.", "J'adore cet endroit." } },
+            new CharacterSpec { Name = "Girl (sous-vêtements)", Model = "Girl", Underwear = true, Faction = Faction.Villager, Shirt = new Color(0.08f, 0.08f, 0.09f), Pants = new Color(0.08f, 0.08f, 0.09f), Health = 90f, Speed = 1.35f,
+                                Phrases = new[] { "Salut !", "Tu construis quoi ?", "Il fait beau aujourd'hui.", "Fais attention aux zombies.", "J'adore cet endroit." } },
+        };
 
         static Color C(float r, float g, float b) => new Color(r, g, b);
         static readonly string[] VillagerLines = { "Bonjour, voyageur !", "Belle journée, hein ?", "Attention aux zombies la nuit !", "Bienvenue au village !", "Tu as vu mes moutons ?", "Hmm…", "Prends garde à toi." };
@@ -81,6 +100,7 @@ namespace BlockForge.Enemies
         // ───────────────────────── Fabrication ─────────────────────────
         public static RagdollEnemy SpawnCharacter(CharacterSpec spec, Vector3 feet, float yaw, Vector3? home = null)
         {
+            if (spec.Model != null) { var m = SpawnModel(spec, feet, yaw, home); if (m != null) return m; }
             var root = new GameObject(spec.Name);
             var e = root.AddComponent<RagdollEnemy>();
             e.Kind = EnemyKind.Human;

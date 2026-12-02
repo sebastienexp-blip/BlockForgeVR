@@ -20,21 +20,26 @@ namespace BlockForge
             public readonly List<Vector3> P = new List<Vector3>();
             public readonly List<Vector3> N = new List<Vector3>();
             public readonly List<Vector2> UV = new List<Vector2>();
-            public readonly List<int> Skin = new List<int>(), Cap = new List<int>();
+            // Un sous-maillage par matériau d'origine, puis la tranche (dernier sous-maillage)
+            public readonly List<List<int>> Subs = new List<List<int>>();
+            public readonly List<int> Cap = new List<int>();
+            public int Sub;
+            public List<int> Skin { get { while (Subs.Count <= Sub) Subs.Add(new List<int>()); return Subs[Sub]; } }
             public void Tri(V a, V b, V c)
             {
                 int i = P.Count;
                 P.Add(a.p); N.Add(a.n); UV.Add(a.uv);
                 P.Add(b.p); N.Add(b.n); UV.Add(b.uv);
                 P.Add(c.p); N.Add(c.n); UV.Add(c.uv);
-                Skin.Add(i); Skin.Add(i + 1); Skin.Add(i + 2);
+                var s = Skin; s.Add(i); s.Add(i + 1); s.Add(i + 2);
             }
-            public Mesh Build()
+            public Mesh Build(int subCount)
             {
-                var m = new Mesh { name = "Morceau" };
+                var m = new Mesh { name = "Morceau", indexFormat = P.Count > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 };
                 m.SetVertices(P); m.SetNormals(N); m.SetUVs(0, UV);
-                m.subMeshCount = 2;
-                m.SetTriangles(Skin, 0); m.SetTriangles(Cap, 1);
+                m.subMeshCount = subCount + 1;
+                for (int s = 0; s < subCount; s++) m.SetTriangles(s < Subs.Count ? Subs[s] : new List<int>(), s);
+                m.SetTriangles(Cap, subCount);
                 m.RecalculateBounds();
                 return m;
             }
@@ -61,6 +66,7 @@ namespace BlockForge
             var cut = new List<Vector3>();
             for (int sm = 0; sm < mesh.subMeshCount; sm++)
             {
+                A.Sub = B.Sub = sm;
                 var tris = mesh.GetTriangles(sm);
                 for (int t = 0; t < tris.Length; t += 3)
                 {
@@ -73,8 +79,8 @@ namespace BlockForge
             }
             if (cut.Count < 3) return false;
             Cap(cut, plane, A, B);
-            above = A.Build();
-            below = B.Build();
+            above = A.Build(mesh.subMeshCount);
+            below = B.Build(mesh.subMeshCount);
             return A.P.Count >= 3 && B.P.Count >= 3;
         }
 
@@ -205,11 +211,12 @@ namespace BlockForge
                     go.transform.SetPositionAndRotation(t.position, t.rotation);
                     go.transform.localScale = t.lossyScale;
                     go.transform.SetParent(freeRoot, true);
+                    var newMats = WithCap(mr.sharedMaterials, mf.sharedMesh.subMeshCount, capM, ref keepM, ref freeM);
                     go.AddComponent<MeshFilter>().sharedMesh = freeM;
                     var r2 = go.AddComponent<MeshRenderer>();
-                    r2.sharedMaterials = new[] { mat, capM };
+                    r2.sharedMaterials = newMats;
                     mf.sharedMesh = keepM;
-                    mr.sharedMaterials = new[] { mat, capM };
+                    mr.sharedMaterials = newMats;
                     keptVol += Volume(keepM, t); freeVol += Volume(freeM, go.transform);
                     keptPieces?.Add(mf); freePieces?.Add(go.GetComponent<MeshFilter>());
                 }
@@ -228,6 +235,36 @@ namespace BlockForge
                     else { keptVol += Volume(mf.sharedMesh, t); keptPieces?.Add(mf); }
                 }
             }
+        }
+
+        /// <summary>
+        /// Matériaux après une coupe : ceux d'origine (un par sous-maillage) + la tranche. Si le dernier matériau
+        /// était déjà la même tranche (morceau recoupé), les deux sous-maillages de tranche sont fusionnés.
+        /// </summary>
+        static Material[] WithCap(Material[] mats, int subCount, Material cap, ref Mesh keep, ref Mesh free)
+        {
+            var list = new List<Material>();
+            for (int i = 0; i < subCount; i++) list.Add(i < mats.Length ? mats[i] : (mats.Length > 0 ? mats[mats.Length - 1] : cap));
+            if (subCount > 0 && list[subCount - 1] == cap)
+            {
+                keep = MergeLast(keep); free = MergeLast(free);
+                return list.ToArray();
+            }
+            list.Add(cap);
+            return list.ToArray();
+        }
+
+        static Mesh MergeLast(Mesh m)
+        {
+            int n = m.subMeshCount;
+            if (n < 2) return m;
+            var a = new List<int>(m.GetTriangles(n - 2)); a.AddRange(m.GetTriangles(n - 1));
+            var keepTris = new List<int[]>();
+            for (int s = 0; s < n - 2; s++) keepTris.Add(m.GetTriangles(s));
+            m.subMeshCount = n - 1;
+            for (int s = 0; s < n - 2; s++) m.SetTriangles(keepTris[s], s);
+            m.SetTriangles(a, n - 2);
+            return m;
         }
 
         /// <summary>Donne des collisions convexes aux morceaux assez gros d'un objet libre.</summary>

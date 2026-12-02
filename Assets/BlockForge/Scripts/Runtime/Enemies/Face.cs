@@ -5,13 +5,29 @@ namespace BlockForge.Enemies
 {
     public enum Expression { Neutral, Happy, Angry, Pain, Fear, Dead, Hungry }
 
+    /// <summary>Visage commun : celui en cubes (Face) ou celui d'un modèle importé avec os du visage (RigFace).</summary>
+    public abstract class FaceBase : MonoBehaviour
+    {
+        public abstract void SetBase(Expression e);
+        public abstract void Show(Expression e, float seconds);
+        public abstract void Talk(float seconds);
+        public abstract void Chew(float seconds);
+        public abstract void Hit(Vector3 worldPoint, float dmg);
+        public abstract bool IsNose(Vector3 worldPoint);
+        public abstract bool IsMouth(Vector3 worldPoint);
+        public abstract Vector3 NosePoint { get; }
+        public abstract Vector3 MouthPoint { get; }
+        public abstract Vector3 Forward { get; }
+        public abstract void Kill();
+    }
+
     /// <summary>
     /// Visage animé des PNJ : yeux (blanc, iris, pupille, reflet, paupières qui clignent), sourcils, nez avec narines,
     /// bouche avec lèvres, dents et intérieur, oreilles. Expressions (neutre, joie, colère, douleur, peur, mort,
     /// faim du zombie), regard qui suit le joueur, bouche qui parle et qui mâche, œil au beurre noir qui gonfle.
     /// Construit dans le repère de la tête (cube de 0,34 ; face avant à z = 0,17).
     /// </summary>
-    public sealed class Face : MonoBehaviour
+    public sealed class Face : FaceBase
     {
         static Mesh _cube;
         Transform _head;
@@ -121,13 +137,13 @@ namespace BlockForge.Enemies
         }
 
         // ───────────────────────── Commandes ─────────────────────────
-        public void SetBase(Expression e) { if (!_frozen) _base = e; }
-        public void Show(Expression e, float seconds) { if (_frozen) return; _expr = e; _exprUntil = Time.time + seconds; }
-        public void Talk(float seconds) { _talkUntil = Time.time + seconds; }
-        public void Chew(float seconds) { _chewUntil = Time.time + seconds; }
+        public override void SetBase(Expression e) { if (!_frozen) _base = e; }
+        public override void Show(Expression e, float seconds) { if (_frozen) return; _expr = e; _exprUntil = Time.time + seconds; }
+        public override void Talk(float seconds) { _talkUntil = Time.time + seconds; }
+        public override void Chew(float seconds) { _chewUntil = Time.time + seconds; }
 
         /// <summary>Coup reçu au visage : grimace de douleur ; un coup sur l'œil le fait gonfler (œil au beurre noir).</summary>
-        public void Hit(Vector3 worldPoint, float dmg)
+        public override void Hit(Vector3 worldPoint, float dmg)
         {
             if (_frozen) return;
             Show(Expression.Pain, Mathf.Clamp(0.4f + dmg / 30f, 0.5f, 2f));
@@ -141,14 +157,14 @@ namespace BlockForge.Enemies
         }
 
         /// <summary>Zone du visage touchée (repère du visage).</summary>
-        public bool IsNose(Vector3 worldPoint) { var p = transform.InverseTransformPoint(worldPoint); return Mathf.Abs(p.x) < 0.055f && p.y > -0.07f && p.y < 0.03f && p.z > 0.12f; }
-        public bool IsMouth(Vector3 worldPoint) { var p = transform.InverseTransformPoint(worldPoint); return Mathf.Abs(p.x) < 0.07f && p.y > -0.13f && p.y <= -0.07f && p.z > 0.12f; }
-        public Vector3 NosePoint => transform.TransformPoint(new Vector3(0, -0.05f, 0.2f));
-        public Vector3 MouthPoint => transform.TransformPoint(new Vector3(0, -0.1f, 0.18f));
-        public Vector3 Forward => transform.forward;
+        public override bool IsNose(Vector3 worldPoint) { var p = transform.InverseTransformPoint(worldPoint); return Mathf.Abs(p.x) < 0.055f && p.y > -0.07f && p.y < 0.03f && p.z > 0.12f; }
+        public override bool IsMouth(Vector3 worldPoint) { var p = transform.InverseTransformPoint(worldPoint); return Mathf.Abs(p.x) < 0.07f && p.y > -0.13f && p.y <= -0.07f && p.z > 0.12f; }
+        public override Vector3 NosePoint => transform.TransformPoint(new Vector3(0, -0.05f, 0.2f));
+        public override Vector3 MouthPoint => transform.TransformPoint(new Vector3(0, -0.1f, 0.18f));
+        public override Vector3 Forward => transform.forward;
 
         /// <summary>Mort : yeux mi-clos et fixes, mâchoire qui tombe. Le visage ne bouge plus.</summary>
-        public void Kill()
+        public override void Kill()
         {
             if (_frozen) return;
             _expr = _base = Expression.Dead;

@@ -1,0 +1,149 @@
+using System.Collections.Generic;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+
+namespace BlockForge.EditorTools
+{
+    /// <summary>
+    /// Prépare les modèles 3D ajoutés (PNJ extra, mondes importés) : import lisible par le code, textures
+    /// (cartes normales, compression, taille), et matériaux URP créés à partir des textures nommées
+    /// « &lt;Matériau&gt;_Albedo / _Normal / _MS ». Appelé à chaque configuration du projet (CI).
+    /// </summary>
+    public static class ExtraModels
+    {
+        static readonly string[] Roots = { "Assets/BlockForge/Extras/Resources/Extras", "Assets/BlockForge/Extras/Resources/Worlds" };
+
+        public static void Prepare()
+        {
+            foreach (var root in Roots)
+            {
+                if (!Directory.Exists(root)) continue;
+                foreach (var folder in Directory.GetDirectories(root)) PrepareFolder(folder.Replace('\\', '/'));
+            }
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+        }
+
+        static void PrepareFolder(string folder)
+        {
+            // Textures
+            foreach (var png in Directory.GetFiles(folder, "*.*", SearchOption.AllDirectories))
+            {
+                var p = png.Replace('\\', '/');
+                var ext = Path.GetExtension(p).ToLowerInvariant();
+                if (ext != ".png" && ext != ".jpg" && ext != ".jpeg" && ext != ".tga") continue;
+                var ti = AssetImporter.GetAtPath(p) as TextureImporter;
+                if (ti == null) continue;
+                string n = Path.GetFileNameWithoutExtension(p).ToLowerInvariant();
+                bool normal = n.Contains("_normal") || n.EndsWith("_n") || n.Contains("normal");
+                bool data = n.EndsWith("_ms") || n.Contains("metallic") || n.Contains("rough") || n.Contains("_ao");
+                ti.textureType = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
+                ti.sRGBTexture = !normal && !data;
+                ti.alphaIsTransparency = !normal && !data;
+                ti.mipmapEnabled = true;
+                // Personnages : pleine résolution (4K) ; mondes : 2K
+                ti.maxTextureSize = folder.Contains("/Extras/Extras/") ? 4096 : 2048;
+                ti.textureCompression = TextureImporterCompression.Compressed;
+                ti.SaveAndReimport();
+            }
+            // Modèles
+            foreach (var f in Directory.GetFiles(folder, "*.fbx", SearchOption.AllDirectories))
+            {
+                var p = f.Replace('\\', '/');
+                var mi = AssetImporter.GetAtPath(p) as ModelImporter;
+                if (mi == null) continue;
+                mi.isReadable = true;
+                mi.importAnimation = false;
+                mi.importBlendShapes = false;
+                mi.importCameras = false; mi.importLights = false;
+                mi.optimizeGameObjects = false;
+                mi.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
+                mi.materialLocation = ModelImporterMaterialLocation.InPrefab;
+                mi.animationType = HasSkin(p) ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.None;
+                mi.SaveAndReimport();
+                MakeMaterials(p, folder);
+            }
+        }
+
+        static bool HasSkin(string path)
+        {
+            var go = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            return go != null && go.GetComponentInChildren<SkinnedMeshRenderer>(true) != null;
+        }
+
+        static string Clean(string matName)
+        {
+            var n = matName.Replace(" (Instance)", "");
+            int i = n.IndexOf('.'); if (i > 0) n = n.Substring(0, i);
+            return n;
+        }
+
+        static Texture2D Tex(string folder, string mat, params string[] kinds)
+        {
+            foreach (var k in kinds)
+                foreach (var ext in new[] { ".png", ".jpg", ".jpeg", ".tga" })
+                {
+                    var t = AssetDatabase.LoadAssetAtPath<Texture2D>(folder + "/" + mat + "_" + k + ext);
+                    if (t != null) return t;
+                }
+            return null;
+        }
+
+        static void MakeMaterials(string fbx, string folder)
+        {
+            var go = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
+            if (go == null) return;
+            string matDir = folder + "/Materials";
+            if (!AssetDatabase.IsValidFolder(matDir)) AssetDatabase.CreateFolder(folder, "Materials");
+            var lit = Shader.Find("Universal Render Pipeline/Lit");
+            var done = new HashSet<string>();
+            foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+                foreach (var src in r.sharedMaterials)
+                {
+                    if (src == null) continue;
+                    string name = Clean(src.name);
+                    if (!done.Add(name)) continue;
+                    string path = matDir + "/" + name + ".mat";
+                    var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+                    bool fresh = m == null;
+                    if (fresh) m = new Material(lit);
+                    string texName = name.StartsWith("GP_Torso") ? "Torso" : name;
+                    var albedo = Tex(folder, texName, "Albedo", "BaseColor", "Diffuse", "Color");
+                    var normal = Tex(folder, texName, "Normal");
+                    var ms = Tex(folder, texName, "MS", "MetallicSmoothness");
+                    Color baseC = src.HasProperty("_Color") ? src.color : Color.white;
+                    if (albedo == null && src.mainTexture is Texture2D embedded) albedo = embedded;
+                    m.SetColor("_BaseColor", albedo != null ? Color.white : baseC);
+                    if (albedo != null) { m.SetTexture("_BaseMap", albedo); m.mainTexture = albedo; }
+                    if (normal != null) { m.SetTexture("_BumpMap", normal); m.EnableKeyword("_NORMALMAP"); }
+                    if (ms != null) { m.SetTexture("_MetallicGlossMap", ms); m.EnableKeyword("_METALLICSPECGLOSSMAP"); m.SetFloat("_Smoothness", 0.6f); }
+                    else m.SetFloat("_Smoothness", 0.3f);
+                    string low = name.ToLowerInvariant();
+                    // Cheveux, cils, iris, pupilles : découpe par l'alpha, double face
+                    if (low.Contains("hair") || low.Contains("lash") || low.Contains("iris") || low.Contains("pupil") || low.Contains("brow") || low.Contains("leaf") || low.Contains("plant"))
+                    {
+                        m.SetFloat("_AlphaClip", 1f); m.SetFloat("_Cutoff", 0.4f); m.EnableKeyword("_ALPHATEST_ON");
+                        m.SetFloat("_Cull", 0f);
+                        m.renderQueue = 2450;
+                    }
+                    // Verre, vitres, miroir : transparent ; lampe : émissive
+                    if (low.Contains("kaca") || low.Contains("glass") || low.Contains("gelas") || low.Contains("window") || low.Contains("verre"))
+                    {
+                        m.SetFloat("_Surface", 1f); m.SetFloat("_Blend", 0f);
+                        m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha); m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                        m.SetFloat("_ZWrite", 0f); m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                        m.SetColor("_BaseColor", new Color(0.85f, 0.92f, 0.95f, 0.18f)); m.SetFloat("_Smoothness", 0.95f);
+                        m.renderQueue = 3000; m.SetOverrideTag("RenderType", "Transparent");
+                    }
+                    if (low.Contains("cermin") || low.Contains("mirror") || low.Contains("aluminium") || low.Contains("metal"))
+                    { m.SetFloat("_Metallic", low.Contains("alu") || low.Contains("metal") ? 0.9f : 1f); m.SetFloat("_Smoothness", 0.9f); }
+                    if (low.Contains("emmision") || low.Contains("emission") || low.Contains("lamp"))
+                    { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", new Color(1f, 0.92f, 0.78f) * 1.6f); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
+                    if (low.Contains("tv") || low.Contains("kerangka") || low.Contains("pictureborder")) m.SetFloat("_Smoothness", 0.75f);
+                    if (low.Contains("netflix") || low.Contains("screen")) { m.EnableKeyword("_EMISSION"); m.SetTexture("_EmissionMap", albedo); m.SetColor("_EmissionColor", Color.white * 0.8f); }
+                    if (fresh) AssetDatabase.CreateAsset(m, path); else EditorUtility.SetDirty(m);
+                }
+        }
+    }
+}
