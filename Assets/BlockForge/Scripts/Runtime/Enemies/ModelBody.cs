@@ -15,7 +15,7 @@ namespace BlockForge.Enemies
     {
         enum P { Pelvis, Chest, Head, UArmL, LArmL, UArmR, LArmR, ULegL, LLegL, ULegR, LLegR, Count }
 
-        static readonly string[] Hidden = { "eyemoisture", "eyesocket" };
+        static readonly string[] Hidden = { "eyemoisture", "eyesocket", "occlusion", "tearline", "wet_eye" };
 
         static string Clean(string matName)
         {
@@ -28,8 +28,16 @@ namespace BlockForge.Enemies
         public static RagdollEnemy SpawnModel(CharacterSpec spec, Vector3 feet, float yaw, Vector3? home)
         {
             var prefab = Resources.Load<GameObject>("Extras/" + spec.Model + "/" + spec.Model);
-            if (prefab == null) { Debug.LogWarning("[BlockForge] Modèle introuvable : " + spec.Model); return null; }
-            var inst = Object.Instantiate(prefab);
+            GameObject inst;
+            if (prefab != null) inst = Object.Instantiate(prefab);
+            else
+            {
+                // Modèle en plusieurs fichiers (corps, cheveux, yeux… en OBJ) : on les assemble
+                var all = Resources.LoadAll<GameObject>("Extras/" + spec.Model);
+                if (all == null || all.Length == 0) { Debug.LogWarning("[BlockForge] Modèle introuvable : " + spec.Model); return null; }
+                inst = new GameObject();
+                foreach (var p in all) { var c = Object.Instantiate(p, inst.transform); c.name = p.name; }
+            }
             inst.name = spec.Model + " (source)";
             try { return BuildFromModel(spec, inst, feet, yaw, home); }
             catch (System.Exception ex) { Debug.LogException(ex); if (inst != null) Object.Destroy(inst); return null; }
@@ -67,8 +75,24 @@ namespace BlockForge.Enemies
             foreach (var an in inst.GetComponentsInChildren<Animator>(true)) Object.Destroy(an);
             var R = inst.transform;
             R.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
-            var smrs = inst.GetComponentsInChildren<SkinnedMeshRenderer>(true);
-            if (smrs.Length == 0) throw new System.Exception("Pas de maillage avec squelette");
+            // Tenue choisie (modèles livrés avec plusieurs vêtements / coiffures superposés)
+            if (spec.Keep != null)
+                foreach (var r in inst.GetComponentsInChildren<Renderer>(true))
+                {
+                    var rn = r.name.ToLowerInvariant(); bool keep = false;
+                    foreach (var k in spec.Keep) if (rn.Contains(k.ToLowerInvariant())) keep = true;
+                    if (!keep) { r.enabled = false; r.gameObject.SetActive(false); }
+                }
+            var smrs = System.Array.FindAll(inst.GetComponentsInChildren<SkinnedMeshRenderer>(false), s => s.enabled);
+            // Pas de squelette : on en fabrique un (pose en T ou en A) et on calcule les poids de la peau
+            if (smrs.Length == 0) smrs = AutoRig(inst);
+            if (smrs.Length == 0) throw new System.Exception("Pas de maillage utilisable");
+            // Matériaux des objets non skinnés (lunettes, yeux… attachés à un os)
+            foreach (var mr in inst.GetComponentsInChildren<MeshRenderer>(false))
+            {
+                var nm = new List<string>(); foreach (var mm in mr.sharedMaterials) nm.Add(mm != null ? Clean(mm.name) : "Peau");
+                mr.sharedMaterials = Materials(spec.Model, nm);
+            }
 
             Transform Find1(System.Func<string, bool> pr) { var l = Bones(R, pr); l.RemoveAll(t => l.Exists(o => o != t && t.IsChildOf(o))); return l.Count > 0 ? l[0] : null; }
             Pair(Bones(R, n => n.Contains("thigh") || n.Contains("upleg") || n.Contains("upperleg")), out var thL, out var thR);
@@ -97,7 +121,7 @@ namespace BlockForge.Enemies
             // Taille : ramène le modèle à une taille humaine (unités du fichier parfois en cm)
             var b0 = WorldBounds(smrs);
             float h0 = b0.size.y;
-            float scale = h0 > 0.01f ? Mathf.Clamp(h0, 1.45f, 2.05f) / h0 : 1f;
+            float scale = h0 > 0.01f ? (h0 > 3f || h0 < 0.6f ? 1.7f : Mathf.Clamp(h0, 1.45f, 2.05f)) / h0 : 1f;
             R.localScale *= scale;
             // Pose « bras le long du corps » (légèrement écartés) et jambes droites
             Aim(uaL, faL, Quaternion.Euler(0, 0, -7f) * Vector3.down);
@@ -329,6 +353,122 @@ namespace BlockForge.Enemies
             c.bones = smr.bones; c.rootBone = smr.rootBone; c.sharedMesh = m;
             c.sharedMaterials = new[] { Mats.Lit(topC, 0.25f), Mats.Lit(bottomC, 0.25f) };
             return c;
+        }
+
+        static bool DefaultMat(string n)
+        {
+            var l = n.ToLowerInvariant();
+            return l.StartsWith("default") || l == "no name" || l == "none" || l.StartsWith("lambert1") || l.StartsWith("initialshading");
+        }
+
+        /// <summary>
+        /// Squelette automatique pour un modèle sans os (pose en T ou en A) : articulations placées d'après les
+        /// proportions humaines et la forme du maillage, poids de peau calculés selon la distance aux os
+        /// (mélange doux aux articulations). Chaque objet (corps, maillot, cheveux, yeux…) devient un maillage skinné.
+        /// </summary>
+        static SkinnedMeshRenderer[] AutoRig(GameObject inst)
+        {
+            var R = inst.transform;
+            var mfs = new List<MeshFilter>();
+            foreach (var mf in inst.GetComponentsInChildren<MeshFilter>(false)) if (mf.sharedMesh != null && mf.sharedMesh.isReadable && mf.GetComponent<MeshRenderer>() != null && mf.GetComponent<MeshRenderer>().enabled) mfs.Add(mf);
+            if (mfs.Count == 0) return new SkinnedMeshRenderer[0];
+            // Nuage de points du corps (le plus gros maillage) et boîte englobante de tout
+            MeshFilter body = mfs[0];
+            foreach (var mf in mfs) if (mf.sharedMesh.vertexCount > body.sharedMesh.vertexCount) body = mf;
+            var bodyV = new List<Vector3>();
+            foreach (var v in body.sharedMesh.vertices) bodyV.Add(body.transform.TransformPoint(v));
+            var bb = new Bounds(bodyV[0], Vector3.zero); foreach (var v in bodyV) bb.Encapsulate(v);
+            float H = bb.size.y, g = bb.min.y, cx = bb.center.x;
+            Vector3 J(float x, float yFrac) { float y = g + yFrac * H; float sz = 0f; int n = 0; foreach (var v in bodyV) if (Mathf.Abs(v.y - y) < 0.02f * H && Mathf.Abs(v.x - x) < 0.05f * H) { sz += v.z; n++; } return new Vector3(x, y, n > 0 ? sz / n : bb.center.z); }
+            // Bras : bouts des doigts = points les plus écartés de chaque côté (au-dessus de la taille)
+            Vector3 tipL = bb.center, tipR = bb.center; float mnx = float.MaxValue, mxx = float.MinValue;
+            foreach (var v in bodyV) { if (v.y < g + 0.45f * H) continue; if (v.x < mnx) { mnx = v.x; tipL = v; } if (v.x > mxx) { mxx = v.x; tipR = v; } }
+            var shL = J(cx - 0.105f * H, 0.815f); var shR = J(cx + 0.105f * H, 0.815f);
+            Vector3 dL = (tipL - shL).normalized, dR = (tipR - shR).normalized;
+            if ((tipL - shL).magnitude < 0.2f * H) dL = Vector3.down; if ((tipR - shR).magnitude < 0.2f * H) dR = Vector3.down;
+            Vector3 elL = shL + dL * 0.186f * H, wrL = elL + dL * 0.146f * H, elR = shR + dR * 0.186f * H, wrR = elR + dR * 0.146f * H;
+            // Jambes : milieu des pieds de chaque côté
+            float fl = 0f, fr = 0f; int nl = 0, nr = 0; float fzl = 0f, fzr = 0f; float azl = 0f, azr = 0f; int al = 0, ar = 0;
+            foreach (var v in bodyV)
+            {
+                if (v.y < g + 0.04f * H) { if (v.x < cx) { fl += v.x; fzl += v.z; nl++; } else { fr += v.x; fzr += v.z; nr++; } }
+                else if (v.y < g + 0.09f * H) { if (v.x < cx) { azl += v.z; al++; } else { azr += v.z; ar++; } }
+            }
+            float footL = nl > 0 ? fl / nl : cx - 0.09f * H, footR = nr > 0 ? fr / nr : cx + 0.09f * H;
+            // Devant = côté où les pieds dépassent des chevilles
+            float front = ((nl > 0 && al > 0 ? fzl / nl - azl / al : 0f) + (nr > 0 && ar > 0 ? fzr / nr - azr / ar : 0f)) >= 0f ? 1f : -1f;
+            var hipL = J(cx - 0.095f * H, 0.52f); var hipR = J(cx + 0.095f * H, 0.52f);
+            var knL = J(Mathf.Lerp(hipL.x, footL, 0.6f), 0.285f); var knR = J(Mathf.Lerp(hipR.x, footR, 0.6f), 0.285f);
+            var anL = J(footL, 0.05f); var anR = J(footR, 0.05f);
+            var toL = anL + new Vector3(0f, -0.03f * H, front * 0.1f * H); var toR = anR + new Vector3(0f, -0.03f * H, front * 0.1f * H);
+            var hips = J(cx, 0.53f); var spine = J(cx, 0.62f); var chest = J(cx, 0.72f); var neck = J(cx, 0.835f); var head = J(cx, 0.875f);
+            var top = new Vector3(cx, bb.max.y, head.z);
+
+            // Os (rotation neutre) et hiérarchie
+            var bones = new List<Transform>(); var segA = new List<Vector3>(); var segB = new List<Vector3>(); var side = new List<int>();
+            Transform B(string name, Vector3 pos, Transform parent, Vector3 end, int sd)
+            {
+                var t = new GameObject(name).transform;
+                t.SetParent(parent != null ? parent : R, true); t.position = pos; t.rotation = Quaternion.identity;
+                bones.Add(t); segA.Add(pos); segB.Add(end); side.Add(sd);
+                return t;
+            }
+            var tHips = B("hips", hips, null, spine, 0);
+            var tSpine = B("spine", spine, tHips, chest, 0);
+            var tChest = B("chest", chest, tSpine, neck, 0);
+            var tNeck = B("neck", neck, tChest, head, 0);
+            var tHead = B("head", head, tNeck, top, 0);
+            var tUaL = B("upperarm.l", shL, tChest, elL, -1); var tFaL = B("forearm.l", elL, tUaL, wrL, -1); B("hand.l", wrL, tFaL, tipL, -1);
+            var tUaR = B("upperarm.r", shR, tChest, elR, 1); var tFaR = B("forearm.r", elR, tUaR, wrR, 1); B("hand.r", wrR, tFaR, tipR, 1);
+            var tThL = B("thigh.l", hipL, tHips, knL, -1); var tShL = B("shin.l", knL, tThL, anL, -1); var tFtL = B("foot.l", anL, tShL, toL, -1); B("toes.l", toL, tFtL, toL + (toL - anL) * 0.3f, -1);
+            var tThR = B("thigh.r", hipR, tHips, knR, 1); var tShR = B("shin.r", knR, tThR, anR, 1); var tFtR = B("foot.r", anR, tShR, toR, 1); B("toes.r", toR, tFtR, toR + (toR - anR) * 0.3f, 1);
+            int limbStart = 5; // os des bras / jambes : seulement leur côté du corps
+
+            var result = new List<SkinnedMeshRenderer>();
+            foreach (var mf in mfs)
+            {
+                var src = mf.sharedMesh;
+                var mesh = Object.Instantiate(src);
+                mesh.name = src.name + " (skin)";
+                var verts = src.vertices;
+                var bw = new BoneWeight[verts.Length];
+                for (int i = 0; i < verts.Length; i++)
+                {
+                    var p = mf.transform.TransformPoint(verts[i]);
+                    int b1 = 0, b2 = 0; float d1 = float.MaxValue, d2 = float.MaxValue;
+                    for (int b = 0; b < bones.Count; b++)
+                    {
+                        if (b >= limbStart && Mathf.Abs(p.x - cx) > 0.02f * H && Mathf.Sign(p.x - cx) != side[b]) continue;
+                        var ab = segB[b] - segA[b];
+                        float tt = ab.sqrMagnitude > 1e-8f ? Mathf.Clamp01(Vector3.Dot(p - segA[b], ab) / ab.sqrMagnitude) : 0f;
+                        float d = (p - (segA[b] + ab * tt)).magnitude;
+                        if (d < d1) { d2 = d1; b2 = b1; d1 = d; b1 = b; } else if (d < d2) { d2 = d; b2 = b; }
+                    }
+                    float w1 = 1f / Mathf.Pow(d1 + 0.004f * H, 4f), w2 = d2 < d1 * 1.8f ? 1f / Mathf.Pow(d2 + 0.004f * H, 4f) : 0f;
+                    float s = w1 + w2;
+                    bw[i] = new BoneWeight { boneIndex0 = b1, weight0 = w1 / s, boneIndex1 = b2, weight1 = w2 / s };
+                }
+                mesh.boneWeights = bw;
+                var binds = new Matrix4x4[bones.Count];
+                var go = new GameObject(mf.name);
+                go.transform.SetParent(R, false);
+                go.transform.SetPositionAndRotation(mf.transform.position, mf.transform.rotation);
+                go.transform.localScale = mf.transform.lossyScale;
+                for (int b = 0; b < bones.Count; b++) binds[b] = bones[b].worldToLocalMatrix * go.transform.localToWorldMatrix;
+                mesh.bindposes = binds;
+                var smr = go.AddComponent<SkinnedMeshRenderer>();
+                smr.bones = bones.ToArray(); smr.rootBone = tHips; smr.sharedMesh = mesh;
+                // Matériau sans nom (OBJ sans .mtl) : on prend le nom du fichier
+                var mats = mf.GetComponent<MeshRenderer>().sharedMaterials;
+                var fileName = mf.transform;
+                while (fileName.parent != null && fileName.parent != R) fileName = fileName.parent;
+                for (int k = 0; k < mats.Length; k++)
+                    if (mats[k] == null || DefaultMat(mats[k].name)) mats[k] = new Material(mats[k] != null ? mats[k] : Mats.Lit(Color.white)) { name = fileName.name };
+                smr.sharedMaterials = mats;
+                mf.gameObject.SetActive(false);
+                result.Add(smr);
+            }
+            return result.ToArray();
         }
 
         static void Aim(Transform bone, Transform child, Vector3 dir)

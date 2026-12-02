@@ -18,6 +18,37 @@ namespace BlockForge.Enemies
         readonly float[] _swell = new float[2];
         Vector2 _gaze, _gazeT;
         bool _frozen;
+        // Formes (blendshapes) du visage, pour les modèles dont les paupières / la bouche ne sont pas des os
+        struct Shape { public SkinnedMeshRenderer R; public int I; }
+        readonly System.Collections.Generic.List<Shape> _blinkL = new System.Collections.Generic.List<Shape>(), _blinkR = new System.Collections.Generic.List<Shape>(),
+            _jawS = new System.Collections.Generic.List<Shape>(), _smileS = new System.Collections.Generic.List<Shape>();
+
+        void FindShapes(Transform root)
+        {
+            foreach (var r in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                var m = r.sharedMesh;
+                if (m == null) continue;
+                for (int i = 0; i < m.blendShapeCount; i++)
+                {
+                    var n = m.GetBlendShapeName(i).ToLowerInvariant();
+                    var s = new Shape { R = r, I = i };
+                    if (n.Contains("blink") || (n.Contains("eye") && n.Contains("close")))
+                    {
+                        if (n.Contains("_r") || n.EndsWith("r") || n.Contains("right")) _blinkR.Add(s);
+                        else if (n.Contains("_l") || n.EndsWith("l") || n.Contains("left")) _blinkL.Add(s);
+                        else { _blinkL.Add(s); _blinkR.Add(s); }
+                    }
+                    else if (n.Contains("jaw_open") || n.Contains("mouth_open") || n.Contains("open_mouth") || n == "jawopen") _jawS.Add(s);
+                    else if (n.Contains("smile")) _smileS.Add(s);
+                }
+            }
+        }
+
+        static void SetShapes(System.Collections.Generic.List<Shape> l, float w)
+        {
+            foreach (var s in l) if (s.R != null) s.R.SetBlendShapeWeight(s.I, Mathf.Clamp(w, 0f, 1f) * 100f);
+        }
 
         /// <summary>Os animé : rotation et position de repos, axes de la tête exprimés dans son repère.</summary>
         sealed class Bone
@@ -66,6 +97,7 @@ namespace BlockForge.Enemies
             f._browL = B(headPart, faceRoot, n => n.Contains("eyebrow_full") && L(n));
             f._browR = B(headPart, faceRoot, n => n.Contains("eyebrow_full") && Rt(n));
             f._nextBlink = Time.time + Random.Range(1f, 4f);
+            f.FindShapes(headPart.parent != null ? headPart.parent : headPart);
             return f;
         }
 
@@ -158,6 +190,12 @@ namespace BlockForge.Enemies
             float clL = Mathf.Clamp(cl + _swell[0] * 0.6f, -0.15f, 1f), clR = Mathf.Clamp(cl + _swell[1] * 0.6f, -0.15f, 1f);
             _lidTL?.Set(clL * 30f, 0f, Vector3.zero); _lidTR?.Set(clR * 30f, 0f, Vector3.zero);
             _lidBL?.Set(-clL * 10f, 0f, Vector3.zero); _lidBR?.Set(-clR * 10f, 0f, Vector3.zero);
+            if (_blinkL.Count + _blinkR.Count + _jawS.Count + _smileS.Count > 0)
+            {
+                SetShapes(_blinkL, clL); SetShapes(_blinkR, clR);
+                SetShapes(_jawS, _open * 1.2f);
+                SetShapes(_smileS, _smile);
+            }
             // Yeux : regardent le joueur
             float yaw = _gaze.x * 22f, pitch = -_gaze.y * 14f;
             if (e == Expression.Dead) { yaw = 0f; pitch = 6f; }

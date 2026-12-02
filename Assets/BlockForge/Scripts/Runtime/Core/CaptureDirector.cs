@@ -455,11 +455,14 @@ namespace BlockForge
             var s24 = Vector3.Cross(Vector3.up, f24);
             var g1 = rig.transform.position + f24 * 1.6f - s24 * 0.5f;
             var g2 = rig.transform.position + f24 * 1.6f + s24 * 0.5f;
-            Sandbox.Instance.SpawnCharacterAt(CharacterSpec.ExtraBase, new Vector3(g1.x, rig.transform.position.y, g1.z), Quaternion.LookRotation(-f24).eulerAngles.y);
-            Sandbox.Instance.SpawnCharacterAt(CharacterSpec.ExtraBase + 1, new Vector3(g2.x, rig.transform.position.y, g2.z), Quaternion.LookRotation(-f24).eulerAngles.y);
+            for (int xi = 0; xi < CharacterSpec.Extras.Count; xi++)
+            {
+                var gp = rig.transform.position + f24 * 2.2f + s24 * ((xi - (CharacterSpec.Extras.Count - 1) * 0.5f) * 0.75f);
+                Sandbox.Instance.SpawnCharacterAt(CharacterSpec.ExtraBase + xi, new Vector3(gp.x, rig.transform.position.y, gp.z), Quaternion.LookRotation(-f24).eulerAngles.y);
+            }
             yield return new WaitForSeconds(2f);
             foreach (var e in RagdollEnemy.All) if (e != null) { e.Face?.Show(Expression.Happy, 6f); e.Face?.Talk(6f); }
-            for (float t = 0; t < 0.4f; t += Time.deltaTime) { head.localPosition = headLocal; head.rotation = Quaternion.LookRotation(rig.transform.position + f24 * 1.6f + Vector3.up * 1.0f - head.position); yield return null; }
+            for (float t = 0; t < 0.4f; t += Time.deltaTime) { head.localPosition = headLocal; head.localPosition = headLocal + new Vector3(0f, 0.2f, -0.6f); head.rotation = Quaternion.LookRotation(rig.transform.position + f24 * 2.2f + Vector3.up * 0.9f - head.position); yield return null; }
             yield return Shot("25_pnj_extra.png", null);
             RagdollEnemy gw = null;
             foreach (var e in RagdollEnemy.All) if (e != null && e.Spec != null && e.Spec.Underwear) gw = e;

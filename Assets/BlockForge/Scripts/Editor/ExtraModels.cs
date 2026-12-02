@@ -32,7 +32,7 @@ namespace BlockForge.EditorTools
             {
                 var p = png.Replace('\\', '/');
                 var ext = Path.GetExtension(p).ToLowerInvariant();
-                if (ext != ".png" && ext != ".jpg" && ext != ".jpeg" && ext != ".tga") continue;
+                if (ext != ".png" && ext != ".jpg" && ext != ".jpeg" && ext != ".tga" && ext != ".tif" && ext != ".bmp") continue;
                 var ti = AssetImporter.GetAtPath(p) as TextureImporter;
                 if (ti == null) continue;
                 string n = Path.GetFileNameWithoutExtension(p).ToLowerInvariant();
@@ -43,19 +43,21 @@ namespace BlockForge.EditorTools
                 ti.alphaIsTransparency = !normal && !data;
                 ti.mipmapEnabled = true;
                 // Personnages : pleine résolution (4K) ; mondes : 2K
-                ti.maxTextureSize = folder.Contains("/Extras/Extras/") ? 4096 : 2048;
+                ti.maxTextureSize = folder.Contains("/Extras/Extras/") ? 8192 : 2048;
                 ti.textureCompression = TextureImporterCompression.Compressed;
                 ti.SaveAndReimport();
             }
             // Modèles
-            foreach (var f in Directory.GetFiles(folder, "*.fbx", SearchOption.AllDirectories))
+            foreach (var f in Directory.GetFiles(folder, "*.*", SearchOption.AllDirectories))
             {
                 var p = f.Replace('\\', '/');
+                var fe = Path.GetExtension(p).ToLowerInvariant();
+                if (fe != ".fbx" && fe != ".obj") continue;
                 var mi = AssetImporter.GetAtPath(p) as ModelImporter;
                 if (mi == null) continue;
                 mi.isReadable = true;
                 mi.importAnimation = false;
-                mi.importBlendShapes = false;
+                mi.importBlendShapes = HasSkin(p); // expressions (clignement, bouche) des personnages
                 mi.importCameras = false; mi.importLights = false;
                 mi.optimizeGameObjects = false;
                 mi.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
@@ -82,7 +84,7 @@ namespace BlockForge.EditorTools
         static Texture2D Tex(string folder, string mat, params string[] kinds)
         {
             foreach (var k in kinds)
-                foreach (var ext in new[] { ".png", ".jpg", ".jpeg", ".tga" })
+                foreach (var ext in new[] { ".png", ".jpg", ".jpeg", ".tga", ".tif", ".bmp" })
                 {
                     var t = AssetDatabase.LoadAssetAtPath<Texture2D>(folder + "/" + mat + "_" + k + ext);
                     if (t != null) return t;
@@ -103,13 +105,17 @@ namespace BlockForge.EditorTools
                 {
                     if (src == null) continue;
                     string name = Clean(src.name);
+                    // OBJ sans .mtl : matériau sans nom → nom du fichier (corps, cheveux, yeux…)
+                    var ln = name.ToLowerInvariant();
+                    if (ln.StartsWith("default") || ln == "no name" || ln == "none" || ln.StartsWith("lambert1") || ln.StartsWith("initialshading")) name = Path.GetFileNameWithoutExtension(fbx);
                     if (!done.Add(name)) continue;
                     string path = matDir + "/" + name + ".mat";
                     var m = AssetDatabase.LoadAssetAtPath<Material>(path);
                     bool fresh = m == null;
                     if (fresh) m = new Material(lit);
                     string texName = name.StartsWith("GP_Torso") ? "Torso" : name;
-                    var albedo = Tex(folder, texName, "Albedo", "BaseColor", "Diffuse", "Color");
+                    var cutTex = Tex(folder, texName, "AlbedoCut");
+                    var albedo = cutTex ?? Tex(folder, texName, "Albedo", "BaseColor", "Diffuse", "Color");
                     var normal = Tex(folder, texName, "Normal");
                     var ms = Tex(folder, texName, "MS", "MetallicSmoothness");
                     Color baseC = src.HasProperty("_Color") ? src.color : Color.white;
@@ -121,7 +127,7 @@ namespace BlockForge.EditorTools
                     else m.SetFloat("_Smoothness", 0.3f);
                     string low = name.ToLowerInvariant();
                     // Cheveux, cils, iris, pupilles : découpe par l'alpha, double face
-                    if (low.Contains("hair") || low.Contains("lash") || low.Contains("iris") || low.Contains("pupil") || low.Contains("brow") || low.Contains("leaf") || low.Contains("plant"))
+                    if (cutTex != null || low.Contains("transparency") || low.Contains("hair") || low.Contains("lash") || low.Contains("iris") || low.Contains("pupil") || low.Contains("brow") || low.Contains("leaf") || low.Contains("plant"))
                     {
                         m.SetFloat("_AlphaClip", 1f); m.SetFloat("_Cutoff", 0.4f); m.EnableKeyword("_ALPHATEST_ON");
                         m.SetFloat("_Cull", 0f);

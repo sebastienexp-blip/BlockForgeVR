@@ -34,6 +34,8 @@ namespace BlockForge.Enemies
         public bool AutoClothes;
         /// <summary>Modèle importé : ajoute des sous-vêtements (soutien-gorge et culotte) par-dessus le corps.</summary>
         public bool Underwear;
+        /// <summary>Modèle à plusieurs tenues : seuls les maillages dont le nom contient un de ces mots sont gardés.</summary>
+        public string[] Keep;
 
         /// <summary>Indice des « PNJ extra » dans l'inventaire (ils n'apparaissent que si le joueur les pose).</summary>
         public const int ExtraBase = 1000;
@@ -42,6 +44,13 @@ namespace BlockForge.Enemies
         {
             new CharacterSpec { Name = "Girl", Model = "Girl", NoGore = true, Faction = Faction.Villager, Shirt = new Color(0.16f, 0.17f, 0.2f), Pants = new Color(0.22f, 0.28f, 0.42f), Health = 90f, Speed = 1.35f,
                                 Phrases = new[] { "Salut !", "Tu construis quoi ?", "Il fait beau aujourd'hui.", "Fais attention aux zombies.", "J'adore cet endroit." } },
+            new CharacterSpec { Name = "Asian Girl", Model = "AsianGirl", Faction = Faction.Villager, Health = 90f, Speed = 1.35f,
+                                Phrases = new[] { "Coucou !", "Tu as vu mon pantalon ?", "On explore ?", "Attention derrière toi !", "J'adore ce monde." } },
+            new CharacterSpec { Name = "Pretty Girl", Model = "PrettyGirl", Faction = Faction.Villager, Health = 85f, Speed = 1.35f,
+                                Phrases = new[] { "Salut !", "Il fait chaud, non ?", "On va à la plage ?", "Tu construis quoi ?" } },
+            new CharacterSpec { Name = "John", Model = "John", Faction = Faction.Villager, Health = 110f, Speed = 1.4f,
+                                Keep = new[] { "john_body", "jaw male", "sphere02", "sphere03", "simple parting", "blue_tshirt", "blue_jeans", "john boots", "watch" },
+                                Phrases = new[] { "Salut l'ami !", "Belle journée.", "Besoin d'un coup de main ?", "Je cherche du bois." } },
             new CharacterSpec { Name = "Girl (sous-vêtements)", Model = "Girl", Underwear = true, Faction = Faction.Villager, Shirt = new Color(0.08f, 0.08f, 0.09f), Pants = new Color(0.08f, 0.08f, 0.09f), Health = 90f, Speed = 1.35f,
                                 Phrases = new[] { "Salut !", "Tu construis quoi ?", "Il fait beau aujourd'hui.", "Fais attention aux zombies.", "J'adore cet endroit." } },
         };
