@@ -122,8 +122,18 @@ namespace BlockForge.Enemies
             // Orientation : le personnage doit regarder vers +Z (les yeux / orteils devant)
             var eyes = Bones(R, n => n.Contains("eye") && !n.Contains("lid") && !n.Contains("brow") && !n.Contains("lash"));
             float face = 0f;
-            foreach (var ey in eyes) face += ey.position.z - head.position.z;
-            if (eyes.Count == 0) face = (ftL.childCount > 0 ? ftL.GetChild(0).position.z - ftL.position.z : 1f);
+            // D'abord la vraie géométrie des yeux (les objets « œil » d'un OBJ ont souvent leur pivot à l'origine,
+            // ce qui faisait croire que le personnage regardait derrière lui et il marchait à reculons)
+            int eyeMeshes = 0;
+            foreach (var rr in inst.GetComponentsInChildren<Renderer>(false))
+            {
+                var rn = rr.name.ToLowerInvariant();
+                if (!rn.Contains("eye") || rn.Contains("lash") || rn.Contains("brow") || rn.Contains("lid") || rn.Contains("occlusion") || rn.Contains("tear")) continue;
+                var bc = rr is SkinnedMeshRenderer sk && sk.sharedMesh != null ? sk.transform.TransformPoint(sk.sharedMesh.bounds.center) : rr.bounds.center;
+                face += bc.z - head.position.z; eyeMeshes++;
+            }
+            if (eyeMeshes == 0) foreach (var ey in eyes) face += ey.position.z - head.position.z;
+            if (eyeMeshes == 0 && eyes.Count == 0) face = (ftL.childCount > 0 ? ftL.GetChild(0).position.z - ftL.position.z : 1f);
             if (face < 0f) R.rotation = Quaternion.Euler(0f, 180f, 0f);
             // Après une rotation, gauche/droite s'inversent en x
             if (thL.position.x > thR.position.x) { (thL, thR) = (thR, thL); (shL, shR) = (shR, shL); (ftL, ftR) = (ftR, ftL); (uaL, uaR) = (uaR, uaL); (faL, faR) = (faR, faL); (hdL, hdR) = (hdR, hdL); }

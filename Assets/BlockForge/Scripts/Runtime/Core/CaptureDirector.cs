@@ -560,6 +560,27 @@ namespace BlockForge
                     yield return Shot("28_face_" + xi + ".png", null);
                 }
             }
+            // Gros plans à l'arrêt : de côté (corps entier), de trois quarts face, et les pieds
+            for (int xi = 0; xi < CharacterSpec.Extras.Count; xi++)
+            {
+                Sandbox.Instance.ClearSpawned();
+                yield return null;
+                var a28 = wv28.FeetAt(new Vector3(c28.x, 0f, c28.z), rig.transform.position.y, 3);
+                RagdollEnemy.DebugGoal = a28 + Vector3.right * 0.05f;
+                Sandbox.Instance.SpawnCharacterAt(CharacterSpec.ExtraBase + xi, a28, 90f);
+                yield return new WaitForSeconds(2f);
+                RagdollEnemy who = null; foreach (var e in RagdollEnemy.All) if (e != null) who = e;
+                if (who == null) continue;
+                var fwd = Quaternion.Euler(0f, who.RootYaw, 0f) * Vector3.forward;
+                var side = Vector3.Cross(Vector3.up, fwd);
+                var fp = a28;
+                for (float t = 0; t < 0.2f; t += Time.deltaTime) { head.position = fp + Vector3.up * 0.95f - side * 2.3f; head.rotation = Quaternion.LookRotation(fp + Vector3.up * 0.85f - head.position); yield return null; }
+                yield return Shot("28b_cote_" + xi + ".png", null);
+                for (float t = 0; t < 0.2f; t += Time.deltaTime) { head.position = fp + Vector3.up * 1.1f + fwd * 1.9f - side * 1.1f; head.rotation = Quaternion.LookRotation(fp + Vector3.up * 0.9f - head.position); yield return null; }
+                yield return Shot("28b_face_" + xi + ".png", null);
+                for (float t = 0; t < 0.2f; t += Time.deltaTime) { head.position = fp + Vector3.up * 0.25f - side * 0.85f + fwd * 0.2f; head.rotation = Quaternion.LookRotation(fp + Vector3.up * 0.06f - head.position); yield return null; }
+                yield return Shot("28b_pieds_" + xi + ".png", null);
+            }
             RagdollEnemy.DebugGoal = null;
             Settings.WorldType = wtype;
 
