@@ -344,7 +344,7 @@ namespace BlockForge.Voxel
                 for (int z = 0; z < SizeZ; z++)
                 {
                     float n = Mathf.PerlinNoise(x * 0.05f + seed % 100, z * 0.05f);
-                    int h = 20 + (Vector2.Distance(new Vector2(x, z), new Vector2(SizeX / 2f, SizeZ / 2f)) > 24f ? Mathf.RoundToInt((n - 0.5f) * 4f) : 0);
+                    int h = 20 + (Vector2.Distance(new Vector2(x, z), new Vector2(SizeX / 2f, SizeZ / 2f)) > 54f ? Mathf.RoundToInt((n - 0.5f) * 4f) : 0);
                     for (int y = 0; y <= h; y++)
                         _blocks[Idx(x, y, z)] = (byte)(y == 0 ? Block.Bedrock : y < h - 3 ? Block.Stone : y < h ? Block.Dirt : Block.Grass);
                 }
@@ -353,7 +353,7 @@ namespace BlockForge.Voxel
             for (int i = 0; i < 40; i++)
             {
                 int x = rng.Next(6, SizeX - 6), z = rng.Next(6, SizeZ - 6);
-                if (Vector2.Distance(new Vector2(x, z), new Vector2(SizeX / 2f, SizeZ / 2f)) < 18f) continue;
+                if (Vector2.Distance(new Vector2(x, z), new Vector2(SizeX / 2f, SizeZ / 2f)) < 50f) continue;
                 int h = SurfaceY(x, z);
                 if (rng.NextDouble() < 0.5) Tree(x, h, z, 4 + rng.Next(3), rng, oakLog, oakLeaves);
                 else Tree(x, h, z, 5 + rng.Next(3), rng, bBirchLog, bBirchLeaves);

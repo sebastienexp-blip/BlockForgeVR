@@ -19,6 +19,8 @@ namespace BlockForge.Player
         public PhysicsHand LeftHand, RightHand;
         public float Health { get; private set; } = 100f;
         public bool Grounded => _cc.isGrounded;
+        /// <summary>Vitesse de déplacement du joueur (marche, course, saut).</summary>
+        public Vector3 Velocity => _cc != null ? _cc.velocity : Vector3.zero;
         public bool InWater { get; private set; }
         public bool HeadUnderwater { get; private set; }
         Material _waterMat;
@@ -272,6 +274,8 @@ namespace BlockForge.Player
         float _turning;
 
         public void Heal() { Health = 100f; _flash = 0f; }
+        /// <summary>Rend un peu de vie (nourriture).</summary>
+        public void HealBy(float amount) { Health = Mathf.Min(100f, Health + Mathf.Max(0f, amount)); }
 
         bool StepAhead(Vector3 move)
         {

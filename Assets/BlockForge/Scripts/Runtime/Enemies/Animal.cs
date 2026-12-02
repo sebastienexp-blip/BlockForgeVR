@@ -290,7 +290,40 @@ namespace BlockForge.Enemies
             return rig != null && (rig.LeftHand.Held == _rb || rig.RightHand.Held == _rb);
         }
 
-        bool Aggressive => Settings.EnemiesAttack && (Sp.Temper == Temper.Hostile || Time.time < _angryUntil);
+        // ── Nourrir à la main ──
+        float _friendUntil, _nextEat;
+
+        /// <summary>Position de la gueule (pour lui tendre à manger).</summary>
+        public Vector3 MouthPosition => _head != null ? _head.position + transform.forward * Mathf.Max(0.05f, Sp.Head.z * 0.5f)
+                                                      : transform.position + transform.forward * (Sp.Body.z * 0.5f) + Vector3.up * _height * 0.6f;
+
+        static readonly string[] Carnivores = { "Lion", "Tigre", "Loup", "Ours polaire", "Requin", "Crocodile", "Orque", "Aigle", "Renard", "Chat", "Pingouin", "Dauphin" };
+        static readonly string[] Omnivores = { "Cochon", "Ours brun", "Singe", "Chien", "Poule", "Corbeau", "Raton laveur", "Tortue", "Crabe" };
+
+        /// <summary>Mange-t-il ça ? Herbivores : fruits, légumes, pain ; carnivores : viande ; omnivores : tout.</summary>
+        public bool WillEat(Items.Food f)
+        {
+            if (_dead || Time.time < _nextEat || Sp.Name == "Méduse" || Sp.Name == "Abeille") return false;
+            bool carn = System.Array.IndexOf(Carnivores, Sp.Name) >= 0, omni = System.Array.IndexOf(Omnivores, Sp.Name) >= 0;
+            if (omni) return true;
+            return carn ? f.Kind == Items.FoodKind.Meat : f.Kind != Items.FoodKind.Meat;
+        }
+
+        /// <summary>L'animal mange dans la main : il se soigne, se calme et suit le joueur un moment.</summary>
+        public bool Eat(Items.Food f)
+        {
+            if (!WillEat(f)) return false;
+            _nextEat = Time.time + 1.1f;
+            _health = Mathf.Min(Sp.Health * 1.5f, _health + f.Nutrition);
+            _angryUntil = 0f; _fleeUntil = 0f;
+            _friendUntil = Time.time + 150f;
+            FaceTowards((VRRig.Instance.Head.position - transform.position).normalized, 8f);
+            FX.Poof(MouthPosition + Vector3.up * 0.25f, new Color(1f, 0.4f, 0.6f), 8);
+            Sfx.Play("ui/heart", MouthPosition, 0.5f, 1f);
+            return true;
+        }
+
+        bool Aggressive => Settings.EnemiesAttack && Time.time > _friendUntil && (Sp.Temper == Temper.Hostile || Time.time < _angryUntil);
 
         // ───────────────────────── Comportement ─────────────────────────
         void FixedUpdate()
@@ -401,7 +434,7 @@ namespace BlockForge.Enemies
                 float reach = Sp.Body.z * 0.55f + Sp.Head.z + 0.7f;
                 if (toPlayer.magnitude < reach && Mathf.Abs(rig.Head.position.y - transform.position.y) < _height + 1.6f) Bite(rig);
             }
-            else if (Sp.Temper == Temper.Companion && dist > 3.5f && dist < 40f) { _dir = toPlayer.normalized; speed *= dist > 8f ? 1.6f : 1f; }
+            else if ((Sp.Temper == Temper.Companion || Time.time < _friendUntil) && dist > 3.5f && dist < 40f) { _dir = toPlayer.normalized; speed *= dist > 8f ? 1.6f : 1f; } // nourri : il suit le joueur
             else if (fleeing) { _dir = -toPlayer.normalized; speed *= 2.4f; }
             else if (Time.time > _nextDecision)
             {
@@ -417,6 +450,15 @@ namespace BlockForge.Enemies
                 if (Sp.Habitat == Habitat.Land && w.IsWater(ahead + Vector3.up * 0.3f)) _dir = -_dir;
                 var ab = VoxelWorld.ToBlock(ahead + Vector3.up * 0.5f);
                 if (w.IsSolid(ab) && w.IsSolid(ab + Vector3Int.up) && Sp.LegHeight < 1f) _dir = -_dir;
+            }
+            // Jamais de saut dans le vide : au bord d'un trou de plus de 3 blocs, il fait demi-tour
+            if (_dir.sqrMagnitude > 0.01f && w != null && Sp.Habitat != Habitat.Air && !inWater)
+            {
+                var edge = transform.position + _dir.normalized * (Sp.Body.z * 0.5f + 0.7f);
+                int ex = Mathf.FloorToInt(edge.x), ez = Mathf.FloorToInt(edge.z), ey = Mathf.FloorToInt(transform.position.y + 0.2f);
+                bool floor = false;
+                for (int k = 0; k <= 3 && !floor; k++) floor = w.IsSolid(new Vector3Int(ex, ey - k, ez)) || w.IsWater(new Vector3(edge.x, ey - k + 0.5f, edge.z));
+                if (!floor) { _dir = Aggressive ? Vector3.zero : -_dir; _nextDecision = Time.time + Random.Range(1f, 3f); }
             }
             if (_dir.sqrMagnitude > 0.01f) FaceTowards(_dir, 5f);
 
@@ -587,10 +629,11 @@ namespace BlockForge.Enemies
             if (speed < 3.5f || Time.time - _lastHit < 0.25f) return;
             var dealer = c.collider.GetComponentInParent<Items.ImpactDealer>();
             if (dealer == null && Time.time - _spawnTime < 3f) return; // pas de dégâts de chute à l'apparition
-            if (dealer == null && c.collider.GetComponent<Chunk>() != null && speed < 8f) return; // simple pas sur le sol
+            if (dealer != null && Settings.Dismember && dealer.Sharp.Contains(c.collider) && speed > 3.5f && (speed - 1f) * dealer.DamagePerSpeed * Settings.WeaponDamage > 15f) return; // la lame découpe (ImpactDealer)
+            if (dealer == null && c.collider.GetComponent<Chunk>() != null && speed < 11f) return; // pas ou petite chute : sans dégâts
             _lastHit = Time.time;
             if (speed > 6f) Unfreeze(Mathf.Clamp(speed * 0.08f, 0.5f, 1.5f));
-            float dmg = dealer != null ? (speed - 1f) * dealer.DamagePerSpeed * Settings.WeaponDamage : (speed - 6f) * 5f;
+            float dmg = dealer != null ? (speed - 1f) * dealer.DamagePerSpeed * Settings.WeaponDamage : (speed - (c.collider.GetComponent<Chunk>() != null ? 10f : 6f)) * 4f;
             if (dealer != null && c.rigidbody != null && _rb != null)
             {
                 // Coup porté : l'animal est repoussé et peut basculer
@@ -618,6 +661,40 @@ namespace BlockForge.Enemies
                 if (Sp.Temper == Temper.Hostile) Stats.Kills++;
                 Destroy(gameObject, 0.05f);
             }
+        }
+
+        /// <summary>
+        /// Coupé par une lame : l'animal meurt et son corps est réellement tranché dans le sens du coup
+        /// (les morceaux restent au sol et peuvent être recoupés).
+        /// </summary>
+        public void SliceBy(Plane world, Vector3 point, Vector3 push)
+        {
+            if (_rb == null) return;
+            if (!_dead)
+            {
+                _dead = true;
+                if (Sp.Temper == Temper.Hostile) Stats.Kills++;
+                Sfx.Play(Call(out float hp), transform.position + Vector3.up * _height * 0.7f, 0.9f, hp * 1.15f);
+            }
+            _rb.constraints = RigidbodyConstraints.None;
+            _rb.useGravity = true;
+            // Les boîtes de collision d'origine sont remplacées par la forme exacte de chaque morceau
+            foreach (var c in GetComponentsInChildren<Collider>()) Destroy(c);
+            var all = new System.Collections.Generic.List<MeshFilter>(GetComponentsInChildren<MeshFilter>());
+            MeshSlicer.AddColliders(all, Layers.Debris);
+            gameObject.layer = Layers.Debris;
+            var sl = gameObject.AddComponent<Sliceable>();
+            sl.Inside = Sp.Habitat == Habitat.Water && Sp.Name != "Dauphin" && Sp.Name != "Orque" && Sp.Name != "Baleine" ? new Color(0.95f, 0.55f, 0.45f) : MeshSlicer.Flesh;
+            sl.Bleeds = Sp.Name != "Méduse";
+            if (GetComponent<Items.Grabbable>() == null) gameObject.AddComponent<Items.Grabbable>().DisplayName = Sp.Name;
+            gameObject.AddComponent<AutoDestroy>().Init(120f);
+            if (Sp.Name != "Méduse")
+            {
+                var meat = gameObject.AddComponent<Items.Food>();
+                meat.Kind = Items.FoodKind.Meat; meat.Nutrition = Mathf.Clamp(Sp.Body.magnitude * 30f, 8f, 60f); meat.Bites = 4; meat.Crunchy = false; meat.Inside = sl.Inside; meat.Label = "viande";
+            }
+            enabled = false;
+            sl.Cut(world, point, push);
         }
     }
 }

@@ -28,6 +28,7 @@ namespace BlockForge.Player
         Collider[] _myColliders;
         Vector3 _climbAnchor;
         int _heldIters;
+        Vector3 _heldInertia;
         Transform _fingers;
         float _curl;
         static readonly Collider[] Overlaps = new Collider[32];
@@ -206,7 +207,7 @@ namespace BlockForge.Player
                 if (Held != null && toTarget.magnitude > 1.2f) ReleaseAll();
                 if (Held == null) { Teleport(); return; }
             }
-            float heldMass = Held != null ? Mathf.Min(Held.mass, 20f) * (Settings.HeavyFeel ? 0.35f : 0.05f) : 0f;
+            float heldMass = Held != null ? Mathf.Min(Held.mass, 20f) * (Settings.HeavyFeel ? 0.12f : 0.02f) : 0f;
             float accel = 1200f * Settings.HandStrength / (1f + heldMass * 0.3f);
             var desired = Vector3.ClampMagnitude(toTarget / dt, 25f);
             Body.linearVelocity = Vector3.MoveTowards(Body.linearVelocity, desired, accel * dt);
@@ -292,6 +293,9 @@ namespace BlockForge.Player
             // La main « domine » l'objet tenu : moins de mollesse et de traînée, surtout avec les objets lourds ou longs
             _joint.connectedMassScale = Mathf.Clamp(Body.mass / Mathf.Max(0.1f, rb.mass * 3f), 0.02f, 1f);
             _heldIters = rb.solverIterations;
+            // Plus maniable : inertie de rotation réduite tant qu'on tient l'objet
+            _heldInertia = rb.inertiaTensor;
+            rb.inertiaTensor = rb.inertiaTensor * 0.35f;
             rb.solverIterations = Mathf.Max(rb.solverIterations, 20);
             rb.solverVelocityIterations = Mathf.Max(rb.solverVelocityIterations, 8);
             Held = rb;
@@ -318,6 +322,7 @@ namespace BlockForge.Player
                 var rb = Held;
                 Held = null;
                 rb.solverIterations = _heldIters > 0 ? _heldIters : 6;
+                if (_heldInertia.sqrMagnitude > 0f) rb.inertiaTensor = _heldInertia;
                 // Lancer : les objets légers prennent la vitesse de la manette (plus naturel)
                 var g = rb.GetComponent<Grabbable>();
                 if (g != null) g.OnRelease(this);

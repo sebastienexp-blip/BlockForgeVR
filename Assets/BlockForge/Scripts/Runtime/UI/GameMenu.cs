@@ -473,6 +473,9 @@ namespace BlockForge.UI
             ActionRow("Tester le son", "Jouer", () => Sfx.Play("combat/clang", VRRig.Instance.Head.position + VRRig.Instance.Head.forward, 1f, 1f));
         }
 
+        static readonly string[] TowerNames = { "Tour de verre (300)", "Arc-en-ciel (150)", "Glace (200)", "Néon (250)", "Forêt (120)", "Volcan (180)" };
+        int _towerPick;
+
         void LoadMap()
         {
             VoxelWorld.Instance.Regenerate();
@@ -491,7 +494,9 @@ namespace BlockForge.UI
             Toggle("Arène indestructible", () => Settings.ArenaIndestructible, v => Settings.ArenaIndestructible = v, "Les blocs de l'arène ne cassent pas");
             Toggle("Tour : points de passage", () => Settings.TowerCheckpoints, v => Settings.TowerCheckpoints = v, "Paliers dorés tous les 50 blocs");
             ActionRow("Tour : dernier palier", "Y aller", () => { if (TowerCourse.Instance != null) { TowerCourse.Instance.GoToCheckpoint(); Toggle(); } }, false, "Map Tour du ciel");
-            ActionRow("Tour : recommencer", "En bas", () => { if (TowerCourse.Instance != null) { TowerCourse.Instance.Restart(); Toggle(); } }, false, "Repart du pied de la tour");
+            ActionRow("Tour : recommencer", "En bas", () => { if (TowerCourse.Instance != null) { TowerCourse.Instance.Restart(); Toggle(); } }, false, "Repart du pied de la tour la plus proche");
+            Choice("Tour : aller à", TowerNames, () => _towerPick, v => _towerPick = v, "Choisis puis « Y aller »");
+            ActionRow("Tour : téléporter", "Y aller", () => { if (TowerCourse.Instance != null) { TowerCourse.Instance.GoToCourse(_towerPick); Toggle(); } }, false, "Map Tour du ciel");
             Choice("Type du prochain monde", Settings.WorldNames, () => Settings.WorldType, v => Settings.WorldType = v);
             ActionRow("Nouveau monde ouvert", "Créer", () => { Settings.MapType = 0; LoadMap(); }, true, "Efface le monde actuel");
             ActionRow("Sauvegarde", "Sauvegarder", () => { VoxelWorld.Instance.Save(true); Stats.Save(); }, false, "Automatique en quittant");

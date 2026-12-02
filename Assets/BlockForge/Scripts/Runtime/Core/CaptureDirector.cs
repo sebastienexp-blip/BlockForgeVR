@@ -335,7 +335,46 @@ namespace BlockForge
                 yield return Shot("19b_tour_espace.png", null);
                 for (float t = 0; t < 0.5f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(60f, 200f, 0f); yield return null; }
                 yield return Shot("19c_tour_vue_en_bas.png", null);
+                // Vue d'ensemble des six tours
+                rig.TeleportTo(new Vector3(VoxelWorld.SizeX / 2f, 120f, VoxelWorld.SizeZ / 2f - 75f), Quaternion.identity);
+                for (float t = 0; t < 0.6f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(28f, 0f, 0f); yield return null; }
+                yield return Shot("19d_toutes_les_tours.png", null);
             }
+
+            // 20) Découpe réaliste : zombie, villageois, mouton et pastèque tranchés en biais
+            rig.Respawn();
+            yield return null;
+            RagdollEnemy.Peaceful = true;
+            var basePos = rig.transform.position + Vector3.right * 3f;
+            var wv = VoxelWorld.Instance;
+            var zf = wv.FeetAt(basePos + Vector3.forward * 3f, rig.transform.position.y, 3);
+            Sandbox.Instance.SpawnCharacterAt(CharacterSpec.All.Count, zf, 180f);
+            var vf = wv.FeetAt(basePos + Vector3.forward * 3f + Vector3.right * 1.6f, rig.transform.position.y, 3);
+            Sandbox.Instance.SpawnCharacterAt(0, vf, 180f);
+            var sheep = Animal.Spawn(Species.All.FindIndex(s => s.Name == "Mouton"), wv.FeetAt(basePos + Vector3.forward * 2.2f - Vector3.right * 1.5f, rig.transform.position.y));
+            var melon = ItemFactory.Spawn(ItemKind.Watermelon, basePos + Vector3.forward * 1.6f + Vector3.up * 0.4f, Quaternion.identity);
+            var apple = ItemFactory.Spawn(ItemKind.Apple, basePos + Vector3.forward * 1.5f + Vector3.right * 0.5f + Vector3.up * 0.3f, Quaternion.identity);
+            yield return new WaitForSeconds(2.5f);
+            foreach (var e in RagdollEnemy.All)
+            {
+                if (e == null) continue;
+                foreach (var p in e.GetComponentsInChildren<RagdollPart>())
+                {
+                    if (p.name == "Chest") { var pl = new Plane(new Vector3(0.5f, 1f, 0.2f).normalized, p.transform.position + Vector3.up * 0.05f); e.SlicePart(p, pl, p.transform.position, Vector3.right * 1.5f); break; }
+                }
+            }
+            if (sheep != null) sheep.SliceBy(new Plane(Vector3.right, sheep.transform.position), sheep.transform.position + Vector3.up * 0.5f, Vector3.right);
+            var ms = melon.GetComponent<Sliceable>();
+            ms.Cut(new Plane(new Vector3(1f, 0.3f, 0f).normalized, melon.transform.position), melon.transform.position, Vector3.right * 0.8f);
+            apple.GetComponent<Food>().TakeBite(apple.transform.position + Vector3.back * 0.2f, false);
+            yield return new WaitForSeconds(1.2f);
+            for (float t = 0; t < 0.6f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(22f, 90f + 0f, 0f); yield return null; }
+            head.localRotation = Quaternion.LookRotation((basePos + Vector3.forward * 2.5f) - head.position) ;
+            yield return null;
+            yield return Shot("20_decoupe.png", null);
+            head.localPosition = headLocal + new Vector3(0f, 0.6f, -0.6f); head.localRotation = Quaternion.Euler(38f, 0f, 0f);
+            yield return null;
+            yield return Shot("21_armurerie.png", null);
 
             yield return new WaitForSeconds(0.5f);
             Application.Quit();

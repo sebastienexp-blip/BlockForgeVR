@@ -176,7 +176,8 @@ namespace BlockForge.Enemies
                 j.enablePreprocessing = false;
                 // Arracher un membre en tirant très fort dessus (style Blade & Sorcery)
                 float s3 = s * s * s;
-                if (Settings.Dismember) { j.breakForce = (name == "Head" ? 7000f : name.StartsWith("Lower") ? 5000f : 6500f) * s3; j.breakTorque = 4000f * s3; }
+                // Les articulations ne cèdent que si le joueur tire dessus (pas en tombant ni en se cognant)
+                part.TearForce = (name == "Head" ? 7000f : name.StartsWith("Lower") ? 5000f : 6500f) * s3;
                 part.Joint = j;
             }
             _parts.Add(part);
@@ -286,34 +287,102 @@ namespace BlockForge.Enemies
             _moveSpeed = Mathf.MoveTowards(_moveSpeed, wantSpeed, dt * (wantSpeed > _moveSpeed ? 2.6f : 4.5f) * s);
 
             float gy;
-            if (_moveSpeed > 0.01f)
+            bool onGround = _rootVy == 0f && !_airborne;
+            if (_leapUntil > Time.time)
             {
-                // Avance ; s'il y a un mur, essaie de le contourner en biais
+                // Saut par-dessus un trou : élan vers l'avant jusqu'à l'atterrissage
+                var next = _rootPos + _leapDir * (_leapSpeed * dt);
+                if (CanStand(next, _rootPos.y, out _)) { _rootPos.x = next.x; _rootPos.z = next.z; }
+            }
+            else if (_moveSpeed > 0.01f)
+            {
+                // Avance ; s'il y a un mur, essaie de le contourner en biais ; ne descend jamais une falaise
                 bool moved = false;
                 foreach (float a in new[] { 0f, 45f, -45f, 80f, -80f })
                 {
                     var d = Quaternion.Euler(0, a, 0) * fwd;
                     var next = _rootPos + d * (_moveSpeed * dt * (a == 0f ? 1f : 0.7f));
-                    if (CanStand(_rootPos + d * (0.32f * s), _rootPos.y, out _) && CanStand(next, _rootPos.y, out gy))
+                    // Marche à monter (plus d'un demi-bloc) : il saute d'abord
+                    if (a == 0f && onGround && CanStand(_rootPos + d * (0.55f * s), _rootPos.y, out float ga) && ga - _rootPos.y > 0.45f * s && ga - _rootPos.y <= 1.1f * s)
                     {
+                        Jump(ga - _rootPos.y + 0.3f * s);
+                        moved = true;
+                        break;
+                    }
+                    if (CanWalk(_rootPos + d * (0.32f * s), _rootPos.y, out _) && CanWalk(next, _rootPos.y, out gy))
+                    {
+                        // Pas encore assez haut pour poser le pied sur la marche : on attend d'être en l'air
+                        if (gy - _rootPos.y > 0.45f * s && !_airborne) { if (onGround) Jump(gy - _rootPos.y + 0.3f * s); moved = true; break; }
                         _rootPos.x = next.x; _rootPos.z = next.z;
                         if (a != 0f) _rootYaw = Mathf.MoveTowardsAngle(_rootYaw, _rootYaw + a, 90f * dt);
                         moved = true;
                         break;
                     }
+                    // Trou devant : il saute par-dessus s'il voit où atterrir (jusqu'à 3 blocs plus loin)
+                    if (a == 0f && onGround && !CanWalk(_rootPos + d * (0.6f * s), _rootPos.y, out _))
+                    {
+                        for (float jd = 1.6f; jd <= 3.4f; jd += 0.45f)
+                        {
+                            var land = _rootPos + d * (jd * s);
+                            if (CanWalk(land, _rootPos.y + 0.6f * s, out float gl) && Mathf.Abs(gl - _rootPos.y) <= 1.05f * s
+                                && CanStand(_rootPos + d * (jd * 0.5f * s), _rootPos.y + 1f * s, out _))
+                            {
+                                float up = Mathf.Max(0f, gl - _rootPos.y) + 0.7f * s;
+                                float vy = Jump(up);
+                                float air = vy / 9.81f + Mathf.Sqrt(2f * Mathf.Max(0.1f, up - (gl - _rootPos.y)) / 9.81f);
+                                _leapDir = d; _leapSpeed = (jd * s) / Mathf.Max(0.25f, air); _leapUntil = Time.time + air;
+                                moved = true;
+                                break;
+                            }
+                        }
+                        if (moved) break;
+                    }
                 }
                 if (!moved) _moveSpeed = Mathf.MoveTowards(_moveSpeed, 0f, dt * 8f);
             }
-            // Hauteur : monte les marches en douceur, tombe avec la gravité
+            // Hauteur : petites marches en douceur, sauts et chutes avec la gravité
             if (!CanStand(_rootPos, _rootPos.y, out gy)) gy = GroundBelow(_rootPos + Vector3.up * 0.9f * s);
-            if (gy >= _rootPos.y) { _rootPos.y = Mathf.MoveTowards(_rootPos.y, gy, dt * 5f * s); _rootVy = 0f; }
-            else
+            if (_rootVy > 0f || gy < _rootPos.y - 0.001f)
             {
                 _rootVy -= 9.81f * dt;
-                _rootPos.y = Mathf.Max(gy, _rootPos.y + _rootVy * dt);
-                if (_rootPos.y <= gy + 0.0001f) _rootVy = 0f;
+                _rootPos.y += _rootVy * dt;
+                if (_rootVy <= 0f && _rootPos.y <= gy) { _rootPos.y = gy; _rootVy = 0f; _airborne = false; _leapUntil = 0f; }
+                else _airborne = true;
+            }
+            else { _rootPos.y = Mathf.MoveTowards(_rootPos.y, gy, dt * 5f * s); _rootVy = 0f; _airborne = false; }
+        }
+
+        bool _tearArmed;
+
+        /// <summary>Arrachage possible uniquement pendant que le joueur tient le corps.</summary>
+        void SetTearable(bool on)
+        {
+            _tearArmed = on;
+            float s3 = _scale * _scale * _scale;
+            foreach (var p in _parts)
+            {
+                if (p.Joint == null || p.Detached) continue;
+                bool ok = on && Settings.Dismember;
+                p.Joint.breakForce = ok ? p.TearForce : float.PositiveInfinity;
+                p.Joint.breakTorque = ok ? 4000f * s3 : float.PositiveInfinity;
             }
         }
+
+        bool _airborne;
+        float _leapUntil, _leapSpeed;
+        Vector3 _leapDir;
+
+        /// <summary>Saute pour monter de « height » mètres ; renvoie la vitesse verticale donnée.</summary>
+        float Jump(float height)
+        {
+            float vy = Mathf.Sqrt(2f * 9.81f * Mathf.Max(0.2f, height));
+            _rootVy = vy;
+            _airborne = true;
+            return vy;
+        }
+
+        /// <summary>Comme CanStand, mais refuse de descendre plus de 3 blocs (il ne se jette pas d'une falaise).</summary>
+        bool CanWalk(Vector3 p, float curY, out float gy) => CanStand(p, curY, out gy) && curY - gy <= 3.2f * _scale;
 
         // ───────────────────────── Comportement ─────────────────────────
         void FixedUpdate()
@@ -345,6 +414,7 @@ namespace BlockForge.Enemies
                 if (tp.sqrMagnitude > 0.01f) { dir = tp.normalized; turn = true; }
             }
             bool held = IsHeldByPlayer();
+            if (held != _tearArmed) SetTearable(held);
 
             // Force des muscles
             float want = held ? 0.3f : stunned ? _stunFloor : 1f;
@@ -380,6 +450,7 @@ namespace BlockForge.Enemies
             float offsetY = _riseFrom * (1f - rise);
             float crouch = Mathf.Clamp01(-offsetY / (0.36f * s));
             float kneeAmp = 12f + amp * 1.35f;
+            if (_airborne) crouch = Mathf.Max(crouch, _rootVy > 0f ? 0.55f : 0.3f); // jambes repliées en l'air
             Pose(_uLegL, -amp * sp - 72f * crouch); Pose(_uLegR, amp * sp - 72f * crouch);
             Pose(_lLegL, Mathf.Max(0f, cp) * kneeAmp + 3f + 110f * crouch);
             Pose(_lLegR, Mathf.Max(0f, -cp) * kneeAmp + 3f + 110f * crouch);
@@ -594,6 +665,110 @@ namespace BlockForge.Enemies
             else if (p.IsHead) Health = 0f;
         }
 
+        /// <summary>Couleur de l'intérieur du corps (chair, os du squelette, pierre du golem, paille du mannequin).</summary>
+        Color InsideColor => Kind == EnemyKind.Golem ? new Color(0.45f, 0.45f, 0.47f) : Kind == EnemyKind.Dummy ? new Color(0.85f, 0.75f, 0.4f)
+                           : Spec != null && Spec.Skeleton ? new Color(0.92f, 0.9f, 0.82f) : Kind == EnemyKind.Zombie ? new Color(0.4f, 0.12f, 0.08f) : MeshSlicer.Flesh;
+
+        /// <summary>
+        /// Coupe réelle d'un morceau du corps le long du plan de la lame : la partie côté articulation reste
+        /// attachée, l'autre tombe (avec les membres qui en dépendent). Peut couper un bras en deux, trancher la tête
+        /// en biais, couper le torse en diagonale…
+        /// </summary>
+        public bool SlicePart(RagdollPart part, Plane world, Vector3 point, Vector3 push)
+        {
+            if (part == null || part.Detached || Time.time < part.NextCut) return false;
+            part.NextCut = Time.time + 0.15f;
+            // Côté gardé : celui de l'articulation avec le parent (pour le bassin : celui du torse)
+            Vector3 anchor = part.Joint != null ? part.transform.TransformPoint(part.Joint.anchor)
+                           : (_chest != null && _chest.Joint != null ? _chest.transform.TransformPoint(_chest.Joint.anchor) : part.transform.position);
+            bool keepAbove = world.GetDistanceToPoint(anchor) >= 0f;
+            var freeGo = new GameObject(part.name + " (morceau)");
+            freeGo.layer = Layers.Debris;
+            freeGo.transform.SetPositionAndRotation(part.transform.position, part.transform.rotation);
+            var kept = new List<MeshFilter>(); var free = new List<MeshFilter>();
+            MeshSlicer.SplitRenderers(part.transform, world, keepAbove, freeGo.transform, MeshSlicer.CapMaterial(InsideColor), out float kv, out float fv, kept, free);
+            float s3 = _scale * _scale * _scale;
+            if (fv < 0.0004f * s3 || kv < 0.0004f * s3 || free.Count == 0)
+            {
+                foreach (var mf in free) if (mf != null) mf.transform.SetParent(part.transform, true);
+                Destroy(freeGo);
+                return false;
+            }
+            float frac = fv / (kv + fv);
+            var rb2 = freeGo.AddComponent<Rigidbody>();
+            rb2.mass = Mathf.Max(0.2f, part.Body.mass * frac);
+            part.Body.mass = Mathf.Max(0.2f, part.Body.mass * (1f - frac));
+            rb2.interpolation = RigidbodyInterpolation.Interpolate;
+            rb2.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+            rb2.linearVelocity = part.Body.linearVelocity + push;
+            rb2.angularVelocity = part.Body.angularVelocity;
+            // Collisions : la boîte d'origine est remplacée par la forme exacte du morceau restant
+            if (part.Col != null && part.Col is BoxCollider) Destroy(part.Col);
+            MeshSlicer.AddColliders(kept, Layers.Enemy);
+            MeshSlicer.AddColliders(free, Layers.Debris);
+            part.Col = part.GetComponentInChildren<MeshCollider>();
+            var myCols = new List<Collider>();
+            foreach (var p in _parts) foreach (var c in p.GetComponentsInChildren<Collider>()) if (c != null && !(c is BoxCollider && c == p.Col)) myCols.Add(c);
+            foreach (var mc in part.GetComponentsInChildren<MeshCollider>())
+                foreach (var c in myCols) if (c != mc) Physics.IgnoreCollision(mc, c, true);
+            // Les membres accrochés de l'autre côté de la coupe partent avec le morceau
+            bool lostHead = part.IsHead, lostLeg = part == _uLegL || part == _uLegR || part == _lLegL || part == _lLegR;
+            foreach (var child in _parts)
+            {
+                if (child.Parent != part || child.Joint == null || child.Detached) continue;
+                var ca = child.transform.TransformPoint(child.Joint.anchor);
+                if ((world.GetDistanceToPoint(ca) >= 0f) == keepAbove) continue;
+                child.Joint.connectedBody = rb2;
+                child.Joint.breakForce = child.Joint.breakTorque = float.PositiveInfinity;
+                foreach (var d in _parts)
+                    if (d == child || IsDescendant(d, child))
+                    {
+                        d.Detached = true;
+                        if (d.IsHead) lostHead = true;
+                        if (d == _uLegL || d == _uLegR || d == _lLegL || d == _lLegR) lostLeg = true;
+                        foreach (var c in d.GetComponentsInChildren<Collider>()) foreach (var fc in freeGo.GetComponentsInChildren<Collider>()) Physics.IgnoreCollision(c, fc, true);
+                    }
+            }
+            var sl = freeGo.AddComponent<Sliceable>();
+            sl.Inside = InsideColor; sl.Bleeds = Kind != EnemyKind.Golem && Kind != EnemyKind.Dummy && !(Spec != null && Spec.Skeleton);
+            freeGo.AddComponent<Items.Grabbable>().DisplayName = "Morceau";
+            Sandbox.Register(freeGo);
+            if (Settings.Blood && sl.Bleeds) { FX.Hit(point, InsideColor, 30); FX.Hit(point, InsideColor, 18); }
+            Sfx.Play("combat/dismember", point, 1f, 1f);
+            // Conséquences : tête tranchée ou corps coupé en deux = mort ; jambe coupée = il s'effondre
+            bool torso = part == _chest || part == _pelvis;
+            if (lostHead || (torso && frac > 0.25f)) Die();
+            else if (lostLeg) { ApplyDamage(40f, 2f); Die(); }
+            else ApplyDamage(part.IsHand || part.name.Contains("Arm") ? 25f : 35f, 1f);
+            return true;
+        }
+
+        // ── Nourrir à la main ──
+        float _nextEat;
+        public Vector3 MouthPosition => _head != null ? _head.transform.position + _head.transform.forward * 0.17f * _scale - Vector3.up * 0.06f * _scale : transform.position;
+
+        /// <summary>Les villageois et les alliés acceptent à manger (pas les monstres, ni les squelettes).</summary>
+        public bool WillEat(Items.Food f) => Alive && Spec != null && !Spec.Skeleton && !IsHostile && Time.time >= _nextEat && _head != null && !_head.Detached;
+
+        public bool Eat(Items.Food f)
+        {
+            if (!WillEat(f)) return false;
+            _nextEat = Time.time + 1.2f;
+            Health = Mathf.Min(Health + f.Nutrition * 2f, (Spec.Health > 0 ? Spec.Health : 100f) * 1.2f);
+            string[] thanks = f.Kind == Items.FoodKind.Meat
+                ? new[] { "Hmm… cru ? Bon, merci.", "Il faudrait la faire cuire !", "Merci… je crois." }
+                : new[] { "Miam ! Merci !", "Délicieux !", "C'est gentil, merci !", "J'avais faim !", "Hmm, un régal." };
+            Say(thanks[Random.Range(0, thanks.Length)]);
+            FX.Poof(MouthPosition + Vector3.up * 0.3f, new Color(1f, 0.4f, 0.6f), 8);
+            return true;
+        }
+
+        bool IsDescendant(RagdollPart d, RagdollPart ancestor)
+        {
+            for (var p = d.Parent; p != null; p = p.Parent) if (p == ancestor) return true;
+            return false;
+        }
+
         void Sever(RagdollPart p)
         {
             if (p.Joint == null) return;
@@ -640,16 +815,16 @@ namespace BlockForge.Enemies
     {
         public RagdollEnemy Owner;
         public Rigidbody Body;
-        public BoxCollider Col;
+        public Collider Col;
         public ConfigurableJoint Joint;
         public bool IsHead, IsHand, CanSever, Detached;
         // Moteur d'animation : pose de liaison, pose cible et force du muscle
         public RagdollPart Parent;
         public Vector3 BindCenter, BindPivot, TargetPos;
         public Quaternion TargetLocal = Quaternion.identity, TargetRot = Quaternion.identity;
-        public float Muscle = 1f, Flinch;
+        public float Muscle = 1f, Flinch, TearForce = float.PositiveInfinity;
         public bool ChainOk, TargetRotKnown;
-        public float LastPlayerHit = -10f;
+        public float LastPlayerHit = -10f, NextCut;
         float _nextSelfHit;
 
         void OnJointBreak(float force)
@@ -661,12 +836,12 @@ namespace BlockForge.Enemies
         {
             if (Owner == null || !Owner.Alive) return;
             float speed = c.relativeVelocity.magnitude;
-            if (speed < 7f || Time.time < _nextSelfHit) return;
+            if (speed < 11f || Time.time < _nextSelfHit) return; // une chute d'un ou deux blocs ne blesse pas
             if (Time.time - Owner.SpawnTime < 3f) return; // pas de dégâts à l'apparition
             // Les impacts avec une arme sont gérés par l'arme (ImpactDealer)
             if (c.collider.GetComponentInParent<Items.ImpactDealer>() != null) return;
             _nextSelfHit = Time.time + 0.3f;
-            Owner.TakeDamage((speed - 7f) * 7f, this, false);
+            Owner.TakeDamage((speed - 11f) * 4f, this, false);
             Sfx.Impact(c.GetContact(0).point, speed, false);
             if (c.collider.GetComponent<Chunk>() != null && speed > 12f && VoxelWorld.Instance != null)
             {

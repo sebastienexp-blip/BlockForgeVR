@@ -353,14 +353,24 @@ namespace BlockForge
         public void BuildArmory(Vector3 spawn, Vector3 forward)
         {
             var right = Vector3.Cross(Vector3.up, forward);
-            var kinds = new[] { ItemKind.Sword, ItemKind.Axe, ItemKind.Pickaxe, ItemKind.Hammer, ItemKind.Spear, ItemKind.Bow, ItemKind.Torch, ItemKind.Blaster, ItemKind.Tnt, ItemKind.Tnt, ItemKind.Ball };
+            var kinds = new[] { ItemKind.Sword, ItemKind.Katana, ItemKind.Dagger, ItemKind.Axe, ItemKind.BattleAxe, ItemKind.Mace, ItemKind.Hammer, ItemKind.Spear, ItemKind.Halberd, ItemKind.Scythe, ItemKind.Shield, ItemKind.Bow, ItemKind.ThrowingKnife, ItemKind.ThrowingKnife, ItemKind.Pickaxe, ItemKind.Torch, ItemKind.Tnt, ItemKind.Watermelon, ItemKind.Pumpkin };
             for (int i = 0; i < kinds.Length; i++)
             {
-                float off = (i - (kinds.Length - 1) / 2f) * 0.55f;
-                var p = spawn + forward * 1.6f + right * off;
+                // Deux rangées d'armes et d'objets devant le joueur
+                int row = i < 10 ? 0 : 1, col = row == 0 ? i : i - 10, cols = row == 0 ? 10 : kinds.Length - 10;
+                float off = (col - (cols - 1) / 2f) * 0.5f;
+                var p = spawn + forward * (1.6f + row * 0.9f) + right * off;
                 int x = Mathf.FloorToInt(p.x), z = Mathf.FloorToInt(p.z);
                 p.y = VoxelWorld.Instance.SurfaceY(x, z) + 0.35f;
                 ItemFactory.Spawn(kinds[i], p, Quaternion.LookRotation(forward) * Quaternion.Euler(0, 0, 90));
+            }
+            // Panier de fruits et légumes (à manger ou à donner aux animaux et aux villageois)
+            var foods = new[] { ItemKind.Apple, ItemKind.Apple, ItemKind.Pear, ItemKind.Banana, ItemKind.Orange, ItemKind.Grapes, ItemKind.Carrot, ItemKind.Carrot, ItemKind.Potato, ItemKind.Tomato, ItemKind.Bread };
+            for (int i = 0; i < foods.Length; i++)
+            {
+                var p = spawn - right * 2.2f + forward * (0.6f + (i % 4) * 0.25f) - right * (i / 4) * 0.25f;
+                p.y = VoxelWorld.Instance.SurfaceY(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.z)) + 0.15f;
+                ItemFactory.Spawn(foods[i], p, Quaternion.Euler(0, Random.Range(0f, 360f), 0));
             }
             var dp = spawn + forward * 4f + right * 2.5f;
             int dx = Mathf.FloorToInt(dp.x), dz = Mathf.FloorToInt(dp.z);

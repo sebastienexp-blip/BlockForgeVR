@@ -2,7 +2,9 @@ using UnityEngine;
 
 namespace BlockForge.Items
 {
-    public enum ItemKind { Sword, Axe, Pickaxe, Shovel, Hammer, Spear, Blaster, Tnt, Crate, Ball, Bow, Torch, Count }
+    public enum ItemKind { Sword, Axe, Pickaxe, Shovel, Hammer, Spear, Blaster, Tnt, Crate, Ball, Bow, Torch,
+        Dagger, Katana, BattleAxe, Mace, Halberd, Scythe, Shield, ThrowingKnife, Watermelon, Pumpkin, Barrel, Lantern, Chair,
+        Apple, Pear, Banana, Orange, Grapes, Carrot, Potato, Tomato, Bread, Count }
 
     /// <summary>Fabrique des objets en cubes (style Minecraft), entièrement physiques.</summary>
     public static class ItemFactory
@@ -28,6 +30,28 @@ namespace BlockForge.Items
                 case ItemKind.Ball: return "Ballon";
                 case ItemKind.Bow: return "Arc";
                 case ItemKind.Torch: return "Torche";
+                case ItemKind.Dagger: return "Dague";
+                case ItemKind.Katana: return "Katana";
+                case ItemKind.BattleAxe: return "Hache de guerre";
+                case ItemKind.Mace: return "Masse d'armes";
+                case ItemKind.Halberd: return "Hallebarde";
+                case ItemKind.Scythe: return "Faux";
+                case ItemKind.Shield: return "Bouclier";
+                case ItemKind.ThrowingKnife: return "Couteau de lancer";
+                case ItemKind.Watermelon: return "Pastèque";
+                case ItemKind.Pumpkin: return "Citrouille";
+                case ItemKind.Barrel: return "Tonneau";
+                case ItemKind.Lantern: return "Lanterne";
+                case ItemKind.Chair: return "Chaise";
+                case ItemKind.Apple: return "Pomme";
+                case ItemKind.Pear: return "Poire";
+                case ItemKind.Banana: return "Banane";
+                case ItemKind.Orange: return "Orange";
+                case ItemKind.Grapes: return "Raisin";
+                case ItemKind.Carrot: return "Carotte";
+                case ItemKind.Potato: return "Pomme de terre";
+                case ItemKind.Tomato: return "Tomate";
+                case ItemKind.Bread: return "Pain";
                 default: return k.ToString();
             }
         }
@@ -55,7 +79,7 @@ namespace BlockForge.Items
                     Part(root, new Vector3(0, 0, 0.1f), new Vector3(0.04f, 0.2f, 0.04f), Gold);
                     var blade = Part(root, new Vector3(0, 0, 0.52f), new Vector3(0.016f, 0.065f, 0.8f), Diamond, 0.8f, 0.3f);
                     Part(root, new Vector3(0, 0, 0.95f), new Vector3(0.014f, 0.035f, 0.08f), Diamond, 0.8f, 0.3f);
-                    rb.mass = 1.3f;
+                    rb.mass = 0.85f;
                     g.SetGrip(Vector3.zero, Vector3.zero);
                     g.SetShaft(-0.05f, 0.04f);
                     d = Dealer(root, 9f, 1.2f, true, ToolKind.None);
@@ -69,7 +93,7 @@ namespace BlockForge.Items
                     // Tranchant vers l'avant de la main (-Y local de la poignée)
                     var head = Part(root, new Vector3(0, -0.08f, 0.55f), new Vector3(0.035f, 0.2f, 0.16f), Iron, 0.7f, 0.4f);
                     Part(root, new Vector3(0, 0.035f, 0.55f), new Vector3(0.05f, 0.05f, 0.08f), Iron * 0.8f);
-                    rb.mass = 2f;
+                    rb.mass = 1.15f;
                     g.SetGrip(Vector3.zero, Vector3.zero);
                     g.SetShaft(-0.1f, 0.42f);
                     d = Dealer(root, 8.5f, 1.6f, true, ToolKind.Axe);
@@ -82,7 +106,7 @@ namespace BlockForge.Items
                     Part(root, new Vector3(0, 0, 0.6f), new Vector3(0.05f, 0.5f, 0.05f), Diamond, 0.7f, 0.3f);
                     Part(root, new Vector3(0, 0.27f, 0.58f), new Vector3(0.04f, 0.06f, 0.06f), Diamond, 0.7f, 0.3f);
                     Part(root, new Vector3(0, -0.27f, 0.58f), new Vector3(0.04f, 0.06f, 0.06f), Diamond, 0.7f, 0.3f);
-                    rb.mass = 2f;
+                    rb.mass = 1.15f;
                     g.SetGrip(Vector3.zero, Vector3.zero);
                     g.SetShaft(-0.1f, 0.45f);
                     d = Dealer(root, 6f, 1.7f, true, ToolKind.Pickaxe);
@@ -92,7 +116,7 @@ namespace BlockForge.Items
                 {
                     Part(root, new Vector3(0, 0, 0.3f), new Vector3(0.04f, 0.04f, 0.8f), Wood);
                     Part(root, new Vector3(0, 0, 0.78f), new Vector3(0.2f, 0.03f, 0.24f), Iron, 0.7f, 0.4f);
-                    rb.mass = 1.8f;
+                    rb.mass = 1f;
                     g.SetGrip(Vector3.zero, Vector3.zero);
                     g.SetShaft(-0.08f, 0.6f);
                     d = Dealer(root, 5f, 1.6f, true, ToolKind.Shovel);
@@ -103,7 +127,7 @@ namespace BlockForge.Items
                     Part(root, new Vector3(0, 0, 0.3f), new Vector3(0.045f, 0.045f, 0.85f), Wood);
                     Part(root, new Vector3(0, 0, 0.72f), new Vector3(0.24f, 0.24f, 0.3f), Iron * 0.85f, 0.6f, 0.5f);
                     Part(root, new Vector3(0, 0, -0.12f), new Vector3(0.06f, 0.06f, 0.05f), Iron);
-                    rb.mass = 5f;
+                    rb.mass = 2.6f;
                     g.SetGrip(Vector3.zero, Vector3.zero);
                     g.SetShaft(-0.08f, 0.5f);
                     d = Dealer(root, 13f, 2.6f, true, ToolKind.None);
@@ -113,7 +137,7 @@ namespace BlockForge.Items
                 {
                     Part(root, new Vector3(0, 0, 0.45f), new Vector3(0.035f, 0.035f, 1.8f), Wood);
                     var tip = Part(root, new Vector3(0, 0, 1.45f), new Vector3(0.02f, 0.07f, 0.22f), Iron, 0.8f, 0.4f);
-                    rb.mass = 1.8f;
+                    rb.mass = 1.1f;
                     g.SetGrip(new Vector3(0, 0, -0.1f), Vector3.zero);
                     g.SetShaft(-0.4f, 1.2f);
                     d = Dealer(root, 11f, 0.9f, true, ToolKind.None);
@@ -201,6 +225,262 @@ namespace BlockForge.Items
                     TorchLight.Attach(root, new Vector3(0, 0, 0.36f));
                     break;
                 }
+                case ItemKind.Dagger:
+                {
+                    var leather = new Color(0.32f, 0.2f, 0.12f);
+                    Part(root, Vector3.zero, new Vector3(0.03f, 0.032f, 0.12f), leather);
+                    Part(root, new Vector3(0, 0, -0.07f), new Vector3(0.04f, 0.04f, 0.025f), Gold);
+                    Part(root, new Vector3(0, 0, 0.07f), new Vector3(0.03f, 0.1f, 0.025f), Gold);
+                    var blade = Part(root, new Vector3(0, 0, 0.21f), new Vector3(0.012f, 0.042f, 0.26f), Iron, 0.85f, 0.6f);
+                    Part(root, new Vector3(0, 0, 0.36f), new Vector3(0.01f, 0.022f, 0.05f), Iron, 0.85f, 0.6f);
+                    rb.mass = 0.35f;
+                    g.SetGrip(Vector3.zero, Vector3.zero);
+                    g.SetShaft(-0.04f, 0.03f);
+                    d = Dealer(root, 7.5f, 0.8f, true, ToolKind.None);
+                    d.Sharp.Add(blade.GetComponent<Collider>());
+                    var imp = root.AddComponent<Impaler>(); imp.Blade = blade.GetComponent<Collider>(); imp.Length = 0.28f; imp.MinSpeed = 2f;
+                    break;
+                }
+                case ItemKind.Katana:
+                {
+                    var dark = new Color(0.12f, 0.1f, 0.12f);
+                    Part(root, new Vector3(0, 0, -0.03f), new Vector3(0.03f, 0.036f, 0.28f), dark);
+                    Part(root, new Vector3(0, 0, 0.12f), new Vector3(0.075f, 0.08f, 0.012f), Gold * 0.8f, 0.6f, 0.6f);
+                    var b1 = Part(root, new Vector3(0, 0, 0.32f), new Vector3(0.009f, 0.036f, 0.38f), new Color(0.88f, 0.9f, 0.94f), 0.9f, 0.7f);
+                    var b2 = Part(root, new Vector3(0, 0.012f, 0.68f), new Vector3(0.009f, 0.034f, 0.36f), new Color(0.88f, 0.9f, 0.94f), 0.9f, 0.7f);
+                    b2.transform.localRotation = Quaternion.Euler(-3.5f, 0, 0); // légère courbure
+                    var b3 = Part(root, new Vector3(0, 0.03f, 0.9f), new Vector3(0.008f, 0.022f, 0.1f), new Color(0.88f, 0.9f, 0.94f), 0.9f, 0.7f);
+                    b3.transform.localRotation = Quaternion.Euler(-8f, 0, 0);
+                    rb.mass = 0.8f;
+                    g.SetGrip(Vector3.zero, Vector3.zero);
+                    g.SetShaft(-0.14f, 0.08f);
+                    d = Dealer(root, 10.5f, 1f, true, ToolKind.None);
+                    d.Sharp.Add(b1.GetComponent<Collider>()); d.Sharp.Add(b2.GetComponent<Collider>()); d.Sharp.Add(b3.GetComponent<Collider>());
+                    break;
+                }
+                case ItemKind.BattleAxe:
+                {
+                    Part(root, new Vector3(0, 0, 0.3f), new Vector3(0.042f, 0.042f, 0.95f), Wood * 0.8f);
+                    var h1 = Part(root, new Vector3(0, -0.1f, 0.68f), new Vector3(0.03f, 0.17f, 0.26f), Iron, 0.75f, 0.5f);
+                    var h2 = Part(root, new Vector3(0, 0.1f, 0.68f), new Vector3(0.03f, 0.17f, 0.26f), Iron, 0.75f, 0.5f);
+                    Part(root, new Vector3(0, 0, 0.68f), new Vector3(0.06f, 0.06f, 0.12f), Iron * 0.7f);
+                    rb.mass = 1.6f;
+                    g.SetGrip(Vector3.zero, Vector3.zero);
+                    g.SetShaft(-0.12f, 0.5f);
+                    d = Dealer(root, 11.5f, 1.8f, true, ToolKind.Axe);
+                    d.Sharp.Add(h1.GetComponent<Collider>()); d.Sharp.Add(h2.GetComponent<Collider>());
+                    break;
+                }
+                case ItemKind.Mace:
+                {
+                    Part(root, new Vector3(0, 0, 0.18f), new Vector3(0.04f, 0.04f, 0.6f), Wood * 0.7f);
+                    Part(root, new Vector3(0, 0, 0.55f), new Vector3(0.13f, 0.13f, 0.15f), Iron * 0.75f, 0.6f, 0.6f);
+                    foreach (var o in new[] { Vector3.up, Vector3.down, Vector3.left, Vector3.right })
+                    {
+                        var sp = Part(root, new Vector3(0, 0, 0.55f) + o * 0.08f, new Vector3(0.035f, 0.035f, 0.035f), Iron, 0.8f, 0.7f);
+                        sp.transform.localRotation = Quaternion.Euler(45f, 45f, 0f);
+                    }
+                    Part(root, new Vector3(0, 0, 0.65f), new Vector3(0.035f, 0.035f, 0.05f), Iron, 0.8f, 0.7f);
+                    rb.mass = 1.5f;
+                    g.SetGrip(Vector3.zero, Vector3.zero);
+                    g.SetShaft(-0.08f, 0.3f);
+                    d = Dealer(root, 12.5f, 1.4f, true, ToolKind.None);
+                    break;
+                }
+                case ItemKind.Halberd:
+                {
+                    Part(root, new Vector3(0, 0, 0.55f), new Vector3(0.036f, 0.036f, 1.9f), Wood);
+                    var blade = Part(root, new Vector3(0, -0.11f, 1.3f), new Vector3(0.025f, 0.2f, 0.28f), Iron, 0.75f, 0.5f);
+                    Part(root, new Vector3(0, 0.07f, 1.32f), new Vector3(0.025f, 0.12f, 0.05f), Iron * 0.85f);
+                    var tip = Part(root, new Vector3(0, 0, 1.6f), new Vector3(0.02f, 0.05f, 0.22f), Iron, 0.8f, 0.5f);
+                    rb.mass = 1.6f;
+                    g.SetGrip(new Vector3(0, 0, -0.1f), Vector3.zero);
+                    g.SetShaft(-0.35f, 1.1f);
+                    d = Dealer(root, 12f, 1f, true, ToolKind.Axe);
+                    d.Sharp.Add(blade.GetComponent<Collider>()); d.Sharp.Add(tip.GetComponent<Collider>());
+                    var imp = root.AddComponent<Impaler>(); imp.Blade = tip.GetComponent<Collider>(); imp.Length = 0.6f; imp.MinSpeed = 2f;
+                    break;
+                }
+                case ItemKind.Scythe:
+                {
+                    Part(root, new Vector3(0, 0, 0.45f), new Vector3(0.034f, 0.034f, 1.55f), Wood * 0.85f);
+                    Part(root, new Vector3(0, -0.07f, 0.35f), new Vector3(0.03f, 0.12f, 0.03f), Wood * 0.85f); // poignée de côté
+                    var b1 = Part(root, new Vector3(0, -0.3f, 1.2f), new Vector3(0.012f, 0.55f, 0.07f), new Color(0.75f, 0.77f, 0.8f), 0.85f, 0.6f);
+                    var b2 = Part(root, new Vector3(0, -0.66f, 1.15f), new Vector3(0.012f, 0.22f, 0.05f), new Color(0.75f, 0.77f, 0.8f), 0.85f, 0.6f);
+                    b2.transform.localRotation = Quaternion.Euler(-18f, 0, 0);
+                    rb.mass = 1.3f;
+                    g.SetGrip(Vector3.zero, Vector3.zero);
+                    g.SetShaft(-0.25f, 0.9f);
+                    d = Dealer(root, 11f, 0.8f, true, ToolKind.None);
+                    d.BladeAxis = Vector3.down; // la lame part sur le côté du manche
+                    d.Sharp.Add(b1.GetComponent<Collider>()); d.Sharp.Add(b2.GetComponent<Collider>());
+                    break;
+                }
+                case ItemKind.Shield:
+                {
+                    // Tenu par la poignée : la face du bouclier regarde vers l'avant de la main
+                    Part(root, Vector3.zero, new Vector3(0.03f, 0.03f, 0.13f), Wood * 0.6f);
+                    var board = Part(root, new Vector3(0, -0.06f, 0.04f), new Vector3(0.5f, 0.04f, 0.62f), new Color(0.55f, 0.15f, 0.12f));
+                    foreach (var z in new[] { -0.26f, 0.34f }) Object.DestroyImmediate(Part(root, new Vector3(0, -0.063f, z), new Vector3(0.52f, 0.045f, 0.035f), Iron * 0.8f).GetComponent<Collider>());
+                    foreach (var x in new[] { -0.24f, 0.24f }) Object.DestroyImmediate(Part(root, new Vector3(x, -0.063f, 0.04f), new Vector3(0.035f, 0.045f, 0.64f), Iron * 0.8f).GetComponent<Collider>());
+                    Part(root, new Vector3(0, -0.09f, 0.04f), new Vector3(0.12f, 0.03f, 0.12f), Gold, 0.7f, 0.6f);
+                    rb.mass = 1.4f;
+                    g.SetGrip(Vector3.zero, Vector3.zero);
+                    d = Dealer(root, 4f, 0.5f, false, ToolKind.None);
+                    break;
+                }
+                case ItemKind.ThrowingKnife:
+                {
+                    Part(root, Vector3.zero, new Vector3(0.022f, 0.026f, 0.09f), new Color(0.15f, 0.15f, 0.17f));
+                    var blade = Part(root, new Vector3(0, 0, 0.11f), new Vector3(0.008f, 0.03f, 0.14f), Iron, 0.9f, 0.6f);
+                    rb.mass = 0.18f;
+                    g.SetGrip(Vector3.zero, Vector3.zero);
+                    d = Dealer(root, 8f, 0.4f, true, ToolKind.None);
+                    d.Sharp.Add(blade.GetComponent<Collider>());
+                    var imp = root.AddComponent<Impaler>(); imp.Blade = blade.GetComponent<Collider>(); imp.Length = 0.16f; imp.MinSpeed = 3f;
+                    break;
+                }
+                case ItemKind.Watermelon:
+                {
+                    Part(root, Vector3.zero, new Vector3(0.3f, 0.28f, 0.4f), new Color(0.2f, 0.55f, 0.18f));
+                    foreach (var x in new[] { -0.09f, 0f, 0.09f })
+                        Object.DestroyImmediate(Part(root, new Vector3(x, 0.001f, 0), new Vector3(0.035f, 0.285f, 0.405f), new Color(0.1f, 0.35f, 0.1f)).GetComponent<Collider>());
+                    rb.mass = 3f;
+                    var sl = root.AddComponent<Sliceable>(); sl.Inside = new Color(0.92f, 0.2f, 0.25f); sl.MinVolume = 0.0003f; sl.Bleeds = false;
+                    var wf = root.AddComponent<Food>(); wf.Nutrition = 40f; wf.Bites = 8; wf.Crunchy = true; wf.Inside = sl.Inside;
+                    break;
+                }
+                case ItemKind.Pumpkin:
+                {
+                    Part(root, Vector3.zero, new Vector3(0.38f, 0.32f, 0.38f), new Color(0.95f, 0.55f, 0.1f));
+                    Object.DestroyImmediate(Part(root, new Vector3(0, 0.19f, 0), new Vector3(0.05f, 0.08f, 0.05f), new Color(0.35f, 0.5f, 0.15f)).GetComponent<Collider>());
+                    rb.mass = 3.5f;
+                    var sl = root.AddComponent<Sliceable>(); sl.Inside = new Color(1f, 0.7f, 0.25f); sl.Bleeds = false; sl.MinVolume = 0.0003f;
+                    break;
+                }
+                case ItemKind.Barrel:
+                {
+                    var oak = new Color(0.55f, 0.36f, 0.18f);
+                    Part(root, Vector3.zero, new Vector3(0.5f, 0.7f, 0.5f), oak);
+                    foreach (var y in new[] { -0.24f, 0.24f })
+                        Object.DestroyImmediate(Part(root, new Vector3(0, y, 0), new Vector3(0.52f, 0.05f, 0.52f), new Color(0.3f, 0.3f, 0.32f), 0.5f, 0.6f).GetComponent<Collider>());
+                    rb.mass = 9f;
+                    var sl = root.AddComponent<Sliceable>(); sl.Inside = new Color(0.75f, 0.58f, 0.35f); sl.Bleeds = false;
+                    break;
+                }
+                case ItemKind.Lantern:
+                {
+                    var iron = new Color(0.25f, 0.25f, 0.27f);
+                    Part(root, Vector3.zero, new Vector3(0.16f, 0.2f, 0.16f), iron, 0.4f, 0.6f);
+                    var glow = Part(root, Vector3.zero, new Vector3(0.12f, 0.15f, 0.12f), Color.white);
+                    glow.GetComponent<Renderer>().sharedMaterial = Mats.Unlit(new Color(1f, 0.85f, 0.45f));
+                    Object.DestroyImmediate(glow.GetComponent<Collider>());
+                    Part(root, new Vector3(0, 0.15f, 0), new Vector3(0.03f, 0.08f, 0.03f), iron);
+                    rb.mass = 0.6f;
+                    g.SetGrip(new Vector3(0, 0.17f, 0), Quaternion.Euler(-90f, 0, 0));
+                    TorchLight.Attach(root, Vector3.zero);
+                    break;
+                }
+                case ItemKind.Chair:
+                {
+                    var oak = new Color(0.6f, 0.42f, 0.24f);
+                    Part(root, new Vector3(0, 0.22f, 0), new Vector3(0.42f, 0.05f, 0.42f), oak);
+                    foreach (var x in new[] { -0.18f, 0.18f }) foreach (var z in new[] { -0.18f, 0.18f })
+                        Part(root, new Vector3(x, 0, z), new Vector3(0.05f, 0.42f, 0.05f), oak * 0.85f);
+                    Part(root, new Vector3(0, 0.5f, -0.19f), new Vector3(0.42f, 0.5f, 0.04f), oak);
+                    rb.mass = 4f;
+                    var sl = root.AddComponent<Sliceable>(); sl.Inside = new Color(0.8f, 0.62f, 0.4f); sl.Bleeds = false;
+                    d = Dealer(root, 3f, 0.4f, false, ToolKind.None);
+                    break;
+                }
+                case ItemKind.Apple:
+                {
+                    Part(root, Vector3.zero, new Vector3(0.085f, 0.078f, 0.085f), new Color(0.8f, 0.1f, 0.1f), 0.55f);
+                    NoCol(Part(root, new Vector3(0, 0.05f, 0), new Vector3(0.008f, 0.025f, 0.008f), new Color(0.35f, 0.22f, 0.1f)));
+                    var leaf = NoCol(Part(root, new Vector3(0.012f, 0.058f, 0), new Vector3(0.022f, 0.004f, 0.012f), new Color(0.25f, 0.6f, 0.15f)));
+                    leaf.transform.localRotation = Quaternion.Euler(0, 0, 20f);
+                    MakeFood(root, rb, 0.18f, FoodKind.Fruit, 14f, 4, true, new Color(0.97f, 0.93f, 0.72f));
+                    break;
+                }
+                case ItemKind.Pear:
+                {
+                    var c = new Color(0.72f, 0.82f, 0.25f);
+                    Part(root, Vector3.zero, new Vector3(0.078f, 0.065f, 0.078f), c, 0.5f);
+                    Part(root, new Vector3(0, 0.05f, 0), new Vector3(0.05f, 0.05f, 0.05f), c, 0.5f);
+                    NoCol(Part(root, new Vector3(0, 0.085f, 0), new Vector3(0.007f, 0.025f, 0.007f), new Color(0.35f, 0.22f, 0.1f)));
+                    MakeFood(root, rb, 0.17f, FoodKind.Fruit, 13f, 4, true, new Color(0.96f, 0.95f, 0.75f));
+                    break;
+                }
+                case ItemKind.Banana:
+                {
+                    var y = new Color(0.98f, 0.85f, 0.2f);
+                    for (int k = -1; k <= 1; k++)
+                    {
+                        var seg = Part(root, new Vector3(0, -Mathf.Abs(k) * -0.012f, k * 0.06f), new Vector3(0.032f, 0.03f, 0.068f), y, 0.4f);
+                        seg.transform.localRotation = Quaternion.Euler(k * 14f, 0, 0);
+                    }
+                    NoCol(Part(root, new Vector3(0, 0.02f, 0.105f), new Vector3(0.012f, 0.012f, 0.025f), new Color(0.35f, 0.25f, 0.1f)));
+                    NoCol(Part(root, new Vector3(0, 0.02f, -0.1f), new Vector3(0.01f, 0.01f, 0.012f), new Color(0.25f, 0.18f, 0.08f)));
+                    MakeFood(root, rb, 0.15f, FoodKind.Fruit, 14f, 4, false, new Color(0.98f, 0.95f, 0.78f));
+                    break;
+                }
+                case ItemKind.Orange:
+                {
+                    Part(root, Vector3.zero, new Vector3(0.082f, 0.08f, 0.082f), new Color(1f, 0.55f, 0.08f), 0.45f);
+                    NoCol(Part(root, new Vector3(0, 0.042f, 0), new Vector3(0.015f, 0.006f, 0.015f), new Color(0.3f, 0.45f, 0.15f)));
+                    MakeFood(root, rb, 0.2f, FoodKind.Fruit, 13f, 4, false, new Color(1f, 0.62f, 0.15f));
+                    break;
+                }
+                case ItemKind.Grapes:
+                {
+                    var p = new Color(0.4f, 0.12f, 0.45f);
+                    int n = 0;
+                    for (int ly = 0; ly < 4; ly++)
+                        for (int k = 0; k < 4 - ly; k++)
+                        {
+                            float a = k * 6.283f / Mathf.Max(1, 4 - ly) + ly;
+                            var g2 = Part(root, new Vector3(Mathf.Cos(a) * 0.022f * (4 - ly) / 3f, ly * 0.026f, Mathf.Sin(a) * 0.022f * (4 - ly) / 3f), Vector3.one * 0.026f, p * (0.85f + 0.05f * (n++ % 3)), 0.7f);
+                            if (n > 3) g2.GetComponent<Collider>().enabled = false;
+                        }
+                    NoCol(Part(root, new Vector3(0, 0.1f, 0), new Vector3(0.008f, 0.03f, 0.008f), new Color(0.35f, 0.3f, 0.12f)));
+                    MakeFood(root, rb, 0.2f, FoodKind.Fruit, 12f, 5, false, new Color(0.8f, 0.85f, 0.5f));
+                    break;
+                }
+                case ItemKind.Carrot:
+                {
+                    var o = new Color(0.98f, 0.5f, 0.1f);
+                    Part(root, new Vector3(0, 0, 0.04f), new Vector3(0.036f, 0.036f, 0.07f), o, 0.35f);
+                    Part(root, new Vector3(0, 0, -0.025f), new Vector3(0.028f, 0.028f, 0.06f), o, 0.35f);
+                    Part(root, new Vector3(0, 0, -0.07f), new Vector3(0.016f, 0.016f, 0.04f), o, 0.35f);
+                    foreach (float a in new[] { -18f, 0f, 18f })
+                    {
+                        var lf = NoCol(Part(root, new Vector3(0, 0, 0.1f), new Vector3(0.006f, 0.02f, 0.06f), new Color(0.25f, 0.65f, 0.15f)));
+                        lf.transform.localRotation = Quaternion.Euler(a, 0, 0);
+                    }
+                    MakeFood(root, rb, 0.1f, FoodKind.Vegetable, 10f, 3, true, new Color(1f, 0.58f, 0.15f));
+                    break;
+                }
+                case ItemKind.Potato:
+                {
+                    Part(root, Vector3.zero, new Vector3(0.07f, 0.052f, 0.09f), new Color(0.75f, 0.58f, 0.32f), 0.15f);
+                    MakeFood(root, rb, 0.17f, FoodKind.Vegetable, 8f, 3, true, new Color(0.98f, 0.93f, 0.7f));
+                    break;
+                }
+                case ItemKind.Tomato:
+                {
+                    Part(root, Vector3.zero, new Vector3(0.075f, 0.064f, 0.075f), new Color(0.88f, 0.12f, 0.08f), 0.7f);
+                    NoCol(Part(root, new Vector3(0, 0.034f, 0), new Vector3(0.04f, 0.006f, 0.012f), new Color(0.2f, 0.5f, 0.12f)));
+                    NoCol(Part(root, new Vector3(0, 0.034f, 0), new Vector3(0.012f, 0.006f, 0.04f), new Color(0.2f, 0.5f, 0.12f)));
+                    MakeFood(root, rb, 0.12f, FoodKind.Vegetable, 9f, 3, false, new Color(0.95f, 0.3f, 0.22f));
+                    break;
+                }
+                case ItemKind.Bread:
+                {
+                    Part(root, Vector3.zero, new Vector3(0.1f, 0.065f, 0.22f), new Color(0.78f, 0.5f, 0.22f), 0.2f);
+                    NoCol(Part(root, new Vector3(0, 0.03f, 0), new Vector3(0.08f, 0.01f, 0.19f), new Color(0.88f, 0.65f, 0.32f)));
+                    MakeFood(root, rb, 0.3f, FoodKind.Bread, 22f, 5, false, new Color(0.98f, 0.9f, 0.68f));
+                    break;
+                }
             }
             if (d != null) d.MinSpeed = 1.8f;
             Sandbox.Register(root);
@@ -217,6 +497,17 @@ namespace BlockForge.Items
             c.a = 1f;
             p.GetComponent<Renderer>().sharedMaterial = Mats.Lit(c, smooth, metal);
             return p;
+        }
+
+        static GameObject NoCol(GameObject p) { Object.DestroyImmediate(p.GetComponent<Collider>()); return p; }
+
+        /// <summary>Rend un objet mangeable (et découpable).</summary>
+        static void MakeFood(GameObject root, Rigidbody rb, float mass, FoodKind kind, float nutrition, int bites, bool crunchy, Color inside)
+        {
+            rb.mass = mass;
+            var f = root.AddComponent<Food>();
+            f.Kind = kind; f.Nutrition = nutrition; f.Bites = bites; f.Crunchy = crunchy; f.Inside = inside;
+            var sl = root.AddComponent<Sliceable>(); sl.Inside = inside; sl.Bleeds = false; sl.MinVolume = 0.00004f;
         }
 
         static ImpactDealer Dealer(GameObject root, float dmg, float mining, bool metal, ToolKind tool)

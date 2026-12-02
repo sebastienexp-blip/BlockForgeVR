@@ -31,6 +31,8 @@ namespace BlockForge.Items
         public bool Metal;
         public PhysicsHand Hand;            // si c'est une main
         public readonly HashSet<Collider> Sharp = new HashSet<Collider>();
+        /// <summary>Axe du tranchant dans le repère de l'arme (le long du manche pour épée/hache, sur le côté pour la faux).</summary>
+        public Vector3 BladeAxis = Vector3.forward;
 
         Rigidbody _rb;
         Grabbable _grab;
@@ -53,21 +55,35 @@ namespace BlockForge.Items
             }
         }
 
+        /// <summary>
+        /// Plan de coupe : il contient l'axe de la lame et la direction du mouvement au point d'impact.
+        /// Un coup d'estoc (dans l'axe de la lame) ne coupe pas, il transperce.
+        /// </summary>
+        bool CutPlane(Vector3 point, Vector3 vel, out Plane plane)
+        {
+            plane = default;
+            var axis = transform.TransformDirection(BladeAxis);
+            if (vel.sqrMagnitude < 0.01f) return false;
+            var n = Vector3.Cross(axis, vel.normalized);
+            if (n.sqrMagnitude < 0.12f) return false;
+            plane = new Plane(n.normalized, point);
+            return true;
+        }
+
         /// <summary>Sifflement de l'arme quand on la balance vite (plus grave pour les armes lourdes).</summary>
         void FixedUpdate()
         {
-            if (Time.time < _nextSwish) return;
-            bool wielded = Hand != null ? Hand.Held == null : (_grab != null && _grab.Holders > 0);
-            if (!wielded) return;
-            var body = _rb != null ? _rb : (Hand != null ? Hand.Body : null);
-            if (body == null) return;
-            float v = body.GetPointVelocity(transform.TransformPoint(_tipLocal)).magnitude;
-            float thr = Hand != null ? 5.5f : 5f;
-            if (v < thr) return;
-            _nextSwish = Time.time + 0.38f;
-            bool heavy = body.mass >= 3f;
-            float vol = Mathf.Clamp01((v - thr) / 6f + 0.25f) * (Hand != null ? 0.35f : 0.8f);
-            Sfx.Play(heavy ? "combat/swish_heavy" : "combat/swish_light", transform.TransformPoint(_tipLocal), vol, Mathf.Clamp(v / 9f, 0.85f, 1.2f));
+            // Seules les armes tenues sifflent (pas les mains vides), et uniquement quand on les balance :
+            // le déplacement du joueur (course, saut) est retiré de la vitesse
+            if (Time.time < _nextSwish || Hand != null || _grab == null || _grab.Holders == 0 || _rb == null) return;
+            var rig = VRRig.Instance;
+            var v = _rb.GetPointVelocity(transform.TransformPoint(_tipLocal)) - (rig != null ? rig.Velocity : Vector3.zero);
+            float speed = v.magnitude;
+            if (speed < 6f) return;
+            _nextSwish = Time.time + 0.4f;
+            bool heavy = _rb.mass >= 2.5f;
+            float vol = Mathf.Clamp01((speed - 6f) / 6f + 0.2f) * 0.7f;
+            Sfx.Play(heavy ? "combat/swish_heavy" : "combat/swish_light", transform.TransformPoint(_tipLocal), vol, Mathf.Clamp(speed / 10f, 0.85f, 1.15f));
         }
 
         void OnCollisionEnter(Collision c)
@@ -112,11 +128,30 @@ namespace BlockForge.Items
                 float dmg = eff2 * DamagePerSpeed * mult * massK * Settings.WeaponDamage;
                 if (dmg <= 0.5f) return;
                 float weaponMass = body != null ? Mathf.Min(body.mass, 8f) : 1.5f;
-                part.Owner.TakeHit(part, dmg, Settings.Dismember && sharp && hitSpeed > 3.5f && wielded, pv * weaponMass, contact.point);
+                // Lame : coupe réelle dans le sens du coup (plan contenant la lame et sa trajectoire)
+                bool sliced = false;
+                if (Settings.Dismember && sharp && wielded && hitSpeed > 3.2f && dmg > 12f && CutPlane(contact.point, pv, out var plane))
+                    sliced = part.Owner.SlicePart(part, plane, contact.point, pv.normalized * Mathf.Min(3f, hitSpeed * 0.3f));
+                part.Owner.TakeHit(part, dmg, false, pv * weaponMass, contact.point);
                 if (sharp) Sfx.Play(Sfx.Slash, contact.point, Mathf.Clamp(0.4f + dmg / 40f, 0.4f, 1f), Random.Range(0.9f, 1.2f));
                 else Sfx.Play(dmg > 25f || (body != null && body.mass >= 3f) ? "combat/punch_heavy" : "combat/punch", contact.point, Mathf.Clamp(0.35f + dmg / 30f, 0.35f, 1f), 1f / Mathf.Sqrt(massK));
                 HapticFeedback(Mathf.Clamp01(dmg / 30f) + 0.2f);
                 return;
+            }
+
+            // Animaux et objets découpables (morceaux, fruits…)
+            if (Sharp.Contains(contact.thisCollider) && wielded && Settings.Dismember)
+            {
+                var body2 = _rb != null ? _rb : null;
+                var pv2 = body2 != null ? body2.GetPointVelocity(contact.point) : -c.relativeVelocity;
+                if (c.rigidbody != null) pv2 -= c.rigidbody.GetPointVelocity(contact.point);
+                float hs = pv2.magnitude;
+                var animal = other.GetComponentInParent<Animal>();
+                if (animal != null && animal.enabled && hs > 3.5f && (hs - 1f) * DamagePerSpeed * Settings.WeaponDamage > 15f && CutPlane(contact.point, pv2, out var ap))
+                { animal.SliceBy(ap, contact.point, pv2.normalized * 1.5f); Sfx.Play("combat/slash", contact.point, 0.9f, 1f); return; }
+                var sl = other.GetComponentInParent<Sliceable>();
+                if (sl != null && sl.enabled && hs > 2.5f && CutPlane(contact.point, pv2, out var sp2))
+                { if (sl.Cut(sp2, contact.point, pv2.normalized * 1.2f) != null) Sfx.Play("combat/slash", contact.point, 0.7f, 1.1f); return; }
             }
 
             var tnt = other.GetComponentInParent<TntItem>();
