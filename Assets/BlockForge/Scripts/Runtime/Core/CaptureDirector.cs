@@ -456,7 +456,7 @@ namespace BlockForge
                 if (av != null)
                 {
                     av.Kill(); yield return new WaitForSeconds(3f); av.Freeze(120f);
-                    foreach (var nm in new[] { "UpperLegL", "LowerArmR", "UpperArmL", "Chest", "Pelvis", "Head" })
+                    foreach (var nm in new[] { "UpperLegL", "LowerArmR", "UpperArmL", "Head", "Chest", "Pelvis" })
                     {
                         RagdollPart pp = null; foreach (var p in av.GetComponentsInChildren<RagdollPart>()) if (p.name == nm && !p.Detached) pp = p;
                         if (pp == null) continue;
@@ -513,15 +513,19 @@ namespace BlockForge
                         if (p.IsHead)
                         {
                             var eye = p.transform.TransformPoint(new Vector3(-0.072f, 0.035f, 0.18f));
-                            fv.TakeHit(p, 16f, false, -fwd22 * 2f, eye); fv.GoreHit(p, eye, -fwd22 * 3f, 16f, false, false);
-                            fv.TakeHit(p, 20f, false, -fwd22 * 2f, eye); fv.GoreHit(p, eye, -fwd22 * 3f, 20f, false, false);
+                            fv.TakeHit(p, 9f, false, fwd22 * 0.5f, eye); fv.GoreHit(p, eye, fwd22 * 3f, 18f, false, false); fv.Face?.Injure(eye, 22f);
                             var cheek = p.transform.TransformPoint(new Vector3(0.1f, -0.04f, 0.16f));
-                            fv.TakeHit(p, 24f, false, -fwd22 * 2f, cheek); fv.GoreHit(p, cheek, -fwd22 * 3f, 24f, false, false);
+                            fv.GoreHit(p, cheek, fwd22 * 3f, 24f, false, false);
+                            var brow = p.transform.TransformPoint(new Vector3(0.07f, 0.09f, 0.17f));
+                            fv.GoreHit(p, brow, fwd22 * 3f, 30f, false, false);
                         }
-                        if (p.name == "UpperArmR") fv.GoreHit(p, p.transform.position + p.transform.forward * 0.07f, -fwd22 * 4f, 28f, false, false);
-                        if (p.name == "Chest") fv.GoreHit(p, p.transform.position + p.transform.forward * 0.13f, -fwd22 * 4f, 22f, true, false);
+                        if (p.name == "UpperArmR") fv.GoreHit(p, p.transform.position + p.transform.forward * 0.07f, fwd22 * 4f, 28f, false, false);
+                        if (p.name == "Chest") fv.GoreHit(p, p.transform.position + p.transform.forward * 0.13f, fwd22 * 4f, 22f, true, false);
+                        if (p.name == "Pelvis") fv.GoreHit(p, p.transform.position + p.transform.forward * 0.11f, fwd22 * 4f, 12f, true, false, true);
                     }
+                    fv.Freeze(30f);
                     yield return new WaitForSeconds(7f);
+                    Debug.Log("[Capture] hématomes : " + FindObjectsByType<HematomaFx>(FindObjectsSortMode.None).Length + " ; vivant " + fv.Alive);
                     var hp = fv.Face != null ? fv.Face.NosePoint : fv.Center + Vector3.up * 0.4f;
                     for (float t = 0; t < 0.2f; t += Time.deltaTime) { head.position = hp + fv.Face.Forward * 0.5f + Vector3.up * 0.03f; head.rotation = Quaternion.LookRotation(hp - head.position); yield return null; }
                     yield return Shot("23f_visage_blesse.png", null);

@@ -461,7 +461,8 @@ namespace BlockForge.Enemies
                 return;
             }
             bool stunned = Time.time < _stunUntil;
-            bool legsOk = _lLegL.Joint != null && _lLegR.Joint != null && _uLegL.Joint != null && _uLegR.Joint != null;
+            bool legsOk = _lLegL.Joint != null && _lLegR.Joint != null && _uLegL.Joint != null && _uLegR.Joint != null
+                          && !_lLegL.Stumped && !_lLegR.Stumped && !_uLegL.Stumped && !_uLegR.Stumped;
             if (!legsOk && !GoreSurvive) { Die(); return; }
             // Hémorragie : vidé de son sang, il meurt ; affaibli, il ne tient plus debout
             if (GoreSurvive)
@@ -799,6 +800,8 @@ namespace BlockForge.Enemies
                 return false;
             }
             float frac = fv / (kv + fv);
+            // Jambe tranchée (une bonne partie est tombée) : il ne tient plus debout
+            if (frac > 0.2f && (part == _uLegL || part == _uLegR || part == _lLegL || part == _lLegR)) part.Stumped = true;
             var rb2 = freeGo.AddComponent<Rigidbody>();
             rb2.mass = Mathf.Max(0.2f, part.Body.mass * frac);
             part.Body.mass = Mathf.Max(0.2f, part.Body.mass * (1f - frac));
@@ -1316,7 +1319,7 @@ namespace BlockForge.Enemies
         public Rigidbody Body;
         public Collider Col;
         public ConfigurableJoint Joint;
-        public bool IsHead, IsHand, CanSever, Detached;
+        public bool IsHead, IsHand, CanSever, Detached, Stumped;
         // Moteur d'animation : pose de liaison, pose cible et force du muscle
         public RagdollPart Parent;
         public Vector3 BindCenter, BindPivot, TargetPos;

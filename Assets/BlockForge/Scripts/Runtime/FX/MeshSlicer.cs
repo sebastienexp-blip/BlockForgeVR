@@ -284,6 +284,8 @@ namespace BlockForge
         static void AddRings(Builder b, List<Vector3[]> rings, List<float[]> lumps, Vector3 c, float centerLump, Vector3 fn, CapStyle st, int[] slot, float unit)
         {
             float lift = st.Lift / unit;
+            // La chair coupée se creuse (relief vers l'intérieur) : les os et organes, légèrement en avant, restent visibles
+            float lsign = st.Lift > 0f ? 1f : -1f;
             int cnt = rings[0].Length;
             for (int k = 0; k < rings.Count; k++)
             {
@@ -294,11 +296,11 @@ namespace BlockForge
                 if (last)
                 {
                     // Centre : éventail
-                    var cc = c + fn * (lift + centerLump / unit);
+                    var cc = c + fn * (lift + lsign * centerLump / unit);
                     for (int i = 0; i < cnt; i++)
                     {
                         int j = (i + 1) % cnt;
-                        Face(b, tri, cc, o[i] + fn * (lift + lo[i] / unit), o[j] + fn * (lift + lo[j] / unit), fn, st.Lumps > 0f && k > 0);
+                        Face(b, tri, cc, o[i] + fn * (lift + lsign * lo[i] / unit), o[j] + fn * (lift + lsign * lo[j] / unit), fn, st.Lumps > 0f && k > 0);
                     }
                 }
                 else
@@ -307,8 +309,8 @@ namespace BlockForge
                     for (int i = 0; i < cnt; i++)
                     {
                         int j = (i + 1) % cnt;
-                        var a0 = o[i] + fn * (lift + lo[i] / unit); var a1 = o[j] + fn * (lift + lo[j] / unit);
-                        var b0 = inn[i] + fn * (lift + li[i] / unit); var b1 = inn[j] + fn * (lift + li[j] / unit);
+                        var a0 = o[i] + fn * (lift + lsign * lo[i] / unit); var a1 = o[j] + fn * (lift + lsign * lo[j] / unit);
+                        var b0 = inn[i] + fn * (lift + lsign * li[i] / unit); var b1 = inn[j] + fn * (lift + lsign * li[j] / unit);
                         Face(b, tri, a0, a1, b1, fn, st.Lumps > 0f && k > 0);
                         Face(b, tri, a0, b1, b0, fn, st.Lumps > 0f && k > 0);
                     }
