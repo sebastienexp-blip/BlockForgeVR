@@ -466,7 +466,7 @@ namespace BlockForge.Enemies
             // Hémorragie : vidé de son sang, il meurt ; affaibli, il ne tient plus debout
             if (GoreSurvive)
             {
-                if (_dying) Bleed(0.5f * Time.fixedDeltaTime);
+                if (_dying) Bleed(1.8f * Time.fixedDeltaTime);
                 if (Blood <= 0f) { BleedOut(); return; }
                 _pain = Mathf.MoveTowards(_pain, 0f, Time.fixedDeltaTime * 0.08f);
             }

@@ -112,6 +112,7 @@ namespace BlockForge
             var segs = new List<Seg>();
             var cut = new List<Vector3>(2);
             int subCount = mesh.subMeshCount;
+            var tv = new V[3]; var td = new float[3];
             for (int sm = 0; sm < subCount; sm++)
             {
                 A.Sub = B.Sub = sm;
@@ -120,8 +121,12 @@ namespace BlockForge
                 {
                     V Get(int k) => new V { p = verts[k], n = hasN ? norms[k] : Vector3.up, uv = hasUV ? uvs[k] : Vector2.zero };
                     int i0 = tris[t], i1 = tris[t + 1], i2 = tris[t + 2];
-                    var tv = new[] { Get(i0), Get(i1), Get(i2) };
-                    var td = new[] { d[i0], d[i1], d[i2] };
+                    float d0 = d[i0], d1 = d[i1], d2 = d[i2];
+                    // Triangle entièrement d'un côté : copié tel quel (cas le plus fréquent, sans allocation)
+                    if (d0 >= 0f && d1 >= 0f && d2 >= 0f) { A.Tri(Get(i0), Get(i1), Get(i2)); continue; }
+                    if (d0 < 0f && d1 < 0f && d2 < 0f) { B.Tri(Get(i0), Get(i1), Get(i2)); continue; }
+                    tv[0] = Get(i0); tv[1] = Get(i1); tv[2] = Get(i2);
+                    td[0] = d0; td[1] = d1; td[2] = d2;
                     cut.Clear();
                     ClipTri(tv, td, A, B, cut);
                     if (cut.Count == 2 && (cut[0] - cut[1]).sqrMagnitude > 1e-14f) segs.Add(new Seg { a = cut[0], b = cut[1], sub = sm });
@@ -344,9 +349,10 @@ namespace BlockForge
             mats = uniq.ToArray();
         }
 
+        static readonly List<V> _pa = new List<V>(4), _pb = new List<V>(4);
         static void ClipTri(V[] v, float[] d, Builder above, Builder below, List<Vector3> cut)
         {
-            var pa = new List<V>(4); var pb = new List<V>(4);
+            var pa = _pa; var pb = _pb; pa.Clear(); pb.Clear();
             for (int i = 0; i < 3; i++)
             {
                 int j = (i + 1) % 3;

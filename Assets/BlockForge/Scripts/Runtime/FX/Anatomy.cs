@@ -255,6 +255,7 @@ namespace BlockForge
                     PartAnatomy(mb, p.name, size * 0.5f, box.center, female);
                     var mesh = mb.Build(out var mats);
                     Cache[key] = e = (mesh, mats);
+                    Debug.Log("[BlockForge] Anatomie " + key + " : " + mesh.vertexCount + " sommets, " + mats.Length + " matériaux");
                 }
                 var go = new GameObject("Anatomie");
                 go.layer = p.gameObject.layer;
