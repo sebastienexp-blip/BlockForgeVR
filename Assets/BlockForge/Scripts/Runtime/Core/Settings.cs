@@ -36,6 +36,8 @@ namespace BlockForge
         public static float HandStrength = 1f;
         public static bool HeavyFeel = true;
         public static bool ShowBody = true;          // corps complet visible (bras, torse, jambes)
+        public static int PlayerLook;                // apparence du joueur : 0 classique, 1 James, 2 James (nu)
+        public static readonly string[] LookNames = { "Classique (blocs)", "James", "James (nu)" };
         public static float ThrowPower = 1.25f;
         public static float Haptics = 1f;
         public static bool Climbing = true;
@@ -110,7 +112,7 @@ namespace BlockForge
             Seated = B("seated", Seated); HeadRelativeMove = B("headmove", HeadRelativeMove); Footsteps = B("steps", Footsteps);
             HandStrength = F("hand", HandStrength); HeavyFeel = B("heavy", HeavyFeel); ThrowPower = F("throw", ThrowPower);
             Haptics = F("hapt", Haptics); Climbing = B("climb", Climbing); WeaponDamage = F("wdmg", WeaponDamage);
-            Dismember = B("dism", Dismember); Blood = B("blood", Blood); Gore = B("gore", Gore); HandStyle = I("hstyle", HandStyle); ShowBody = B("body", ShowBody); GrabRadius = F("grab", GrabRadius);
+            Dismember = B("dism", Dismember); Blood = B("blood", Blood); Gore = B("gore", Gore); HandStyle = I("hstyle", HandStyle); ShowBody = B("body", ShowBody); PlayerLook = Mathf.Clamp(I("plook", PlayerLook), 0, LookNames.Length - 1); GrabRadius = F("grab", GrabRadius);
             LaserRange = F("laser", LaserRange); ShowGhost = B("ghost", ShowGhost); LaserBreak = B("lbreak", LaserBreak);
             MiningPower = F("mine", MiningPower); BreakEffects = B("bfx", BreakEffects);
             RenderScale = F("rscale", RenderScale); Shadows = I("shadows", Shadows); FogDistance = F("fog", FogDistance);
@@ -130,7 +132,7 @@ namespace BlockForge
             SB("autojump", AutoJump); SF("jump", JumpPower); SI("vig", Vignette); SF("height", HeightOffset); SB("seated", Seated);
             SB("headmove", HeadRelativeMove); SB("steps", Footsteps);
             SF("hand", HandStrength); SB("heavy", HeavyFeel); SF("throw", ThrowPower); SF("hapt", Haptics); SB("climb", Climbing);
-            SF("wdmg", WeaponDamage); SB("dism", Dismember); SB("blood", Blood); SB("gore", Gore); SI("hstyle", HandStyle); SB("body", ShowBody); SF("grab", GrabRadius);
+            SF("wdmg", WeaponDamage); SB("dism", Dismember); SB("blood", Blood); SB("gore", Gore); SI("hstyle", HandStyle); SB("body", ShowBody); SI("plook", PlayerLook); SF("grab", GrabRadius);
             SF("laser", LaserRange); SB("ghost", ShowGhost); SB("lbreak", LaserBreak); SF("mine", MiningPower); SB("bfx", BreakEffects);
             SF("rscale", RenderScale); SI("shadows", Shadows); SF("fog", FogDistance); SF("parts", Particles); SB("daycyc", DayCycle);
             SF("daymin", DayMinutes); SF("tod", TimeOfDay); SI("msaa", Msaa); SB("fps", ShowFps); SB("wrist", ShowWrist); SB("sign", ShowSign);

@@ -295,6 +295,7 @@ namespace BlockForge.UI
             Toggle("Mode ultra gore", () => Settings.Gore, v => Settings.Gore = v, "Os, chair, organes, jets de sang, plaies, éviscération (PNJ et animaux)");
             Choice("Style des mains", Settings.HandNames, () => Settings.HandStyle, v => Settings.HandStyle = v);
             Toggle("Corps complet", () => Settings.ShowBody, v => Settings.ShowBody = v, "Bras, torse et jambes visibles");
+            Choice("Apparence du joueur", Settings.LookNames, () => Settings.PlayerLook, v => Settings.PlayerLook = v, "Ton personnage (visible en baissant les yeux)");
         }
 
         void TabBuild()

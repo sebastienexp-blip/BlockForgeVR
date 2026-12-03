@@ -536,6 +536,27 @@ namespace BlockForge
             foreach (var r in hiddenR) if (r != null) r.enabled = true;
             Settings.Gore = false; Settings.Blood = false;
 
+            // 23h) Apparence du joueur : personnage « James » (vu de face, de côté, puis en baissant les yeux)
+            Sandbox.Instance.ClearSpawned(); rig.Respawn(); yield return null;
+            {
+                Settings.PlayerLook = 1;
+                var fw = rig.transform.forward; fw.y = 0f; fw.Normalize();
+                head.localPosition = headLocal; head.localRotation = Quaternion.identity;
+                yield return null;
+                var hp0 = head.position;
+                PlayerAvatar.SetHeadOverride(hp0, Quaternion.LookRotation(fw));
+                for (float t = 0; t < 0.6f; t += Time.deltaTime) { head.position = hp0 + fw * 1.9f - Vector3.up * 0.55f; head.rotation = Quaternion.LookRotation(hp0 - Vector3.up * 0.75f - head.position); yield return null; }
+                yield return Shot("23h_james_face.png", null);
+                var sd = Vector3.Cross(Vector3.up, fw);
+                for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.position = hp0 + sd * 1.9f - Vector3.up * 0.55f; head.rotation = Quaternion.LookRotation(hp0 - Vector3.up * 0.75f - head.position); yield return null; }
+                yield return Shot("23h_james_cote.png", null);
+                PlayerAvatar.ClearHeadOverride();
+                for (float t = 0; t < 0.4f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(62f, 0f, 0f); yield return null; }
+                yield return Shot("23h_james_vue_joueur.png", null);
+                Settings.PlayerLook = 0;
+                yield return null;
+            }
+
             // 24) Map « Salon » (modèle 3D importé) et PNJ extra « Girl »
             Settings.MapType = 3;
             VoxelWorld.Instance.Regenerate(); Sandbox.Instance.ClearSpawned(); rig.Respawn(); Sandbox.Instance.RebuildStart();

@@ -23,7 +23,8 @@ namespace BlockForge.Player
         float _bodyYaw, _phase, _moveAmount;
         Vector3 _lastFeet, _vel;
         bool _init, _shown = true;
-        int _style = -1;
+        int _style = -1, _look = -1;
+        AvatarModel _model;
 
         static bool _override;
         static Vector3 _ovPos;
@@ -78,7 +79,24 @@ namespace BlockForge.Player
             return a;
         }
 
-        void OnDestroy() => Application.onBeforeRender -= Pose;
+        void OnDestroy() { Application.onBeforeRender -= Pose; _model?.Destroy(); }
+
+        /// <summary>Change de personnage quand le réglage « Apparence du joueur » change.</summary>
+        void EnsureLook()
+        {
+            int look = Settings.PlayerLook;
+            if (look == _look) return;
+            _look = look;
+            _model?.Destroy(); _model = null;
+            if (look <= 0) return;
+            var skin = new Color(0.86f, 0.66f, 0.54f);
+            _model = AvatarModel.Load("James", look == 1, skin, Layers.Player);
+            if (_model != null)
+            {
+                _model.Root.transform.SetParent(transform, false);
+                foreach (var r in _model.Root.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            }
+        }
 
         void AddOverlay(Transform src, ArmorSlot slot, Vector3 add)
         {
@@ -143,7 +161,9 @@ namespace BlockForge.Player
         {
             if (_rig == null || _rig.Head == null) return;
             bool on = Settings.ShowBody;
-            Show(on);
+            EnsureLook();
+            Show(on && _model == null);
+            if (_model != null) _model.Renderer.enabled = on;
             _rig.LeftHand.ShowSleeve(!on);
             _rig.RightHand.ShowSleeve(!on);
             if (!on) return;
@@ -183,6 +203,7 @@ namespace BlockForge.Player
             var bodyRot = Quaternion.Euler(0f, _bodyYaw, 0f);
             var fwd = bodyRot * Vector3.forward;
             var right = bodyRot * Vector3.right;
+            if (_model != null) { PoseModel(headPos, headRot, floorY, fwd, right, bodyRot, speed, dt); return; }
 
             // Cou et bassin (un peu en arrière des yeux)
             var neck = headPos + Vector3.down * 0.2f - fwd * 0.09f;
@@ -237,6 +258,78 @@ namespace BlockForge.Player
                 _cape.localScale = new Vector3(0.42f, 1.0f, 0.025f);
                 _capeTrim.SetPositionAndRotation(top + chestRot * new Vector3(0f, 0f, 0.02f), chestRot);
                 _capeTrim.localScale = new Vector3(0.44f, 0.05f, 0.08f);
+            }
+        }
+
+        /// <summary>
+        /// Personnage 3D : os du modèle posés sur le corps du joueur (tête = casque, mains = manettes, jambes qui marchent).
+        /// En vue à la première personne, la tête du modèle est repliée (on ne voit pas l'intérieur de son crâne).
+        /// </summary>
+        void PoseModel(Vector3 headPos, Quaternion headRot, float floorY, Vector3 fwd, Vector3 right, Quaternion bodyRot, float speed, float dt)
+        {
+            var m = _model;
+            Vector3 hipsB = m.BindOf("hips"), neckB = m.BindOf("neck"), headB = m.BindOf("head"), chestB = m.BindOf("chest"), spineB = m.BindOf("spine");
+            var neck = headPos + Vector3.down * (headB.y - neckB.y + 0.06f) - fwd * 0.07f;
+            float torso = neckB.y - hipsB.y;
+            float hipY = Mathf.Min(neck.y - torso, floorY + hipsB.y);
+            var hips = new Vector3(neck.x, hipY, neck.z) - fwd * 0.02f;
+            var spineUp = (neck - hips).normalized;
+            var chestRot = Quaternion.LookRotation(Vector3.ProjectOnPlane(fwd, spineUp).normalized, spineUp);
+            float stretch = Vector3.Distance(neck, hips) / Mathf.Max(0.1f, Vector3.Distance(neckB, hipsB));
+            void Set(string n, Vector3 p, Quaternion r) { var t = m[n]; if (t != null) t.SetPositionAndRotation(p, r); }
+            Set("hips", hips, chestRot);
+            var spineP = hips + chestRot * (spineB - hipsB) * stretch; Set("spine", spineP, chestRot);
+            var chestP = hips + chestRot * (chestB - hipsB) * stretch; Set("chest", chestP, chestRot);
+            Set("neck", neck, Quaternion.Slerp(chestRot, headRot, 0.4f));
+            Set("head", neck + headRot * (headB - neckB), headRot);
+            var hb = m["head"]; if (hb != null) hb.localScale = Vector3.one * (_override ? 1f : 0.0001f);
+            // Bras
+            foreach (var side in new[] { -1f, 1f })
+            {
+                string s = side < 0 ? ".l" : ".r";
+                var hand = side < 0 ? _rig.LeftHand : _rig.RightHand;
+                Vector3 shB = m.BindOf("upperarm" + s), elB = m.BindOf("forearm" + s), wrB = m.BindOf("hand" + s);
+                var shoulder = chestP + chestRot * (shB - chestB);
+                var wrist = hand.WristPosition;
+                var pole = shoulder + chestRot * new Vector3(side * 0.35f, -0.6f, -0.35f);
+                var elbow = SolveTwoBone(shoulder, wrist, pole, Vector3.Distance(shB, elB), Vector3.Distance(elB, wrB));
+                var upRot = Quaternion.FromToRotation(chestRot * (elB - shB), elbow - shoulder) * chestRot;
+                var foRot = Quaternion.FromToRotation(upRot * (wrB - elB), wrist - elbow) * upRot;
+                Set("upperarm" + s, shoulder, upRot);
+                Set("forearm" + s, elbow, foRot);
+                Set("hand" + s, wrist, foRot);
+                var ht = m["hand" + s]; if (ht != null) ht.localScale = Vector3.one * 0.0001f; // la main physique la remplace
+            }
+            // Jambes
+            float stride = 0.5f;
+            if (speed > 0.05f) _phase += speed * dt / stride * Mathf.PI;
+            else _phase = Mathf.MoveTowards(_phase, Mathf.Round(_phase / Mathf.PI) * Mathf.PI, dt * 3f);
+            var moveDir = speed > 0.05f ? _vel / speed : fwd;
+            float reach = Mathf.Min(speed * 0.16f, 0.3f) * _moveAmount;
+            bool airborne = !_rig.Grounded;
+            foreach (var side in new[] { -1f, 1f })
+            {
+                string s = side < 0 ? ".l" : ".r";
+                Vector3 hiB = m.BindOf("thigh" + s), knB = m.BindOf("shin" + s), anB = m.BindOf("foot" + s);
+                float lt = Vector3.Distance(hiB, knB), ls = Vector3.Distance(knB, anB);
+                var hipJ = hips + chestRot * (hiB - hipsB);
+                float sn = side < 0 ? Mathf.Sin(_phase) : -Mathf.Sin(_phase), cs = side < 0 ? Mathf.Cos(_phase) : -Mathf.Cos(_phase);
+                Vector3 ankle;
+                if (airborne) ankle = hipJ + Vector3.down * (lt + ls - 0.12f) + fwd * 0.05f * side;
+                else
+                {
+                    var basePos = new Vector3(hipJ.x, floorY + anB.y, hipJ.z) + right * side * 0.04f;
+                    ankle = basePos + moveDir * (sn * reach) + Vector3.up * (Mathf.Max(0f, cs) * 0.11f * _moveAmount);
+                }
+                var knee = SolveTwoBone(hipJ, ankle, hipJ + fwd * 0.8f + Vector3.down * 0.2f + right * side * 0.08f, lt, ls);
+                var thRot = Quaternion.FromToRotation(chestRot * (knB - hiB), knee - hipJ) * chestRot;
+                var shRot = Quaternion.FromToRotation(thRot * (anB - knB), ankle - knee) * thRot;
+                Set("thigh" + s, hipJ, thRot);
+                Set("shin" + s, knee, shRot);
+                // Pied à plat, dans l'axe du corps (la pointe s'écarte un peu comme au naturel)
+                var toeB = m.TailOf("foot" + s) - anB; toeB.y = 0f;
+                var footRot = Quaternion.Euler(0f, _bodyYaw + side * 8f, 0f) * Quaternion.Inverse(Quaternion.LookRotation(toeB.normalized)) ;
+                Set("foot" + s, ankle, footRot);
             }
         }
 

@@ -833,8 +833,8 @@ namespace BlockForge
         void Apply()
         {
             _swell = Mathf.Clamp01(_t / 4f);
-            float d = _size * (0.6f + 0.4f * _swell);
-            float h = _size * (0.04f + 0.1f * _sev) * Mathf.SmoothStep(0f, 1f, _swell);
+            float d = _size * (0.55f + 0.3f * _swell);
+            float h = _size * (0.02f + 0.055f * _sev) * Mathf.SmoothStep(0f, 1f, _swell);
             var p = transform.parent != null ? transform.parent.lossyScale : Vector3.one;
             transform.localScale = new Vector3(d / Mathf.Max(1e-4f, p.x), Mathf.Max(0.0004f, h) / Mathf.Max(1e-4f, p.y), d / Mathf.Max(1e-4f, p.z));
             int stage = _t < 6f ? 0 : _t < 20f ? 1 : 2;

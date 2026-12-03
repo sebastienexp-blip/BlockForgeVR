@@ -26,8 +26,8 @@ namespace BlockForge.Enemies
         protected static void BlackEye(Transform head, Vector3 eyeWorld, Vector3 fwd, Vector3 up, float size, float dmg)
         {
             var n = (fwd * 0.8f - up * 0.35f).normalized;
-            Gore.Hematoma(head, eyeWorld - up * size * 0.45f + fwd * size * 0.12f, n, size * 1.3f, Mathf.Clamp01(dmg / 30f));
-            if (dmg > 18f) Gore.Hematoma(head, eyeWorld + up * size * 0.4f + fwd * size * 0.15f, (fwd + up * 0.4f).normalized, size * 0.9f, Mathf.Clamp01(dmg / 40f));
+            Gore.Hematoma(head, eyeWorld - up * size * 0.5f + fwd * size * 0.06f, n, size * 0.95f, Mathf.Clamp01(dmg / 35f));
+            if (dmg > 18f) Gore.Hematoma(head, eyeWorld + up * size * 0.45f + fwd * size * 0.08f, (fwd + up * 0.4f).normalized, size * 0.7f, Mathf.Clamp01(dmg / 45f));
         }
     }
 
