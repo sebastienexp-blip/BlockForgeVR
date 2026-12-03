@@ -464,8 +464,8 @@ namespace BlockForge
                         foreach (var rb in FindObjectsByType<Rigidbody>(FindObjectsSortMode.None)) if (rb != null && rb.name.EndsWith("(morceau)")) Destroy(rb.gameObject);
                         foreach (var d in av.GetComponentsInChildren<RagdollPart>()) if (d != null && d.Detached && d != pp) Destroy(d.gameObject);
                         yield return null;
-                        var cam = c - toAnchor * 0.3f + Vector3.up * 0.04f;
-                        for (float t = 0; t < 0.15f; t += Time.deltaTime) { head.position = cam; head.rotation = Quaternion.LookRotation(c - cam); yield return null; }
+                        var cam23 = c - toAnchor * 0.3f + Vector3.up * 0.04f;
+                        for (float t = 0; t < 0.15f; t += Time.deltaTime) { head.position = cam23; head.rotation = Quaternion.LookRotation(c - cam23); yield return null; }
                         Debug.Log("[Capture] coupe " + nm + " : " + ok);
                         yield return Shot("23d_coupe_" + nm + ".png", null);
                     }
@@ -487,14 +487,14 @@ namespace BlockForge
                         if (p.name == "LowerLegL" || p.name == "UpperLegR") { p.NextCut = 0f; e.SlicePart(p, new Plane(p.transform.up, p.transform.position), p.transform.position, -fwd22); }
                     Debug.Log("[Capture] après jambes coupées : vivant " + e.Alive + " rampe " + e.Crawling + " sang " + e.Blood.ToString("0"));
                 }
-                for (int k = 0; k < 3; k++)
+                for (int k23 = 0; k23 < 3; k23++)
                 {
-                    yield return new WaitForSeconds(k == 0 ? 3f : 1.6f);
+                    yield return new WaitForSeconds(k23 == 0 ? 3f : 1.6f);
                     RagdollEnemy z = null; foreach (var e in RagdollEnemy.All) if (e != null) { z = e; break; }
-                    var zc = z != null ? z.Center : zf;
-                    for (float t = 0; t < 0.1f; t += Time.deltaTime) { head.position = zc + side23 * 1.6f + Vector3.up * 0.6f; head.rotation = Quaternion.LookRotation(zc - head.position); yield return null; }
+                    var zc23 = z != null ? z.Center : zf;
+                    for (float t = 0; t < 0.1f; t += Time.deltaTime) { head.position = zc23 + side23 * 1.6f + Vector3.up * 0.6f; head.rotation = Quaternion.LookRotation(zc23 - head.position); yield return null; }
                     foreach (var e in RagdollEnemy.All) if (e != null) Debug.Log("[Capture] rampe " + e.name + " vivant " + e.Alive + " rampe " + e.Crawling + " sang " + e.Blood.ToString("0"));
-                    yield return Shot("23e_rampe_" + k + ".png", null);
+                    yield return Shot("23e_rampe_" + k23 + ".png", null);
                 }
                 Sandbox.Instance.ClearSpawned(); yield return null;
                 var vf = cwv.FeetAt(rig.transform.position + fwd22 * 1.2f, rig.transform.position.y, 3);
