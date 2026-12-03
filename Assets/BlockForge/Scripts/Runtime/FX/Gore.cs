@@ -682,7 +682,7 @@ namespace BlockForge
                 {
                     float a = i * Mathf.PI * 2f / N;
                     float j = 1f + 0.18f * Mathf.Sin(a * 2f + ph[0]) + 0.1f * Mathf.Sin(a * 5f + ph[1]);
-                    float h = Mathf.Pow(Mathf.Cos(rr * Mathf.PI * 0.5f), 1.6f);
+                    float h = Mathf.Pow(Mathf.Max(0f, Mathf.Cos(rr * Mathf.PI * 0.5f)), 1.6f);
                     v.Add(new Vector3(Mathf.Cos(a) * rr * 0.5f * j, h, Mathf.Sin(a) * rr * 0.5f * j));
                 }
             }

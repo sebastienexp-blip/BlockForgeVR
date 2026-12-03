@@ -441,6 +441,11 @@ namespace BlockForge
                 for (float t = 0; t < 0.2f; t += Time.deltaTime) { head.position = piece.transform.position + new Vector3(0.35f, 0.45f, -0.35f); head.rotation = Quaternion.LookRotation(piece.transform.position - head.position); yield return null; }
                 yield return Shot("23c_gore_tranche.png", null);
             }
+            // Gros plans : on cache le corps et les mains du joueur
+            var hiddenR = new List<Renderer>();
+            foreach (var r in rig.GetComponentsInChildren<Renderer>()) if (r.enabled) { r.enabled = false; hiddenR.Add(r); }
+            foreach (var ph in FindObjectsByType<PhysicsHand>(FindObjectsSortMode.None)) foreach (var r in ph.GetComponentsInChildren<Renderer>()) if (r.enabled) { r.enabled = false; hiddenR.Add(r); }
+            foreach (var pa in FindObjectsByType<PlayerAvatar>(FindObjectsSortMode.None)) foreach (var r in pa.GetComponentsInChildren<Renderer>()) if (r.enabled) { r.enabled = false; hiddenR.Add(r); }
             // 23d) Anatomie en vraie géométrie : coupes nettes (cuisse, avant-bras, torse, tête), vues de face
             Sandbox.Instance.ClearSpawned(); rig.Respawn(); yield return null;
             {
@@ -462,7 +467,7 @@ namespace BlockForge
                         pp.NextCut = 0f;
                         bool ok = av.SlicePart(pp, new Plane(axis, c), c, Vector3.zero);
                         foreach (var rb in FindObjectsByType<Rigidbody>(FindObjectsSortMode.None)) if (rb != null && rb.name.EndsWith("(morceau)")) Destroy(rb.gameObject);
-                        foreach (var d in av.GetComponentsInChildren<RagdollPart>()) if (d != null && d.Detached && d != pp) Destroy(d.gameObject);
+                        foreach (var d in av.GetComponentsInChildren<RagdollPart>()) if (d != null && d.Detached && d != pp) { d.Body.isKinematic = true; d.transform.position += Vector3.down * 60f; }
                         yield return null;
                         var cam23 = c - toAnchor * 0.3f + Vector3.up * 0.04f;
                         for (float t = 0; t < 0.15f; t += Time.deltaTime) { head.position = cam23; head.rotation = Quaternion.LookRotation(c - cam23); yield return null; }
@@ -524,6 +529,7 @@ namespace BlockForge
                     yield return Shot("23g_blessures_corps.png", null);
                 }
             }
+            foreach (var r in hiddenR) if (r != null) r.enabled = true;
             Settings.Gore = false; Settings.Blood = false;
 
             // 24) Map « Salon » (modèle 3D importé) et PNJ extra « Girl »

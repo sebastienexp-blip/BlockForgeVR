@@ -689,7 +689,7 @@ namespace BlockForge.Enemies
             if (damage <= 0f) return;
             if (part.Detached) { FX.Poof(point, _poofColor, 4); return; }
             if (part.IsHead) damage *= 1.6f;
-            if (NoGore) FX.Poof(point, _poofColor, 4); else FX.Hit(point, _poofColor, Mathf.Clamp((int)(damage / 3f), 4, 22));
+            if (NoGore) FX.Poof(point, _poofColor, 4); else if (!GoreOn) FX.Hit(point, _poofColor, Mathf.Clamp((int)(damage / 3f), 4, 22));
             if (part.IsHead) FaceHit(point, momentum, damage);
             float s3 = _scale * _scale * _scale;
             // Le membre touché perd ses muscles un court instant (la tête part en arrière, le bras est rejeté…)
@@ -759,7 +759,7 @@ namespace BlockForge.Enemies
             GoreDetach(p);
             p.Joint = null;
             p.Detached = true;
-            FX.Hit(p.transform.position, _poofColor, 26);
+            if (!GoreOn) FX.Hit(p.transform.position, _poofColor, 26);
             Sfx.Play("combat/dismember", p.transform.position, 1f, 1f);
             if (GoreOn && Sfx.Has("combat/flesh_tear")) Sfx.Play("combat/flesh_tear", p.transform.position, 1f, Random.Range(0.9f, 1.1f));
             if (p.gameObject.GetComponent<Items.Grabbable>() == null) p.gameObject.AddComponent<Items.Grabbable>().DisplayName = "Morceau";
@@ -812,20 +812,21 @@ namespace BlockForge.Enemies
             MeshSlicer.AddColliders(free, Layers.Debris);
             part.Col = part.GetComponentInChildren<MeshCollider>();
             var myCols = new List<Collider>();
-            foreach (var p in _parts) foreach (var c in p.GetComponentsInChildren<Collider>()) if (c != null && !(c is BoxCollider && c == p.Col)) myCols.Add(c);
+            foreach (var p in _parts) if (p != null) foreach (var c in p.GetComponentsInChildren<Collider>()) if (c != null && !(c is BoxCollider && c == p.Col)) myCols.Add(c);
             foreach (var mc in part.GetComponentsInChildren<MeshCollider>())
                 foreach (var c in myCols) if (c != mc) Physics.IgnoreCollision(mc, c, true);
             // Les membres accrochés de l'autre côté de la coupe partent avec le morceau
             bool lostHead = part.IsHead, lostLeg = part == _uLegL || part == _uLegR || part == _lLegL || part == _lLegR;
             foreach (var child in _parts)
             {
+                if (child == null) continue;
                 if (child.Parent != part || child.Joint == null || child.Detached) continue;
                 var ca = child.transform.TransformPoint(child.Joint.anchor);
                 if ((world.GetDistanceToPoint(ca) >= 0f) == keepAbove) continue;
                 child.Joint.connectedBody = rb2;
                 child.Joint.breakForce = child.Joint.breakTorque = float.PositiveInfinity;
                 foreach (var d in _parts)
-                    if (d == child || IsDescendant(d, child))
+                    if (d != null && (d == child || IsDescendant(d, child)))
                     {
                         d.Detached = true;
                         if (d.IsHead) lostHead = true;
@@ -838,7 +839,7 @@ namespace BlockForge.Enemies
             if (GoreOn) { sl.CapMat = Gore.Cap(SectionOf(part), GoreTint); sl.BleedStrength = 0.45f; }
             freeGo.AddComponent<Items.Grabbable>().DisplayName = "Morceau";
             Sandbox.Register(freeGo);
-            if (Settings.BloodOn && sl.Bleeds) { FX.Hit(point, InsideColor, 30); FX.Hit(point, InsideColor, 18); }
+            if (Settings.BloodOn && sl.Bleeds && !GoreOn) { FX.Hit(point, InsideColor, 30); FX.Hit(point, InsideColor, 18); }
             Sfx.Play("combat/dismember", point, 1f, 1f);
             if (part.IsHead) Face?.Kill();
             if (GoreOn) GoreSlice(part, world, keepAbove, freeGo, point, push, frac);
@@ -885,7 +886,7 @@ namespace BlockForge.Enemies
             Destroy(p.Joint);
             p.Joint = null;
             p.Detached = true;
-            FX.Hit(p.transform.position, _poofColor, 24);
+            if (!GoreOn) FX.Hit(p.transform.position, _poofColor, 24);
             Sfx.Play("combat/dismember", p.transform.position, 0.9f, 1.05f);
             p.gameObject.AddComponent<Items.Grabbable>().DisplayName = "Morceau";
             if (p.IsHead) Die();
