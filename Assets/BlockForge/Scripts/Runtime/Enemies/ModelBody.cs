@@ -27,8 +27,18 @@ namespace BlockForge.Enemies
         /// <summary>Crée le PNJ à partir du modèle ; null si le modèle est introuvable (on retombe alors sur les cubes).</summary>
         public static RagdollEnemy SpawnModel(CharacterSpec spec, Vector3 feet, float yaw, Vector3? home)
         {
-            var prefab = Resources.Load<GameObject>("Extras/" + spec.Model + "/" + spec.Model);
             GameObject inst;
+            if (spec.Model.StartsWith("@"))
+            {
+                // Personnage jouable (squelette et peau préparés) : aussi utilisable comme PNJ
+                var av = Player.AvatarModel.Load(spec.Model.Substring(1), spec.Shorts, new Color(0.86f, 0.66f, 0.54f), Layers.Enemy);
+                if (av == null) return null;
+                inst = av.Root;
+                inst.name = spec.Model + " (source)";
+                try { return BuildFromModel(spec, inst, feet, yaw, home); }
+                catch (System.Exception ex) { Debug.LogException(ex); if (inst != null) Object.Destroy(inst); return null; }
+            }
+            var prefab = Resources.Load<GameObject>("Extras/" + spec.Model + "/" + spec.Model);
             if (prefab != null) inst = Object.Instantiate(prefab);
             else
             {
@@ -322,7 +332,7 @@ namespace BlockForge.Enemies
                 var mats = smr.sharedMaterials;
                 var names = new List<string>();
                 foreach (var mm in mats) names.Add(mm != null ? Clean(mm.name) : "Peau");
-                var res = Materials(spec.Model, names);
+                var res = spec.Model.StartsWith("@") ? (Material[])smr.sharedMaterials.Clone() : Materials(spec.Model, names);
                 for (int i = 0; i < res.Length; i++)
                 {
                     var low = names[i].ToLowerInvariant();

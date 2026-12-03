@@ -536,24 +536,65 @@ namespace BlockForge
             foreach (var r in hiddenR) if (r != null) r.enabled = true;
             Settings.Gore = false; Settings.Blood = false;
 
-            // 23h) Apparence du joueur : personnage « James » (vu de face, de côté, puis en baissant les yeux)
+            // 23h) Personnages jouables : chacun vu de face (corps du joueur), puis tous en PNJ ; montre et sélecteurs
             Sandbox.Instance.ClearSpawned(); rig.Respawn(); yield return null;
             {
-                Settings.PlayerLook = 1;
                 var fw = rig.transform.forward; fw.y = 0f; fw.Normalize();
+                var sd = Vector3.Cross(Vector3.up, fw);
                 head.localPosition = headLocal; head.localRotation = Quaternion.identity;
                 yield return null;
                 var hp0 = head.position;
-                PlayerAvatar.SetHeadOverride(hp0, Quaternion.LookRotation(fw));
-                for (float t = 0; t < 0.6f; t += Time.deltaTime) { head.position = hp0 + fw * 1.9f - Vector3.up * 0.55f; head.rotation = Quaternion.LookRotation(hp0 - Vector3.up * 0.75f - head.position); yield return null; }
-                yield return Shot("23h_james_face.png", null);
-                var sd = Vector3.Cross(Vector3.up, fw);
-                for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.position = hp0 + sd * 1.9f - Vector3.up * 0.55f; head.rotation = Quaternion.LookRotation(hp0 - Vector3.up * 0.75f - head.position); yield return null; }
-                yield return Shot("23h_james_cote.png", null);
+                for (int lk = 1; lk < Settings.LookNames.Length; lk++)
+                {
+                    Settings.PlayerLook = lk;
+                    PlayerAvatar.SetHeadOverride(hp0, Quaternion.LookRotation(fw));
+                    for (float t = 0; t < 0.5f; t += Time.deltaTime) { head.position = hp0 + fw * 1.9f - Vector3.up * 0.55f; head.rotation = Quaternion.LookRotation(hp0 - Vector3.up * 0.75f - head.position); yield return null; }
+                    yield return Shot("23h_joueur_" + lk + ".png", null);
+                    if (lk == 1)
+                    {
+                        for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.position = hp0 + sd * 1.9f - Vector3.up * 0.55f; head.rotation = Quaternion.LookRotation(hp0 - Vector3.up * 0.75f - head.position); yield return null; }
+                        yield return Shot("23h_joueur_1_cote.png", null);
+                    }
+                }
                 PlayerAvatar.ClearHeadOverride();
                 for (float t = 0; t < 0.4f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(62f, 0f, 0f); yield return null; }
-                yield return Shot("23h_james_vue_joueur.png", null);
+                yield return Shot("23h_vue_joueur.png", null);
                 Settings.PlayerLook = 0;
+                // Tous les personnages jouables en PNJ
+                int n = 0;
+                for (int xi = 0; xi < CharacterSpec.Extras.Count; xi++)
+                {
+                    if (CharacterSpec.Extras[xi].Model == null || !CharacterSpec.Extras[xi].Model.StartsWith("@")) continue;
+                    var gp = hp0 + fw * 3.2f + sd * ((n - 2f) * 0.85f); n++;
+                    Sandbox.Instance.SpawnCharacterAt(CharacterSpec.ExtraBase + xi, cwv.FeetAt(gp, rig.transform.position.y, 3), Quaternion.LookRotation(-fw).eulerAngles.y);
+                }
+                yield return new WaitForSeconds(2f);
+                for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.localPosition = headLocal; head.rotation = Quaternion.LookRotation(hp0 + fw * 3.2f - Vector3.up * 0.6f - head.position); yield return null; }
+                yield return Shot("23i_pnj_jouables.png", null);
+                Sandbox.Instance.ClearSpawned(); yield return null;
+                // Montre au poignet et sélecteurs « à la main »
+                head.localPosition = headLocal; head.localRotation = Quaternion.identity; yield return null;
+                var wrist = rig.LeftHand.transform.position;
+                for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.position = wrist + (rig.Head.position - wrist).normalized * 0.001f + Vector3.up * 0.12f - fw * 0.22f; head.rotation = Quaternion.LookRotation(wrist - head.position); yield return null; }
+                yield return Shot("23j_montre.png", null);
+                UI.HandPicker.KeepOpen = true;
+                var items = new List<UI.PickItem>();
+                for (int i = 0; i < Inventory.HotbarSize; i++) { var e = Inventory.Hotbar[i]; items.Add(new UI.PickItem(e.Name, e.Tint, e.Type == EntryType.Block ? Blocks.Palette[Mathf.Clamp(e.Index, 0, Blocks.Palette.Length - 1)] : Block.Air)); }
+                head.localPosition = headLocal; head.localRotation = Quaternion.identity; yield return null;
+                UI.HandPicker.Open(XRInput.Right, rig.RightHand, true, items, Inventory.Selected, "Dans la main", i => { }, null);
+                var rh = rig.RightHand.transform.position;
+                for (float t = 0; t < 0.4f; t += Time.deltaTime) { head.position = rh + (rig.Head.position - rh).normalized * 0.42f; head.rotation = Quaternion.LookRotation(rh - head.position); yield return null; }
+                yield return Shot("23k_roue_main.png", null);
+                UI.HandPicker.CloseAll();
+                var objs = new List<UI.PickItem>();
+                for (int i = 0; i < Sandbox.SpawnNames.Length; i++) objs.Add(new UI.PickItem(Sandbox.SpawnNames[i], new Color(0.4f, 0.25f, 0.2f)));
+                head.localPosition = headLocal; head.localRotation = Quaternion.identity; yield return null;
+                UI.HandPicker.Open(XRInput.Left, rig.LeftHand, true, objs, Sandbox.Instance.SpawnIndex, "Objet à créer (X)", i => { }, null);
+                var lh = rig.LeftHand.transform.position;
+                for (float t = 0; t < 0.4f; t += Time.deltaTime) { head.position = lh + (rig.Head.position - lh).normalized * 0.55f; head.rotation = Quaternion.LookRotation(lh - head.position); yield return null; }
+                yield return Shot("23l_grille_objets.png", null);
+                UI.HandPicker.CloseAll(); UI.HandPicker.KeepOpen = false;
+                head.localPosition = headLocal; head.localRotation = Quaternion.identity;
                 yield return null;
             }
 

@@ -37,7 +37,7 @@ namespace BlockForge
         public static bool HeavyFeel = true;
         public static bool ShowBody = true;          // corps complet visible (bras, torse, jambes)
         public static int PlayerLook;                // apparence du joueur : 0 classique, 1 James, 2 James (nu)
-        public static readonly string[] LookNames = { "Classique (blocs)", "James", "James (nu)" };
+        public static readonly string[] LookNames = { "Classique (blocs)", "James", "James (nu)", "Homme anatomique", "Goku", "Spider-Man" };
         public static float ThrowPower = 1.25f;
         public static float Haptics = 1f;
         public static bool Climbing = true;

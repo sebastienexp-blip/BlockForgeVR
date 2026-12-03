@@ -81,6 +81,17 @@ namespace BlockForge.Player
 
         void OnDestroy() { Application.onBeforeRender -= Pose; _model?.Destroy(); }
 
+        /// <summary>Personnages jouables (dans l'ordre de Settings.LookNames) : fichier, caleçon, couleur des mains.</summary>
+        static readonly (string file, bool shorts, Color skin)[] Looks =
+        {
+            ("", false, Color.white),
+            ("James", true, new Color(0.86f, 0.66f, 0.54f)),
+            ("James", false, new Color(0.86f, 0.66f, 0.54f)),
+            ("Anatomique", false, new Color(0.58f, 0.12f, 0.11f)),
+            ("Goku", false, new Color(0.96f, 0.76f, 0.6f)),
+            ("Spider", false, new Color(0.72f, 0.07f, 0.09f)),
+        };
+
         /// <summary>Change de personnage quand le réglage « Apparence du joueur » change.</summary>
         void EnsureLook()
         {
@@ -88,9 +99,13 @@ namespace BlockForge.Player
             if (look == _look) return;
             _look = look;
             _model?.Destroy(); _model = null;
-            if (look <= 0) return;
-            var skin = new Color(0.86f, 0.66f, 0.54f);
-            _model = AvatarModel.Load("James", look == 1, skin, Layers.Player);
+            PhysicsHand.SkinOverride = null;
+            if (look <= 0 || look >= Looks.Length) { _rig?.LeftHand?.ApplyStyle(); _rig?.RightHand?.ApplyStyle(); return; }
+            var lk = Looks[look];
+            _model = AvatarModel.Load(lk.file, lk.shorts, lk.skin, Layers.Player);
+            // Les mains physiques (doigts articulés) prennent la couleur du personnage
+            if (_model != null) PhysicsHand.SkinOverride = lk.skin;
+            _rig?.LeftHand?.ApplyStyle(); _rig?.RightHand?.ApplyStyle();
             if (_model != null)
             {
                 _model.Root.transform.SetParent(transform, false);

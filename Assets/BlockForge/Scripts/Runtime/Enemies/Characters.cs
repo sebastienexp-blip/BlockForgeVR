@@ -36,6 +36,8 @@ namespace BlockForge.Enemies
         public bool Underwear;
         /// <summary>Modèle à plusieurs tenues : seuls les maillages dont le nom contient un de ces mots sont gardés.</summary>
         public string[] Keep;
+        /// <summary>Personnage jouable (Resources/Avatars) : avec le caleçon du modèle.</summary>
+        public bool Shorts;
 
         /// <summary>Indice des « PNJ extra » dans l'inventaire (ils n'apparaissent que si le joueur les pose).</summary>
         public const int ExtraBase = 1000;
@@ -44,6 +46,16 @@ namespace BlockForge.Enemies
         {
             new CharacterSpec { Name = "Girl", Model = "Girl", NoGore = true, Faction = Faction.Villager, Shirt = new Color(0.16f, 0.17f, 0.2f), Pants = new Color(0.22f, 0.28f, 0.42f), Health = 90f, Speed = 1.35f,
                                 Phrases = new[] { "Salut !", "Tu construis quoi ?", "Il fait beau aujourd'hui.", "Fais attention aux zombies.", "J'adore cet endroit." } },
+            new CharacterSpec { Name = "James", Model = "@James", Shorts = true, Faction = Faction.Villager, Health = 110f, Speed = 1.4f,
+                                Phrases = new[] { "Salut !", "Belle journée.", "Besoin d'un coup de main ?", "On construit quoi ?" } },
+            new CharacterSpec { Name = "James (nu)", Model = "@James", NoGore = true, Faction = Faction.Villager, Health = 110f, Speed = 1.4f,
+                                Phrases = new[] { "Salut !", "Belle journée.", "Besoin d'un coup de main ?" } },
+            new CharacterSpec { Name = "Homme anatomique", Model = "@Anatomique", Faction = Faction.Villager, Health = 110f, Speed = 1.4f,
+                                Phrases = new[] { "...", "Tu vois mes muscles ?", "Salut." } },
+            new CharacterSpec { Name = "Goku", Model = "@Goku", Faction = Faction.Ally, Health = 220f, Speed = 1.7f, Damage = 18f,
+                                Phrases = new[] { "Salut !", "On s'entraîne ?", "J'ai faim !", "Tu es fort ?" } },
+            new CharacterSpec { Name = "Spider-Man", Model = "@Spider", Faction = Faction.Ally, Health = 180f, Speed = 1.8f, Damage = 14f,
+                                Phrases = new[] { "Salut !", "Belle journée pour patrouiller.", "Besoin d'aide ?" } },
             new CharacterSpec { Name = "Girl (sous-vêtements)", Model = "Girl", Underwear = true, Faction = Faction.Villager, Shirt = new Color(0.08f, 0.08f, 0.09f), Pants = new Color(0.08f, 0.08f, 0.09f), Health = 90f, Speed = 1.35f,
                                 Phrases = new[] { "Salut !", "Tu construis quoi ?", "Il fait beau aujourd'hui.", "Fais attention aux zombies.", "J'adore cet endroit." } },
         };

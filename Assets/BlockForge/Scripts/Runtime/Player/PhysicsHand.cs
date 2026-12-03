@@ -162,9 +162,13 @@ namespace BlockForge.Player
         /// <summary>Le manchon n'est affiché que si le corps complet est masqué.</summary>
         public void ShowSleeve(bool on) { if (_sleeve != null && _sleeve.enabled != on) _sleeve.enabled = on; }
         /// <summary>Couleur de peau du style de mains actuel (pour les avant-bras du corps).</summary>
+        /// <summary>Couleur imposée par le personnage joué (null = style de mains du menu).</summary>
+        public static Color? SkinOverride;
+
         public static Color SkinColor(out float smooth, out float metal)
         {
             smooth = 0.2f; metal = 0f;
+            if (SkinOverride.HasValue) return SkinOverride.Value;
             switch (Settings.HandStyle)
             {
                 case 1: return new Color(0.12f, 0.12f, 0.13f);
@@ -201,16 +205,18 @@ namespace BlockForge.Player
 
         public void ApplyStyle()
         {
-            if (_skinParts == null || _style == Settings.HandStyle) return;
-            _style = Settings.HandStyle;
+            int key = Settings.HandStyle * 1000 + (SkinOverride.HasValue ? 1 + Mathf.RoundToInt(SkinOverride.Value.r * 99f) : 0);
+            if (_skinParts == null || _style == key) return;
+            _style = key;
             Color skin, sleeve; float smooth = 0.2f, metal = 0f;
-            switch (_style)
+            switch (Settings.HandStyle)
             {
                 case 1: skin = new Color(0.12f, 0.12f, 0.13f); sleeve = new Color(0.25f, 0.25f, 0.28f); break;
                 case 2: skin = new Color(0.7f, 0.74f, 0.8f); sleeve = new Color(0.2f, 0.6f, 0.95f); smooth = 0.7f; metal = 0.8f; break;
                 case 3: skin = new Color(1f, 0.8f, 0.3f); sleeve = new Color(0.85f, 0.65f, 0.2f); smooth = 0.8f; metal = 1f; break;
                 default: skin = new Color(0.86f, 0.66f, 0.52f); sleeve = IsLeft ? new Color(0.2f, 0.45f, 0.7f) : new Color(0.7f, 0.25f, 0.2f); break;
             }
+            if (SkinOverride.HasValue) { skin = SkinOverride.Value; smooth = 0.3f; metal = 0f; }
             foreach (var r in _skinParts) if (r != null) r.sharedMaterial = Mats.Lit(skin, smooth, metal);
             if (_sleeve != null) _sleeve.sharedMaterial = Mats.Lit(sleeve, smooth, metal);
         }

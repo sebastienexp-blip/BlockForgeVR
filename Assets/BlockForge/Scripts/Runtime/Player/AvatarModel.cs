@@ -31,7 +31,9 @@ namespace BlockForge.Player
             var a = new AvatarModel();
             using (var r = new BinaryReader(new MemoryStream(ta.bytes)))
             {
-                if (new string(r.ReadChars(4)) != "BFM1") return null;
+                var magic = new string(r.ReadChars(4));
+                if (magic != "BFM1" && magic != "BFM2") return null;
+                bool v2 = magic == "BFM2";
                 int nv = r.ReadInt32();
                 var pos = new Vector3[nv];
                 for (int i = 0; i < nv; i++) pos[i] = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
@@ -42,14 +44,16 @@ namespace BlockForge.Player
                     bw[i].boneIndex0 = bi[i * 4]; bw[i].boneIndex1 = bi[i * 4 + 1]; bw[i].boneIndex2 = bi[i * 4 + 2]; bw[i].boneIndex3 = bi[i * 4 + 3];
                 }
                 for (int i = 0; i < nv; i++) { bw[i].weight0 = r.ReadSingle(); bw[i].weight1 = r.ReadSingle(); bw[i].weight2 = r.ReadSingle(); bw[i].weight3 = r.ReadSingle(); }
+                Vector2[] uv = null;
+                if (v2) { uv = new Vector2[nv]; for (int i = 0; i < nv; i++) uv[i] = new Vector2(r.ReadSingle(), r.ReadSingle()); }
                 int ns = r.ReadInt32();
-                var subs = new List<(string n, int[] t)>();
+                var subs = new List<(string n, string tex, int[] t)>();
                 for (int s = 0; s < ns; s++)
                 {
-                    var sn = Str(r); int c = r.ReadInt32(); var t = new int[c];
+                    var sn = Str(r); var tx = v2 ? Str(r) : ""; int c = r.ReadInt32(); var t = new int[c];
                     for (int k = 0; k < c; k++) t[k] = (int)r.ReadUInt32();
                     if (sn == "Shorts" && !shorts) continue;
-                    subs.Add((sn, t));
+                    subs.Add((sn, tx, t));
                 }
                 int nb = r.ReadInt32();
                 var names = new string[nb]; var parents = new int[nb];
@@ -72,10 +76,11 @@ namespace BlockForge.Player
                 }
                 var mesh = new Mesh { name = name, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
                 mesh.vertices = pos;
+                if (uv != null) mesh.uv = uv;
                 mesh.boneWeights = bw;
                 mesh.subMeshCount = subs.Count;
                 var mats = new Material[subs.Count];
-                for (int s = 0; s < subs.Count; s++) { mesh.SetTriangles(subs[s].t, s); mats[s] = MatFor(subs[s].n, skin); }
+                for (int s = 0; s < subs.Count; s++) { mesh.SetTriangles(subs[s].t, s); mats[s] = string.IsNullOrEmpty(subs[s].tex) ? MatFor(subs[s].n, skin) : TexMat(subs[s].tex); }
                 var bp = new Matrix4x4[nb];
                 for (int b = 0; b < nb; b++) bp[b] = a.Bones[b].worldToLocalMatrix * a.Root.transform.localToWorldMatrix;
                 mesh.bindposes = bp;
@@ -89,6 +94,17 @@ namespace BlockForge.Player
                 a.Renderer = smr;
             }
             return a;
+        }
+
+        static readonly Dictionary<string, Material> TexMats = new Dictionary<string, Material>();
+        static Material TexMat(string tex)
+        {
+            if (TexMats.TryGetValue(tex, out var m) && m != null) return m;
+            var t = Resources.Load<Texture2D>("Avatars/" + tex);
+            m = new Material(Mats.Lit(Color.white, 0.3f)) { name = tex };
+            if (t != null) { if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", t); m.mainTexture = t; }
+            TexMats[tex] = m;
+            return m;
         }
 
         static Material MatFor(string n, Color skin)
@@ -105,6 +121,8 @@ namespace BlockForge.Player
                 case "Eyeball": return Mats.Lit(new Color(0.95f, 0.94f, 0.92f), 0.8f);
                 case "FingerNails": case "ToeNails": return Mats.Lit(new Color(0.9f, 0.72f, 0.66f), 0.6f);
                 case "Shorts": return Mats.Lit(new Color(0.1f, 0.12f, 0.2f), 0.2f);
+                case "Muscles": return Mats.Lit(new Color(0.58f, 0.12f, 0.11f), 0.65f);
+                case "Tendons": return Mats.Lit(new Color(0.88f, 0.82f, 0.74f), 0.6f);
                 default: return Mats.Lit(skin, 0.3f);
             }
         }

@@ -216,20 +216,50 @@ namespace BlockForge
             AutoSpawn();
             if (UI.GameMenu.AnyOpen || Powers.PowerMode) return;
             var L = XRInput.Left; var R = XRInput.Right;
-            if (R.SecondaryDown)
+            var rig = VRRig.Instance;
+            if (R.SecondaryDown && !UI.HandPicker.IsOpen)
             {
-                // B : case suivante de la barre d'inventaire
-                Inventory.Select(Inventory.Selected + 1);
-                R.Haptic(0.2f, 0.03f);
-                Sfx.Play("ui/click", VRRig.Instance.RightHand.transform.position, 0.35f, 1.2f);
+                // B maintenu : la barre d'inventaire s'affiche en roue autour de la main droite ; on va vers l'objet voulu et on relâche.
+                // Appui bref : case suivante (comme avant).
+                var items = new List<UI.PickItem>();
+                for (int i = 0; i < Inventory.HotbarSize; i++)
+                {
+                    var e = Inventory.Hotbar[i];
+                    var blk = e.Type == EntryType.Block ? Blocks.Palette[Mathf.Clamp(e.Index, 0, Blocks.Palette.Length - 1)] : Block.Air;
+                    items.Add(new UI.PickItem(e.Name, e.Tint, blk));
+                }
+                UI.HandPicker.Open(R, rig.RightHand, true, items, Inventory.Selected, "Dans la main",
+                    i => Inventory.Select(i),
+                    () => { Inventory.Select(Inventory.Selected + 1); R.Haptic(0.2f, 0.03f); Sfx.Play("ui/click", rig.RightHand.transform.position, 0.35f, 1.2f); });
             }
-            if (L.SecondaryDown)
+            if (L.SecondaryDown && !UI.HandPicker.IsOpen)
             {
-                SpawnIndex = (SpawnIndex + 1) % SpawnNames.Length;
-                L.Haptic(0.2f, 0.03f);
-                Sfx.Play("ui/click", VRRig.Instance.LeftHand.transform.position, 0.35f, 1f);
+                // Y maintenu : tous les objets en grille autour de la main gauche ; relâcher sur un objet le choisit (X = le créer)
+                var items = new List<UI.PickItem>();
+                for (int i = 0; i < SpawnNames.Length; i++) items.Add(new UI.PickItem(SpawnNames[i], ItemColor((Items.ItemKind)i)));
+                UI.HandPicker.Open(L, rig.LeftHand, true, items, SpawnIndex, "Objet à créer (X)",
+                    i => SpawnIndex = i,
+                    () => { SpawnIndex = (SpawnIndex + 1) % SpawnNames.Length; L.Haptic(0.2f, 0.03f); Sfx.Play("ui/click", rig.LeftHand.transform.position, 0.35f, 1f); });
             }
-            if (L.PrimaryDown) SpawnSelected();
+            if (L.PrimaryDown && !UI.HandPicker.IsOpen) SpawnSelected();
+        }
+
+        /// <summary>Couleur de la famille d'objet (armes blanches, armes à feu, outils, nourriture, décor).</summary>
+        static Color ItemColor(Items.ItemKind k)
+        {
+            switch (k)
+            {
+                case Items.ItemKind.Pistol: case Items.ItemKind.Revolver: case Items.ItemKind.Smg: case Items.ItemKind.Rifle: case Items.ItemKind.Shotgun: case Items.ItemKind.Sniper:
+                    return new Color(0.25f, 0.25f, 0.3f);
+                case Items.ItemKind.Apple: case Items.ItemKind.Pear: case Items.ItemKind.Banana: case Items.ItemKind.Orange: case Items.ItemKind.Grapes:
+                case Items.ItemKind.Carrot: case Items.ItemKind.Potato: case Items.ItemKind.Tomato: case Items.ItemKind.Bread: case Items.ItemKind.Watermelon: case Items.ItemKind.Pumpkin:
+                    return new Color(0.25f, 0.45f, 0.2f);
+                case Items.ItemKind.Pickaxe: case Items.ItemKind.Shovel: case Items.ItemKind.Axe: case Items.ItemKind.Torch: case Items.ItemKind.Lantern:
+                    return new Color(0.42f, 0.33f, 0.18f);
+                case Items.ItemKind.Tnt: case Items.ItemKind.Crate: case Items.ItemKind.Ball: case Items.ItemKind.Barrel: case Items.ItemKind.Chair:
+                    return new Color(0.35f, 0.25f, 0.4f);
+                default: return new Color(0.5f, 0.2f, 0.18f);
+            }
         }
 
         void SpawnSelected()
