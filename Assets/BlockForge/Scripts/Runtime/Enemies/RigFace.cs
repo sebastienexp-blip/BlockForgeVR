@@ -116,6 +116,15 @@ namespace BlockForge.Enemies
             var p = Local(worldPoint);
             if (p.z > 0.02f && p.y > 0f && p.y < 0.08f) _swell[p.x < 0f ? 0 : 1] = Mathf.Clamp01(_swell[p.x < 0f ? 0 : 1] + dmg / 40f);
         }
+        public override void Injure(Vector3 worldPoint, float dmg)
+        {
+            if (_frozen || dmg < 8f) return;
+            foreach (var eye in new[] { _eyeL, _eyeR })
+            {
+                if (eye == null || eye.T == null) continue;
+                if ((eye.T.position - worldPoint).magnitude < 0.06f) BlackEye(_head, eye.T.position, _head.forward, _head.up, 0.032f, dmg);
+            }
+        }
         public override bool IsNose(Vector3 w) { var p = Local(w); return Mathf.Abs(p.x) < 0.035f && p.y > -0.05f && p.y < 0.02f && p.z > 0.04f; }
         public override bool IsMouth(Vector3 w) { var p = Local(w); return Mathf.Abs(p.x) < 0.045f && p.y > -0.09f && p.y <= -0.05f && p.z > 0.03f; }
         public override Vector3 NosePoint => _head.TransformPoint(new Vector3(0f, -0.025f, 0.11f));

@@ -157,7 +157,21 @@ namespace BlockForge.Items
                 else if (wielded && Powers.Has(Powers.Vampire)) Player.VRRig.Instance?.HealBy(dmg * 0.15f);
                 if (Settings.Gore) part.Owner.GoreHit(part, contact.point, pv, dmg, sharp && wielded, sliced);
                 if (sharp) Sfx.Play(Sfx.Slash, contact.point, Mathf.Clamp(0.4f + dmg / 40f, 0.4f, 1f), Random.Range(0.9f, 1.2f));
-                else Sfx.Play(dmg > 25f || (body != null && body.mass >= 3f) ? "combat/punch_heavy" : "combat/punch", contact.point, Mathf.Clamp(0.35f + dmg / 30f, 0.35f, 1f), 1f / Mathf.Sqrt(massK));
+                else
+                {
+                    // Bruitage selon ce qui frappe et où : claque, coup de poing au visage ou au corps, arme contondante
+                    string key;
+                    if (Hand != null)
+                    {
+                        if (part.IsHead) key = Hand.OpenHand ? "combat/slap" : "combat/punch_face";
+                        else key = dmg > 28f ? "combat/kick" : "combat/punch_body";
+                        if (!Sfx.Has(key)) key = dmg > 25f ? "combat/punch_heavy" : "combat/punch";
+                    }
+                    else key = dmg > 25f || (body != null && body.mass >= 3f) ? "combat/punch_heavy" : "combat/punch";
+                    Sfx.Play(key, contact.point, Mathf.Clamp(0.35f + dmg / 30f, 0.35f, 1f), (Hand != null ? 1f : 1f / Mathf.Sqrt(massK)) * Random.Range(0.94f, 1.06f));
+                    // Claque : la joue rougit (hématome léger, frais)
+                    if (Hand != null && Hand.OpenHand && part.IsHead && dmg > 3f) Gore.Hematoma(part.transform, contact.point, (contact.point - part.Body.worldCenterOfMass).normalized, 0.07f, 0.15f);
+                }
                 HapticFeedback(Mathf.Clamp01(dmg / 30f) + 0.2f);
                 return;
             }

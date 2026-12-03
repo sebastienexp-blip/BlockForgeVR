@@ -35,7 +35,7 @@ namespace BlockForge.Enemies
         void LateUpdate()
         {
             if (Owner == null) { enabled = false; return; }
-            float want = Owner.AnimWeight;
+            float want = Owner.Crawling ? 0f : Owner.AnimWeight;
             _w = Mathf.MoveTowards(_w, want, Time.deltaTime * 4f);
             if (_w <= 0.001f) return;
             var root = Quaternion.Euler(0f, Owner.RootYaw, 0f);

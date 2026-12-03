@@ -455,7 +455,9 @@ namespace BlockForge.Enemies
                 _targetChar.TakeDamage(_hitDamage, _targetChar._chest, false);
                 _targetChar._chest.Body.AddForce((_targetChar._chest.transform.position - me).normalized * 2.5f + Vector3.up * 0.8f, ForceMode.VelocityChange);
                 FX.Poof(_targetChar._chest.transform.position, _targetChar._poofColor, 8);
-                Sfx.Play(Spec != null && Spec.Weapon != NpcWeapon.None ? Sfx.HitMetal : Sfx.Hit, me, 0.7f, Random.Range(0.9f, 1.1f));
+                bool armed = Spec != null && Spec.Weapon != NpcWeapon.None;
+                Sfx.Play(armed ? "combat/slash" : (Random.value < 0.5f ? "combat/punch_face" : "combat/punch_body"), me, 0.75f, Random.Range(0.9f, 1.1f));
+                if (Settings.Gore && armed) _targetChar.GoreHit(_targetChar._chest, _targetChar._chest.transform.position + (me - _targetChar._chest.transform.position).normalized * 0.12f, _targetChar._chest.transform.position - me, _hitDamage, true, false);
             }
             else if (_targetAnimal != null && Vector3.Distance(_targetAnimal.transform.position, me) < reach + _targetAnimal.Sp.Body.z * 0.5f)
             {

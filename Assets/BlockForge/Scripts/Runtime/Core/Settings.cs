@@ -82,7 +82,7 @@ namespace BlockForge
         // ── Monde
         public static int MapType;                 // 0 monde, 1 arène romaine, 2 tour du ciel
         public static bool ArenaIndestructible = true, TowerCheckpoints = true;
-        public static readonly string[] MapNames = { "Monde ouvert", "Arène romaine", "Tour du ciel (300 blocs)", "Salon (modèle 3D)", "Ville portuaire (modèle 3D)", "New York — Manhattan (modèle 3D)" };
+        public static readonly string[] MapNames = { "Monde ouvert", "Arène romaine", "Tour du ciel (300 blocs)", "Salon (modèle 3D)", "Ville portuaire (modèle 3D)" };
         public static int WorldType;               // 0 normal, 1 plat, 2 montagnes, 3 désert, 4 forêt
 
         public static readonly string[] DifficultyNames = { "Facile", "Normal", "Difficile", "Cauchemar" };
@@ -118,7 +118,7 @@ namespace BlockForge
             TimeOfDay = F("tod", TimeOfDay); Msaa = I("msaa", Msaa); ShowFps = B("fps", ShowFps);
             ShowWrist = B("wrist", ShowWrist); ShowSign = B("sign", ShowSign);
             MasterVolume = F("vol", MasterVolume); SfxVolume = F("sfx", SfxVolume); AmbienceVolume = F("amb", AmbienceVolume);
-            WorldType = I("wtype", WorldType); MapType = I("map", MapType); ArenaIndestructible = B("arenaprot", ArenaIndestructible); TowerCheckpoints = B("towercp", TowerCheckpoints);
+            WorldType = I("wtype", WorldType); MapType = Mathf.Clamp(I("map", MapType), 0, MapNames.Length - 1); ArenaIndestructible = B("arenaprot", ArenaIndestructible); TowerCheckpoints = B("towercp", TowerCheckpoints);
             Weather = I("weather", Weather); WeatherAuto = B("wauto", WeatherAuto); WeatherIntensity = F("wint", WeatherIntensity); Clouds = B("clouds", Clouds);
         }
 

@@ -16,6 +16,8 @@ namespace BlockForge.Player
         public Rigidbody Body { get; private set; }
         public Rigidbody Held { get; private set; }
         public bool Climbing { get; private set; }
+        /// <summary>Main ouverte (doigts tendus) : une frappe devient une claque.</summary>
+        public bool OpenHand => _curl < 0.4f && Held == null;
         public bool Busy => Held != null || Climbing || DrawingBow != null;
         public Bow DrawingBow { get; private set; }
         public void StartDrawing(Bow b) => DrawingBow = b;

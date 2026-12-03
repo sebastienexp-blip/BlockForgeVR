@@ -729,7 +729,7 @@ namespace BlockForge.Enemies
             sl.Bleeds = Sp.Name != "Méduse";
             if (sl.Bleeds && Settings.Gore)
             {
-                sl.CapMat = fish ? Gore.CapMaterial(Gore.Section.Limb, new Color(1f, 0.8f, 0.75f)) : Gore.CapMaterial(Gore.Section.Animal, Color.white);
+                sl.CapMat = fish ? Gore.Cap(Gore.Section.Limb, new Color(1f, 0.8f, 0.75f)) : Gore.Cap(Gore.Section.Animal, Color.white);
                 sl.BleedStrength = Mathf.Clamp(Sp.Body.magnitude * 1.2f, 0.3f, 1.4f);
             }
             if (GetComponent<Items.Grabbable>() == null) gameObject.AddComponent<Items.Grabbable>().DisplayName = Sp.Name;

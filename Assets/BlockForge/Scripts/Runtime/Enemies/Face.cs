@@ -19,6 +19,16 @@ namespace BlockForge.Enemies
         public abstract Vector3 MouthPoint { get; }
         public abstract Vector3 Forward { get; }
         public abstract void Kill();
+        /// <summary>Blessure au visage : œil injecté de sang, paupières gonflées, coquard en relief.</summary>
+        public virtual void Injure(Vector3 worldPoint, float dmg) { }
+
+        /// <summary>Coquard : hématome gonflé sous l'œil et sur la paupière (géométrie).</summary>
+        protected static void BlackEye(Transform head, Vector3 eyeWorld, Vector3 fwd, Vector3 up, float size, float dmg)
+        {
+            var n = (fwd * 0.8f - up * 0.35f).normalized;
+            Gore.Hematoma(head, eyeWorld - up * size * 0.45f + fwd * size * 0.12f, n, size * 1.3f, Mathf.Clamp01(dmg / 30f));
+            if (dmg > 18f) Gore.Hematoma(head, eyeWorld + up * size * 0.4f + fwd * size * 0.15f, (fwd + up * 0.4f).normalized, size * 0.9f, Mathf.Clamp01(dmg / 40f));
+        }
     }
 
     /// <summary>
@@ -31,6 +41,9 @@ namespace BlockForge.Enemies
     {
         static Mesh _cube;
         Transform _head;
+        readonly Renderer[] _sclera = new Renderer[2];
+        Color _scleraC;
+        readonly float[] _redEye = new float[2];
         readonly Transform[] _lidPivot = new Transform[2], _lowLid = new Transform[2], _brow = new Transform[2], _iris = new Transform[2];
         Transform _mouthIn, _teeth, _upL, _upR, _loL, _loR, _jaw;
         Vector3[] _browBase = new Vector3[2];
@@ -60,7 +73,8 @@ namespace BlockForge.Enemies
             for (int k = 0; k < 2; k++)
             {
                 float x = k == 0 ? -0.072f : 0.072f;
-                Box(R, "Oeil", new Vector3(x, 0.035f, 0.1715f), new Vector3(0.066f, 0.042f, 0.004f), sclera, false, 0.6f);
+                f._sclera[k] = Box(R, "Oeil", new Vector3(x, 0.035f, 0.1715f), new Vector3(0.066f, 0.042f, 0.004f), sclera, false, 0.6f).GetComponent<Renderer>();
+                f._scleraC = sclera;
                 var ir = new GameObject("Iris").transform;
                 ir.SetParent(R, false); ir.localPosition = new Vector3(x, 0.034f, 0.1735f);
                 Box(ir, "IrisC", Vector3.zero, new Vector3(0.028f, 0.028f, 0.002f), iris, zombie, 0.5f);
@@ -153,6 +167,22 @@ namespace BlockForge.Enemies
                 float x = k == 0 ? -0.072f : 0.072f;
                 if (Mathf.Abs(lp.x - x) < 0.06f && Mathf.Abs(lp.y - 0.035f) < 0.06f && lp.z > 0.1f)
                     _swell[k] = Mathf.Clamp01(_swell[k] + dmg / 40f);
+            }
+        }
+
+        public override void Injure(Vector3 worldPoint, float dmg)
+        {
+            if (_frozen || dmg < 8f) return;
+            var lp = transform.InverseTransformPoint(worldPoint);
+            for (int k = 0; k < 2; k++)
+            {
+                float x = k == 0 ? -0.072f : 0.072f;
+                if (Mathf.Abs(lp.x - x) < 0.065f && Mathf.Abs(lp.y - 0.035f) < 0.07f && lp.z > 0.09f)
+                {
+                    _redEye[k] = Mathf.Clamp01(_redEye[k] + dmg / 35f);
+                    if (_sclera[k] != null) _sclera[k].sharedMaterial = Mats.Lit(Color.Lerp(_scleraC, new Color(0.78f, 0.12f, 0.1f), Mathf.Round(_redEye[k] * 5f) / 5f * 0.85f), 0.7f);
+                    BlackEye(_head, transform.TransformPoint(new Vector3(x, 0.035f, 0.172f)), transform.forward, transform.up, 0.05f * transform.lossyScale.x, dmg);
+                }
             }
         }
 

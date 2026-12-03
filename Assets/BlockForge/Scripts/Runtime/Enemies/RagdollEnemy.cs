@@ -119,6 +119,7 @@ namespace BlockForge.Enemies
                 for (int j = i + 1; j < cols.Count; j++)
                     Physics.IgnoreCollision(cols[i], cols[j], true);
             SetDrives(_spring, _damper);
+            if (Bleeds) Anatomy.Build(_parts, Female);
         }
 
         RagdollPart Part(string name, GameObject root, Vector3 feet, Quaternion rot, Vector3 center, Vector3 size, float mass, Color color,
@@ -342,6 +343,7 @@ namespace BlockForge.Enemies
             float s = _scale;
             var fwd = Quaternion.Euler(0, _rootYaw, 0) * Vector3.forward;
             float wantSpeed = (!stunned && _speed > 0f && dist > stopDist * s && _rise >= 1f) ? _speed * speedMul : 0f;
+            if (Crawling) wantSpeed = _crawlArms ? Mathf.Min(wantSpeed, 0.32f * s) * (0.35f + 0.65f * Mathf.Max(0f, -Mathf.Sin(_walkPhase))) : 0f;
             if (turn && Kind != EnemyKind.Dummy && dir.sqrMagnitude > 0.01f)
             {
                 float targetYaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
@@ -368,7 +370,7 @@ namespace BlockForge.Enemies
                     var d = Quaternion.Euler(0, a, 0) * fwd;
                     var next = _rootPos + d * (_moveSpeed * dt * (a == 0f ? 1f : 0.7f));
                     // Marche à monter (plus d'un demi-bloc) : il saute d'abord
-                    if (a == 0f && onGround && CanStand(_rootPos + d * (0.55f * s), _rootPos.y, out float ga) && ga - _rootPos.y > 0.45f * s && ga - _rootPos.y <= 1.1f * s)
+                    if (a == 0f && onGround && !Crawling && CanStand(_rootPos + d * (0.55f * s), _rootPos.y, out float ga) && ga - _rootPos.y > 0.45f * s && ga - _rootPos.y <= 1.1f * s)
                     {
                         Jump(ga - _rootPos.y + 0.3f * s);
                         moved = true;
@@ -377,14 +379,14 @@ namespace BlockForge.Enemies
                     if (CanWalk(_rootPos + d * (0.32f * s), _rootPos.y, out _) && CanWalk(next, _rootPos.y, out gy))
                     {
                         // Pas encore assez haut pour poser le pied sur la marche : on attend d'être en l'air
-                        if (gy - _rootPos.y > 0.45f * s && !_airborne) { if (onGround) Jump(gy - _rootPos.y + 0.3f * s); moved = true; break; }
+                        if (gy - _rootPos.y > 0.45f * s && !_airborne) { if (onGround && !Crawling) Jump(gy - _rootPos.y + 0.3f * s); moved = true; break; }
                         _rootPos.x = next.x; _rootPos.z = next.z;
                         if (a != 0f) _rootYaw = Mathf.MoveTowardsAngle(_rootYaw, _rootYaw + a, 90f * dt);
                         moved = true;
                         break;
                     }
                     // Trou devant : il saute par-dessus s'il voit où atterrir (jusqu'à 3 blocs plus loin)
-                    if (a == 0f && onGround && !CanWalk(_rootPos + d * (0.6f * s), _rootPos.y, out _))
+                    if (a == 0f && onGround && !Crawling && !CanWalk(_rootPos + d * (0.6f * s), _rootPos.y, out _))
                     {
                         for (float jd = 1.6f; jd <= 3.4f; jd += 0.45f)
                         {
@@ -460,7 +462,17 @@ namespace BlockForge.Enemies
             }
             bool stunned = Time.time < _stunUntil;
             bool legsOk = _lLegL.Joint != null && _lLegR.Joint != null && _uLegL.Joint != null && _uLegR.Joint != null;
-            if (!legsOk) { Die(); return; }
+            if (!legsOk && !GoreSurvive) { Die(); return; }
+            // Hémorragie : vidé de son sang, il meurt ; affaibli, il ne tient plus debout
+            if (GoreSurvive)
+            {
+                if (_dying) Bleed(0.5f * Time.fixedDeltaTime);
+                if (Blood <= 0f) { BleedOut(); return; }
+                _pain = Mathf.MoveTowards(_pain, 0f, Time.fixedDeltaTime * 0.08f);
+            }
+            Crawling = !legsOk || (GoreSurvive && (Blood < 24f || _dying));
+            _crawlArms = (_uArmL.Joint != null && _lArmL.Joint != null) || (_uArmR.Joint != null && _lArmR.Joint != null);
+            if (Crawling && Alive && Time.time > _nextMoan && Settings.Gore) { _nextMoan = Time.time + Random.Range(2.5f, 5.5f); Moan(); }
             if (!_rootInit) InitRoot();
 
             float dt = Time.fixedDeltaTime;
@@ -501,6 +513,7 @@ namespace BlockForge.Enemies
                 MoveRoot(dir, dist, stopDist, speedMul, stunned, turn, dt);
             }
             _wasResync = resync;
+            if (Crawling) { CrawlAnimate(resync, held, dt, rig, aggressive, dist); return; }
 
             // ── Animation procédurale ──
             float spd = _moveSpeed / s;
@@ -523,6 +536,8 @@ namespace BlockForge.Enemies
             float breathe = Mathf.Sin(Time.time * 1.7f + GetInstanceID() * 0.37f);
             float lean = Mathf.Clamp(spd - 1.2f, 0f, 2f) * 6f + breathe * 1.2f + 28f * crouch;
             _pelvis.TargetLocal = Quaternion.Euler(0f, -amp * 0.2f * sp, 0f);
+            if (Time.time < _doubleOverUntil) lean += 45f * Mathf.Clamp01((_doubleOverUntil - Time.time) * 2f);
+            if (_pain > 0.3f) lean += 6f * _pain;
             Pose(_chest, lean, amp * 0.32f * sp, 0f);
 
             float armSwing = -amp * sp; // bras gauche en avant quand la jambe droite avance
@@ -573,6 +588,7 @@ namespace BlockForge.Enemies
             Pose(_head, _headPitch, _headYaw, 0f);
 
             TrackPose(resync, bob + offsetY, held, dt);
+            ClutchStep(dt);
 
             // Attaque à portée
             if (Spec != null) { if (!stunned && !resync) CharacterAttack(rig, target, dist, aggressive); }
@@ -625,6 +641,8 @@ namespace BlockForge.Enemies
                 p.Flinch = Mathf.MoveTowards(p.Flinch, 0f, dt * 2.2f);
                 float k = _strength * p.Muscle * (1f - p.Flinch * 0.92f);
                 if (held && (p.Body == ha || p.Body == hb)) k *= 0.3f;
+                if (Crawling && (p == _uLegL || p == _uLegR || p == _lLegL || p == _lLegR)) k *= 0.2f;
+                if (_clutchArm != null && Time.time < _clutchUntil && (p == _clutchArm || p.Parent == _clutchArm)) k *= 0.15f;
                 if (k <= 0.002f) continue;
                 float kk = Mathf.Clamp01(k) * 0.8f;
                 var rb = p.Body;
@@ -691,7 +709,11 @@ namespace BlockForge.Enemies
             float knock = push.magnitude / Mathf.Max(1f, _totalMass) * 10f; // ~vitesse donnée au corps
             float stun = damage > 16f ? Mathf.Clamp(damage / 40f, 0.4f, 1.6f) : 0f;
             if (knock > 2.8f || (part.IsHead && damage > 28f)) stun = Mathf.Max(stun, 1.1f); // mis à terre
-            ApplyDamage(damage, stun);
+            // K.-O. : gros coup à la tête, il s'écroule inconscient quelques secondes
+            if (part.IsHead && damage > 34f && Kind != EnemyKind.Dummy) { stun = Mathf.Max(stun, Random.Range(3f, 5.5f)); Face?.Show(Expression.Dead, stun); }
+            _pain = Mathf.Clamp01(_pain + damage / 60f);
+            ApplyDamage(damage, stun, !GoreSurvive || part.IsHead);
+            if (Alive && Kind != EnemyKind.Dummy) React(part, point, damage);
             if (Alive && damage > 8f && Time.time > _nextGroan - 3f) { Sfx.Play(VoiceKey(false), _head.transform.position, Mathf.Clamp(damage / 35f, 0.35f, 1f), 1f); _nextGroan = Time.time + 2f; }
         }
 
@@ -701,9 +723,15 @@ namespace BlockForge.Enemies
             ApplyDamage(damage, explosive ? 2.5f : Mathf.Clamp(damage / 40f, 0f, 1.5f));
         }
 
-        void ApplyDamage(float damage, float stun)
+        void ApplyDamage(float damage, float stun, bool lethal = true)
         {
             if (!Alive) return;
+            if (!lethal && Kind != EnemyKind.Dummy)
+            {
+                // Blessure grave mais pas mortelle sur le coup : il reste en vie (et finit par se vider de son sang)
+                if (Health - damage <= 1f && !_dying) { _dying = true; Moan(); }
+                damage = Mathf.Max(0f, Mathf.Min(damage, Health - 1f));
+            }
             // Chaque coup fait vaciller : les muscles se relâchent un instant
             _strength = Mathf.Max(Mathf.Min(_strength, 0.4f), _strength - damage * 0.018f);
             if (Kind == EnemyKind.Dummy) { if (stun > 0f) { _stunUntil = Time.time + Mathf.Min(stun, 0.8f); _stunFloor = 0.45f; } return; }
@@ -733,8 +761,9 @@ namespace BlockForge.Enemies
             p.Detached = true;
             FX.Hit(p.transform.position, _poofColor, 26);
             Sfx.Play("combat/dismember", p.transform.position, 1f, 1f);
+            if (GoreOn && Sfx.Has("combat/flesh_tear")) Sfx.Play("combat/flesh_tear", p.transform.position, 1f, Random.Range(0.9f, 1.1f));
             if (p.gameObject.GetComponent<Items.Grabbable>() == null) p.gameObject.AddComponent<Items.Grabbable>().DisplayName = "Morceau";
-            if (Kind != EnemyKind.Dummy) ApplyDamage(p.IsHead ? 9999f : 35f, 1.5f);
+            if (Kind != EnemyKind.Dummy) { ApplyDamage(p.IsHead ? 9999f : 35f, 1.5f, p.IsHead || !GoreSurvive); if (!p.IsHead) Scream(); }
             else if (p.IsHead) Health = 0f;
         }
 
@@ -760,7 +789,8 @@ namespace BlockForge.Enemies
             freeGo.layer = Layers.Debris;
             freeGo.transform.SetPositionAndRotation(part.transform.position, part.transform.rotation);
             var kept = new List<MeshFilter>(); var free = new List<MeshFilter>();
-            MeshSlicer.SplitRenderers(part.transform, world, keepAbove, freeGo.transform, GoreOn ? Gore.CapMaterial(SectionOf(part), GoreTint) : MeshSlicer.CapMaterial(InsideColor), out float kv, out float fv, kept, free);
+            if (GoreOn) Anatomy.Expose(part.transform);
+            MeshSlicer.SplitRenderers(part.transform, world, keepAbove, freeGo.transform, GoreOn ? Gore.Cap(SectionOf(part), GoreTint) : CapStyle.Solid(MeshSlicer.CapMaterial(InsideColor)), out float kv, out float fv, kept, free);
             float s3 = _scale * _scale * _scale;
             if (fv < 0.0004f * s3 || kv < 0.0004f * s3 || free.Count == 0)
             {
@@ -805,7 +835,7 @@ namespace BlockForge.Enemies
             }
             var sl = freeGo.AddComponent<Sliceable>();
             sl.Inside = InsideColor; sl.Bleeds = Bleeds;
-            if (GoreOn) { sl.CapMat = Gore.CapMaterial(SectionOf(part), GoreTint); sl.BleedStrength = 0.45f; }
+            if (GoreOn) { sl.CapMat = Gore.Cap(SectionOf(part), GoreTint); sl.BleedStrength = 0.45f; }
             freeGo.AddComponent<Items.Grabbable>().DisplayName = "Morceau";
             Sandbox.Register(freeGo);
             if (Settings.BloodOn && sl.Bleeds) { FX.Hit(point, InsideColor, 30); FX.Hit(point, InsideColor, 18); }
@@ -814,9 +844,9 @@ namespace BlockForge.Enemies
             if (GoreOn) GoreSlice(part, world, keepAbove, freeGo, point, push, frac);
             // Conséquences : tête tranchée ou corps coupé en deux = mort ; jambe coupée = il s'effondre
             bool torso = part == _chest || part == _pelvis;
-            if (lostHead || (torso && frac > 0.25f)) Die();
-            else if (lostLeg) { ApplyDamage(40f, 2f); Die(); }
-            else ApplyDamage(part.IsHand || part.name.Contains("Arm") ? 25f : 35f, 1f);
+            if (lostHead || (torso && frac > 0.45f)) Die();
+            else if (lostLeg) { ApplyDamage(40f, 2f, !GoreSurvive); if (!GoreSurvive) Die(); else Scream(); }
+            else { ApplyDamage(part.IsHand || part.name.Contains("Arm") ? 25f : 35f, 1f, !GoreSurvive); if (GoreSurvive && frac > 0.15f) Scream(); }
             return true;
         }
 
@@ -859,6 +889,7 @@ namespace BlockForge.Enemies
             Sfx.Play("combat/dismember", p.transform.position, 0.9f, 1.05f);
             p.gameObject.AddComponent<Items.Grabbable>().DisplayName = "Morceau";
             if (p.IsHead) Die();
+            else if (Alive && GoreSurvive) Scream();
         }
 
         /// <summary>
@@ -875,7 +906,7 @@ namespace BlockForge.Enemies
                 Sever(part);
                 part.Body.AddForceAtPosition(Vector3.ClampMagnitude(vel, 25f) * part.Body.mass * 0.8f, point, ForceMode.Impulse);
                 if (Settings.Gore && Bleeds) Sfx.Play("combat/gore_bone", point, 1f, Random.Range(0.9f, 1.1f));
-                if (Alive) ApplyDamage(part.IsHead ? 9999f : 35f, 1.5f);
+                if (Alive) ApplyDamage(part.IsHead ? 9999f : 35f, 1.5f, part.IsHead || !GoreSurvive);
                 return true;
             }
             return false;
@@ -912,6 +943,149 @@ namespace BlockForge.Enemies
             _rootPos += new Vector3(impulse.x, 0f, impulse.z).normalized * Mathf.Min(0.6f, impulse.magnitude * 0.02f);
         }
 
+        // ───────────────────────── Survie, hémorragie, reptation ─────────────────────────
+        /// <summary>Sang restant (100 = plein). À 0, il meurt vidé de son sang.</summary>
+        public float Blood { get; private set; } = 100f;
+        /// <summary>Pression artérielle (1 = normale) : les jets faiblissent quand il se vide.</summary>
+        public float BloodPressure => Mathf.Clamp01(Blood / 65f);
+        /// <summary>Battements par minute : le cœur s'emballe avec la douleur et la perte de sang.</summary>
+        public float HeartRate => Alive ? Mathf.Min(170f, 72f + (100f - Blood) * 1.1f + _pain * 35f) : 0f;
+        /// <summary>Il rampe (jambe perdue ou trop affaibli pour tenir debout).</summary>
+        public bool Crawling { get; private set; }
+        /// <summary>Mode gore : on ne meurt que tête coupée ou écrasée, torse tranché ou vidé de son sang.</summary>
+        bool GoreSurvive => Settings.Gore && Bleeds && Kind != EnemyKind.Dummy;
+        bool _dying, _crawlArms;
+        float _pain, _nextMoan, _nextScream;
+
+        public void Bleed(float amount)
+        {
+            if (!Alive || !GoreSurvive || amount <= 0f) return;
+            Blood = Mathf.Max(0f, Blood - amount);
+        }
+
+        /// <summary>Sang perdu par seconde selon le morceau tranché (artère fémorale, humérale…).</summary>
+        float LossOf(RagdollPart p, float frac)
+        {
+            if (p == _uLegL || p == _uLegR) return 2.4f;
+            if (p == _lLegL || p == _lLegR) return 1.3f;
+            if (p == _uArmL || p == _uArmR) return 1.6f;
+            if (p == _lArmL || p == _lArmR) return 0.9f;
+            if (p == _chest || p == _pelvis) return Mathf.Lerp(0.8f, 3f, Mathf.Clamp01(frac * 3f));
+            return 1f;
+        }
+
+        void BleedOut()
+        {
+            if (!Alive) return;
+            var hp = _head != null && !_head.Detached ? _head.transform.position : _chest.transform.position;
+            if (Sfx.Has("voices/gurgle")) Sfx.Play("voices/gurgle", hp, 0.9f, Random.Range(0.95f, 1.05f));
+            Die();
+        }
+
+        bool Fem => Female;
+
+        void Moan()
+        {
+            if (!Alive || _head == null || _head.Detached || Spec == null && Kind != EnemyKind.Human) { if (Kind == EnemyKind.Zombie && _head != null && !_head.Detached) Sfx.Play("creatures/zombie_hurt", _head.transform.position, 0.6f, 0.85f); return; }
+            string k = Fem ? "voices/female_moan" : "voices/male_moan";
+            if (!Sfx.Has(k)) k = VoiceKey(false);
+            Sfx.Play(k, _head.transform.position, Mathf.Lerp(0.45f, 0.85f, BloodPressure), Random.Range(0.94f, 1.06f));
+            Face?.Show(Expression.Pain, 2.5f);
+        }
+
+        void Scream()
+        {
+            if (!Alive || _head == null || _head.Detached || Time.time < _nextScream) return;
+            _nextScream = Time.time + 2.5f;
+            _pain = 1f;
+            if (Kind == EnemyKind.Zombie || Spec == null) { Sfx.Play("creatures/zombie_hurt", _head.transform.position, 1f, 0.8f); return; }
+            string k = Fem ? "voices/female_scream" : "voices/male_scream";
+            if (!Sfx.Has(k)) k = VoiceKey(false);
+            Sfx.Play(k, _head.transform.position, 1f, Random.Range(0.95f, 1.05f));
+            Face?.Show(Expression.Pain, 3f);
+            _nextGroan = Time.time + 3f;
+        }
+
+        // ── Réactions aux coups ──
+        RagdollPart _clutchArm, _clutchPart;
+        Vector3 _clutchLocal;
+        float _clutchUntil, _doubleOverUntil;
+
+        /// <summary>
+        /// Réaction réaliste : il porte la main à la blessure (ventre, poitrine, bras, visage), se plie en deux
+        /// après un gros coup au ventre.
+        /// </summary>
+        void React(RagdollPart part, Vector3 point, float damage)
+        {
+            if (damage < 10f || part.Detached) return;
+            bool belly = part == _pelvis || (part == _chest && point.y < _chest.transform.position.y);
+            if (belly && damage > 18f) _doubleOverUntil = Time.time + Mathf.Clamp(damage / 25f, 0.8f, 2.2f);
+            // Main la plus proche (mais pas celle du bras touché)
+            RagdollPart arm = null;
+            var cands = new List<RagdollPart>();
+            if (_uArmL.Joint != null && _lArmL.Joint != null && part != _uArmL && part != _lArmL) cands.Add(_lArmL);
+            if (_uArmR.Joint != null && _lArmR.Joint != null && part != _uArmR && part != _lArmR) cands.Add(_lArmR);
+            float best = float.MaxValue;
+            foreach (var c in cands) { float d = (c.transform.position - point).sqrMagnitude; if (d < best) { best = d; arm = c; } }
+            if (arm == null || _attackT >= 0f) return;
+            _clutchArm = arm == _lArmL ? _uArmL : _uArmR;
+            _clutchPart = part;
+            _clutchLocal = part.transform.InverseTransformPoint(point);
+            _clutchUntil = Time.time + Mathf.Clamp(1.2f + damage / 20f, 1.5f, 4f);
+        }
+
+        /// <summary>La main va se plaquer sur la blessure (force physique, le bras est relâché).</summary>
+        void ClutchStep(float dt)
+        {
+            if (_clutchArm == null || Time.time > _clutchUntil || _clutchPart == null || _clutchPart.Detached || _clutchArm.Joint == null) return;
+            var hand = _clutchArm == _uArmL ? _lArmL : _lArmR;
+            if (hand.Joint == null) return;
+            var target = _clutchPart.transform.TransformPoint(_clutchLocal) + (_clutchPart.transform.position - _clutchPart.transform.TransformPoint(_clutchLocal)).normalized * -0.02f;
+            var tip = hand.transform.position - hand.transform.up * 0.13f * _scale;
+            var want = (target - tip) * (0.35f / dt);
+            if (want.sqrMagnitude > 36f) want = want.normalized * 6f;
+            hand.Body.linearVelocity = Vector3.Lerp(hand.Body.linearVelocity, want + _clutchPart.Body.linearVelocity, 0.35f * _strength);
+        }
+
+        /// <summary>
+        /// Reptation : à plat ventre, il tire son corps avec les bras (un bras après l'autre), la tête relevée,
+        /// les jambes (ou ce qu'il en reste) qui traînent.
+        /// </summary>
+        void CrawlAnimate(bool resync, bool held, float dt, VRRig rig, bool aggressive, float dist)
+        {
+            float s = _scale;
+            float rate = _moveSpeed > 0.03f * s ? 0.8f : 0.22f;
+            _walkPhase += dt * Mathf.PI * 2f * rate * Mathf.Lerp(0.5f, 1f, BloodPressure);
+            float ph = _walkPhase;
+            float t = Time.time + GetInstanceID() * 0.21f;
+            _sway = Vector3.zero;
+            _pelvis.TargetLocal = Quaternion.Euler(84f, 6f * Mathf.Sin(ph), 4f * Mathf.Sin(ph));
+            Pose(_chest, -14f + 5f * Mathf.Sin(ph * 2f), 10f * Mathf.Sin(ph), 0f);
+            float headUp = Mathf.Lerp(-20f, -55f, BloodPressure);
+            Pose(_head, headUp + 4f * Mathf.Sin(t * 1.3f), 15f * Mathf.Sin(t * 0.4f), 0f);
+            void Arm(RagdollPart up, RagdollPart lo, float phase, float side)
+            {
+                float c = Mathf.Cos(phase), sn = Mathf.Sin(phase);
+                Pose(up, -128f - 38f * c, side * 10f * sn, side * (22f + 8f * sn));
+                Pose(lo, -12f - 55f * Mathf.Max(0f, sn));
+            }
+            Arm(_uArmL, _lArmL, ph, -1f);
+            Arm(_uArmR, _lArmR, ph + Mathf.PI, 1f);
+            Pose(_uLegL, 4f + 5f * Mathf.Sin(ph + 0.5f), 0f, -6f); Pose(_uLegR, 4f + 5f * Mathf.Sin(ph + 2.5f), 0f, 6f);
+            Pose(_lLegL, 12f); Pose(_lLegR, 12f);
+            // Corps posé au sol : bassin à ~13 cm du sol
+            TrackPose(resync, -(0.92f - 0.13f) * s, held, dt);
+            ClutchStep(dt);
+            if (_crawlArms && _moveSpeed > 0.03f * s && Random.value < dt * 1.2f && Sfx.Has("world/body_drag"))
+                Sfx.Play("world/body_drag", _chest.transform.position, 0.45f, Random.Range(0.9f, 1.1f));
+            // Il peut encore attraper ce qui passe à portée et frapper (zombie qui rampe)
+            if (Spec == null && Kind == EnemyKind.Zombie && !resync && Settings.EnemiesAttack && dist < 0.9f * s && Time.time > _nextAttack && rig != null)
+            {
+                _nextAttack = Time.time + Random.Range(1.4f, 2.2f);
+                if (Vector3.Distance(rig.Head.position, _head.transform.position) < 1.1f * s) rig.Damage(_hitDamage * 0.5f * Settings.EnemyDamageMult);
+            }
+        }
+
         // ───────────────────────── Mode ultra gore ─────────────────────────
         bool Bleeds => Kind != EnemyKind.Golem && Kind != EnemyKind.Dummy && !(Spec != null && (Spec.Skeleton || Spec.NoGore));
         bool NoGore => Spec != null && Spec.NoGore;
@@ -937,8 +1111,8 @@ namespace BlockForge.Enemies
             float bone = torso || part.IsHead ? 0f : part.Thick * 0.2f;
             float str = part.IsHead ? 1.7f : torso ? 1.4f : part.name.StartsWith("Upper") ? 1.1f : 0.8f;
             if (!Alive) str *= 0.6f;
-            Gore.Stump(part.transform, cc, outK, str, bone, part.IsHead ? 11f : 9f);
-            Gore.Stump(freeGo.transform, cc, -outK, str * 0.7f, bone, 7f);
+            Gore.Stump(part.transform, cc, outK, str, 0f, part.IsHead ? 11f : 9f, false, this, LossOf(part, frac));
+            Gore.Stump(freeGo.transform, cc, -outK, str * 0.7f, 0f, 7f);
             Gore.Spray(cc, outK + Vector3.up * 0.3f, str, 3.2f);
             Gore.Spray(cc, -outK + Vector3.up * 0.2f, str * 0.6f, 2.4f);
             Sfx.Play("combat/gore_squelch", point, 1f, Random.Range(0.9f, 1.1f));
@@ -946,7 +1120,7 @@ namespace BlockForge.Enemies
             if (torso)
             {
                 bool chest = part == _chest && cc.y > _chest.transform.position.y - 0.08f * _scale;
-                if (frac > 0.2f) Gore.SpillOrgans(cc, push.sqrMagnitude > 0.01f ? push : outK, part.Body.linearVelocity, _scale, chest, part.Body, MyColliders());
+                if (frac > 0.2f && !chest) Gore.SpillOrgans(cc, push.sqrMagnitude > 0.01f ? push : outK, part.Body.linearVelocity, _scale, chest, part.Body, MyColliders());
                 else if (!_eviscerated && !chest) Eviscerate(part, point, outK);
             }
         }
@@ -964,14 +1138,15 @@ namespace BlockForge.Enemies
             if (p.Col != null && p.Col.Raycast(new Ray(anchor + dir * 0.4f, -dir), out var h, 0.8f)) face = h.point;
             float bone = p.IsHead ? p.Thick * 0.16f : p.Thick * 0.2f;
             var sec = p.IsHead ? Gore.Section.Limb : SectionOf(p);
-            Gore.Disc(p.transform, face, dir, p.Thick * 1.05f, Gore.CapMaterial(sec, GoreTint));
+            Anatomy.Expose(p.transform);
+            Gore.Torn(p.transform, face, dir, p.Thick * 1.02f, Gore.Cap(sec, GoreTint));
             Gore.Stump(p.transform, face, dir, p.IsHead ? 1.1f : 0.8f, bone, 7f);
             if (p.Parent != null)
             {
                 var pf = anchor;
                 if (p.Parent.Col != null && p.Parent.Col.Raycast(new Ray(anchor - dir * 0.4f, dir), out var h2, 0.8f)) pf = h2.point;
-                Gore.Disc(p.Parent.transform, pf, -dir, p.Thick * 1.05f, Gore.CapMaterial(Gore.Section.Limb, GoreTint));
-                Gore.Stump(p.Parent.transform, pf, -dir, p.IsHead ? 1.8f : 1.2f, bone, p.IsHead ? 11f : 9f);
+                Gore.Torn(p.Parent.transform, pf, -dir, p.Thick * 1.02f, Gore.Cap(Gore.Section.Limb, GoreTint));
+                Gore.Stump(p.Parent.transform, pf, -dir, p.IsHead ? 1.8f : 1.2f, p.IsHead ? 0f : bone * 0.8f, p.IsHead ? 11f : 9f, false, this, LossOf(p, 1f));
             }
             Gore.Spray(anchor, -dir + Vector3.up * 0.4f, 1.3f, 3f);
             Sfx.Play("combat/gore_bone", anchor, 1f, Random.Range(0.9f, 1.1f));
@@ -1000,9 +1175,9 @@ namespace BlockForge.Enemies
             {
                 if (dmg > 4f)
                 {
-                    if (pierce) Gore.Wound(part.transform, point, normal, vel, Mathf.Clamp(0.04f + dmg * 0.002f, 0.05f, 0.1f), false);
+                    if (pierce) Gore.Hole(part.transform, point, normal, Mathf.Clamp(0.004f + dmg * 0.0002f, 0.0045f, 0.01f));
                     else Gore.Wound(part.transform, point, normal, vel, Mathf.Clamp(0.05f + dmg * 0.0045f, 0.06f, 0.24f), true);
-                    Gore.Stump(part.transform, point + normal * 0.004f, normal, Mathf.Clamp(dmg / 45f, 0.15f, 0.9f), 0f, 8f);
+                    Gore.Stump(part.transform, point + normal * 0.004f, normal, Mathf.Clamp(dmg / 45f, 0.15f, 0.9f), 0f, 8f, false, this, Mathf.Clamp(0.08f + dmg * 0.012f, 0.1f, 0.7f) * (part.IsHand ? 0.5f : 1f));
                     Gore.Spray(point, normal + vd * 0.6f, amount * 1.1f, 2f + amount * 2.2f);
                     Sfx.Play("combat/gore_squelch", point, Mathf.Clamp(0.3f + amount, 0.3f, 0.9f), Random.Range(0.95f, 1.15f));
                 }
@@ -1013,14 +1188,16 @@ namespace BlockForge.Enemies
             }
             else
             {
-                if (dmg > 6f) Gore.Wound(part.transform, point, normal, vel, Mathf.Clamp(0.06f + dmg * 0.004f, 0.07f, 0.24f), false);
+                if (dmg > 6f) Gore.Hematoma(part.transform, point, normal, Mathf.Clamp(0.05f + dmg * 0.004f, 0.06f, 0.2f), Mathf.Clamp01(dmg / 40f));
+                // Coup violent : la peau éclate sur l'os (arcade, pommette, crâne…)
+                if (dmg > 22f && Settings.BloodOn && Random.value < (part.IsHead ? 0.7f : 0.35f)) { Gore.Wound(part.transform, point, normal, Random.onUnitSphere, Mathf.Clamp(0.03f + dmg * 0.0015f, 0.035f, 0.08f), true); Gore.Stump(part.transform, point, normal, 0.25f, 0f, 10f, false, this, 0.08f); }
                 if (dmg > 16f) Gore.Spray(point, normal + Vector3.up * 0.2f, amount * 0.6f, 1.6f);
                 bool limb = !(part == _chest || part == _pelvis);
                 if (dmg > 30f && limb && Random.value < 0.6f)
                 {
                     // Os brisé : le membre pend, sans force
-                    Sfx.Play("combat/gore_bone", point, 0.9f, Random.Range(0.9f, 1.1f));
-                    if (!part.IsHead) part.Muscle *= 0.3f;
+                    Sfx.Play(Sfx.Has("combat/bone_crack") ? "combat/bone_crack" : "combat/gore_bone", point, 0.95f, Random.Range(0.9f, 1.1f));
+                    if (!part.IsHead) { part.Muscle *= 0.3f; Scream(); }
                 }
                 if (part.IsHead)
                 {
@@ -1037,7 +1214,8 @@ namespace BlockForge.Enemies
             Gore.Stump(part.transform, point, normal, 0.8f, 0f, 12f);
             Gore.Spray(point, normal, 1f, 2f);
             Sfx.Play("combat/gore_guts", point, 1f, Random.Range(0.9f, 1.05f));
-            ApplyDamage(30f, 1.6f);
+            ApplyDamage(30f, 1.6f, !GoreSurvive);
+            if (GoreSurvive) { Gore.Stump(part.transform, point, normal, 0.5f, 0f, 12f, false, this, 1.1f); Scream(); }
         }
 
         /// <summary>Crâne écrasé par un énorme coup (masse, marteau) : la tête éclate en morceaux.</summary>
@@ -1073,7 +1251,9 @@ namespace BlockForge.Enemies
             var normal = (point - _head.transform.position).normalized;
             if (_head.Col != null && _head.Col.Raycast(new Ray(point - vd * 0.3f, vd), out var h, 0.6f)) { point = h.point; normal = h.normal; }
             // Hématome (toujours visible, même sans le sang) ; le mode gore ajoute les plaies dans GoreHit
-            if (!Settings.Gore) Gore.Wound(_head.transform, point, normal, Random.onUnitSphere, Mathf.Clamp(0.04f + dmg * 0.0025f, 0.045f, 0.12f), false, true);
+            if (!Settings.Gore) Gore.Hematoma(_head.transform, point, normal, Mathf.Clamp(0.04f + dmg * 0.0025f, 0.045f, 0.12f), Mathf.Clamp01(dmg / 40f));
+            Face?.Injure(point, dmg);
+            if (Face != null && Face.IsNose(point) && dmg > 15f && Sfx.Has("combat/nose_break")) Sfx.Play("combat/nose_break", point, 0.9f, Random.Range(0.95f, 1.05f));
             if (Face == null || !Settings.BloodOn) return;
             if (Face.IsNose(point) && dmg > 8f && !_noseBleed)
             {

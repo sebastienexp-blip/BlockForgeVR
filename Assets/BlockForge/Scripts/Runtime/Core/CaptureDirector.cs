@@ -441,6 +441,89 @@ namespace BlockForge
                 for (float t = 0; t < 0.2f; t += Time.deltaTime) { head.position = piece.transform.position + new Vector3(0.35f, 0.45f, -0.35f); head.rotation = Quaternion.LookRotation(piece.transform.position - head.position); yield return null; }
                 yield return Shot("23c_gore_tranche.png", null);
             }
+            // 23d) Anatomie en vraie géométrie : coupes nettes (cuisse, avant-bras, torse, tête), vues de face
+            Sandbox.Instance.ClearSpawned(); rig.Respawn(); yield return null;
+            {
+                var aBase = rig.transform.position + fwd22 * 1.6f;
+                Sandbox.Instance.SpawnCharacterAt(0, cwv.FeetAt(aBase, rig.transform.position.y, 3), Quaternion.LookRotation(side23).eulerAngles.y);
+                yield return new WaitForSeconds(1.5f);
+                RagdollEnemy av = null; foreach (var e in RagdollEnemy.All) if (e != null) av = e;
+                if (av != null)
+                {
+                    av.Kill(); yield return new WaitForSeconds(3f); av.Freeze(120f);
+                    foreach (var nm in new[] { "UpperLegL", "LowerArmR", "UpperArmL", "Chest", "Pelvis", "Head" })
+                    {
+                        RagdollPart pp = null; foreach (var p in av.GetComponentsInChildren<RagdollPart>()) if (p.name == nm && !p.Detached) pp = p;
+                        if (pp == null) continue;
+                        var axis = pp.transform.up; var c = pp.transform.position + (nm == "Head" ? pp.transform.up * 0.02f : Vector3.zero);
+                        var anchor = pp.Joint != null ? pp.transform.TransformPoint(pp.Joint.anchor) : c - axis;
+                        var toAnchor = (anchor - c).normalized;
+                        if (nm == "Pelvis") toAnchor = axis; // le bassin garde le côté du torse
+                        pp.NextCut = 0f;
+                        bool ok = av.SlicePart(pp, new Plane(axis, c), c, Vector3.zero);
+                        foreach (var rb in FindObjectsByType<Rigidbody>(FindObjectsSortMode.None)) if (rb != null && rb.name.EndsWith("(morceau)")) Destroy(rb.gameObject);
+                        foreach (var d in av.GetComponentsInChildren<RagdollPart>()) if (d != null && d.Detached && d != pp) Destroy(d.gameObject);
+                        yield return null;
+                        var cam = c - toAnchor * 0.3f + Vector3.up * 0.04f;
+                        for (float t = 0; t < 0.15f; t += Time.deltaTime) { head.position = cam; head.rotation = Quaternion.LookRotation(c - cam); yield return null; }
+                        Debug.Log("[Capture] coupe " + nm + " : " + ok);
+                        yield return Shot("23d_coupe_" + nm + ".png", null);
+                    }
+                }
+            }
+
+            // 23e) Survie : jambes coupées, il rampe ; coups au visage (coquard, œil injecté de sang), hématomes
+            Sandbox.Instance.ClearSpawned(); rig.Respawn(); yield return null;
+            {
+                RagdollEnemy.Peaceful = false;
+                var zf = cwv.FeetAt(rig.transform.position + fwd22 * 4f, rig.transform.position.y, 3);
+                Sandbox.Instance.SpawnCharacterAt(CharacterSpec.All.Count, zf, Quaternion.LookRotation(-fwd22).eulerAngles.y);
+                Sandbox.Instance.SpawnCharacterAt(0, cwv.FeetAt(rig.transform.position + fwd22 * 2.6f + side23 * 1.6f, rig.transform.position.y, 3), Quaternion.LookRotation(-fwd22).eulerAngles.y);
+                yield return new WaitForSeconds(1.5f);
+                foreach (var e in new List<RagdollEnemy>(RagdollEnemy.All))
+                {
+                    if (e == null) continue;
+                    foreach (var p in e.GetComponentsInChildren<RagdollPart>())
+                        if (p.name == "LowerLegL" || p.name == "UpperLegR") { p.NextCut = 0f; e.SlicePart(p, new Plane(p.transform.up, p.transform.position), p.transform.position, -fwd22); }
+                    Debug.Log("[Capture] après jambes coupées : vivant " + e.Alive + " rampe " + e.Crawling + " sang " + e.Blood.ToString("0"));
+                }
+                for (int k = 0; k < 3; k++)
+                {
+                    yield return new WaitForSeconds(k == 0 ? 3f : 1.6f);
+                    RagdollEnemy z = null; foreach (var e in RagdollEnemy.All) if (e != null) { z = e; break; }
+                    var zc = z != null ? z.Center : zf;
+                    for (float t = 0; t < 0.1f; t += Time.deltaTime) { head.position = zc + side23 * 1.6f + Vector3.up * 0.6f; head.rotation = Quaternion.LookRotation(zc - head.position); yield return null; }
+                    foreach (var e in RagdollEnemy.All) if (e != null) Debug.Log("[Capture] rampe " + e.name + " vivant " + e.Alive + " rampe " + e.Crawling + " sang " + e.Blood.ToString("0"));
+                    yield return Shot("23e_rampe_" + k + ".png", null);
+                }
+                Sandbox.Instance.ClearSpawned(); yield return null;
+                var vf = cwv.FeetAt(rig.transform.position + fwd22 * 1.2f, rig.transform.position.y, 3);
+                Sandbox.Instance.SpawnCharacterAt(0, vf, Quaternion.LookRotation(-fwd22).eulerAngles.y);
+                yield return new WaitForSeconds(1.5f);
+                RagdollEnemy fv = null; foreach (var e in RagdollEnemy.All) if (e != null) fv = e;
+                if (fv != null)
+                {
+                    foreach (var p in fv.GetComponentsInChildren<RagdollPart>())
+                    {
+                        if (p.IsHead)
+                        {
+                            var eye = p.transform.TransformPoint(new Vector3(-0.072f, 0.035f, 0.18f));
+                            fv.TakeHit(p, 16f, false, -fwd22 * 2f, eye); fv.GoreHit(p, eye, -fwd22 * 3f, 16f, false, false);
+                            fv.TakeHit(p, 20f, false, -fwd22 * 2f, eye); fv.GoreHit(p, eye, -fwd22 * 3f, 20f, false, false);
+                            var cheek = p.transform.TransformPoint(new Vector3(0.1f, -0.04f, 0.16f));
+                            fv.TakeHit(p, 24f, false, -fwd22 * 2f, cheek); fv.GoreHit(p, cheek, -fwd22 * 3f, 24f, false, false);
+                        }
+                        if (p.name == "UpperArmR") fv.GoreHit(p, p.transform.position + p.transform.forward * 0.07f, -fwd22 * 4f, 28f, false, false);
+                        if (p.name == "Chest") fv.GoreHit(p, p.transform.position + p.transform.forward * 0.13f, -fwd22 * 4f, 22f, true, false);
+                    }
+                    yield return new WaitForSeconds(7f);
+                    var hp = fv.Face != null ? fv.Face.NosePoint : fv.Center + Vector3.up * 0.4f;
+                    for (float t = 0; t < 0.2f; t += Time.deltaTime) { head.position = hp + fv.Face.Forward * 0.5f + Vector3.up * 0.03f; head.rotation = Quaternion.LookRotation(hp - head.position); yield return null; }
+                    yield return Shot("23f_visage_blesse.png", null);
+                    for (float t = 0; t < 0.2f; t += Time.deltaTime) { head.position = fv.Center + fv.Face.Forward * 1.1f + Vector3.up * 0.1f; head.rotation = Quaternion.LookRotation(fv.Center - head.position); yield return null; }
+                    yield return Shot("23g_blessures_corps.png", null);
+                }
+            }
             Settings.Gore = false; Settings.Blood = false;
 
             // 24) Map « Salon » (modèle 3D importé) et PNJ extra « Girl »
@@ -507,18 +590,6 @@ namespace BlockForge
             for (float t = 0; t < 0.4f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(25f, 200f, 0f); yield return null; }
             yield return Shot("26c_ville_haut.png", null);
 
-            // 27) Map « New York — Manhattan » (modèle 3D importé, taille réelle)
-            Settings.MapType = 5;
-            VoxelWorld.Instance.Regenerate(); Sandbox.Instance.ClearSpawned(); rig.Respawn(); Sandbox.Instance.RebuildStart();
-            yield return null; yield return null;
-            { float tl = 0f; while (!WorldModel.Ready && tl < 300f) { tl += Time.unscaledDeltaTime; yield return null; } Debug.Log("[Capture] monde 3D prêt en " + tl.ToString("0.0") + " s (carte " + Settings.MapType + ")"); }
-            for (float t = 0; t < 1.2f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(-12f, 0f, 0f); yield return null; }
-            yield return Shot("27_newyork.png", null);
-            for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(-10f, 150f, 0f); yield return null; }
-            yield return Shot("27b_newyork.png", null);
-            rig.TeleportTo(rig.transform.position + Vector3.up * 70f, Quaternion.identity);
-            for (float t = 0; t < 0.4f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(30f, 40f, 0f); yield return null; }
-            yield return Shot("27c_newyork_haut.png", null);
             // 28) Démarche des personnages importés : chacun marche sur un terrain plat, filmé de côté puis de face
             Settings.MapType = 0; int wtype = Settings.WorldType; Settings.WorldType = 1;
             VoxelWorld.Instance.Regenerate(); Sandbox.Instance.ClearSpawned(); rig.Respawn(); Sandbox.Instance.RebuildStart();

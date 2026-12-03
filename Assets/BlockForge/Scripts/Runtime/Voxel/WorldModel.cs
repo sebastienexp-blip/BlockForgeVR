@@ -19,7 +19,6 @@ namespace BlockForge.Voxel
             // Points de départ (repère du modèle, en mètres) : une rue du centre-ville ; on cherche le sol sous ces points
             // Manhattan : fichier en cm (×0,01 à l'import) ; ×100 = l'échelle prévue par l'auteur du modèle (la ville
             // fait 1,7 km, une maquette photographique qui reste nette à cette taille)
-            new Spec { Map = 5, Name = "NewYork", Batch = false, Scale = 100f, Step = 20f, Grid = 20, GroundMin = -6f, GroundMax = 10f },
             new Spec { Map = 4, Name = "Ville", SpawnHints = new[] { new Vector3(90.2f, 0f, -386.7f), new Vector3(-90.2f, 0f, -386.7f), new Vector3(90.2f, 0f, 386.7f), new Vector3(-90.2f, 0f, 386.7f) } },
         };
 
