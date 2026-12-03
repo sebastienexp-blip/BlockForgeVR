@@ -383,9 +383,28 @@ namespace BlockForge.Enemies
         }
 
         // ───────────────────────── Animation et attaques ─────────────────────────
+        float _guardUntil, _nextGuardRoll;
+
         void AnimateCharacter(float swing, float dt, bool aggressive, float dist)
         {
             bool ranged = Spec.Ranged || Spec.Mage;
+            // Garde : un coup arrive vers la tête, il lève les avant-bras pour se protéger
+            var rg = VRRig.Instance;
+            if (aggressive && !ranged && rg != null && _attackT < 0f && Time.time > _nextGuardRoll)
+                foreach (var h in new[] { rg.LeftHand, rg.RightHand })
+                {
+                    var b = h.Held != null ? h.Held : h.Body;
+                    if (b == null || b.linearVelocity.sqrMagnitude < 9f || (b.position - _head.transform.position).sqrMagnitude > 1.7f) continue;
+                    _nextGuardRoll = Time.time + 0.8f;
+                    if (Random.value < 0.6f) _guardUntil = Time.time + 0.7f;
+                    break;
+                }
+            if (Time.time < _guardUntil && _attackT < 0f && !ranged)
+            {
+                Pose(_uArmL, -118f, 0, 28f); Pose(_lArmL, -110f);
+                Pose(_uArmR, -118f, 0, -28f); Pose(_lArmR, -110f);
+                return;
+            }
             if (_attackT >= 0f)
             {
                 _attackT += dt;
