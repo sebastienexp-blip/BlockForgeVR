@@ -1047,7 +1047,8 @@ namespace BlockForge
             }
             for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.position = hp + fw * 0.8f - sd * 0.6f + Vector3.up * 0.1f; head.rotation = Quaternion.LookRotation(fw * 3f - Vector3.up * 1.2f + sd * 0.2f); yield return null; }
             yield return Shot("1e_lames_plantees.png", null);
-            for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.position = rig.transform.position + fw * 1.2f - sd * 1.5f + Vector3.up * 1.3f; head.rotation = Quaternion.LookRotation(dummy.transform.position + fw * 1.3f - sd * 1.7f + Vector3.up * 0.9f - head.position); yield return null; }
+            var dc = chest != null ? chest.Body.position : rig.transform.position + fw * 2.5f - sd * 3.2f + Vector3.up * 1f;
+            for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.position = dc - sd * 1.6f - fw * 0.6f + Vector3.up * 0.2f; head.rotation = Quaternion.LookRotation(dc - Vector3.up * 0.3f - head.position); yield return null; }
             yield return Shot("1f_mannequin_transperce.png", null);
             head.localPosition = headLocal; head.localRotation = Quaternion.identity;
         }

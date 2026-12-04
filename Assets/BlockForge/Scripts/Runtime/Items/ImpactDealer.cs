@@ -196,6 +196,9 @@ namespace BlockForge.Items
 
             if (other.GetComponent<Chunk>() != null && VoxelWorld.Instance != null)
             {
+                // Une lame qui se plante ne casse pas le bloc
+                var impaler = GetComponent<Impaler>();
+                if (impaler != null && (impaler.Stuck || impaler.WouldPlant(c))) return;
                 if (Time.time < _nextWorldHit) return;
                 _nextWorldHit = Time.time + 0.12f;
                 var w = VoxelWorld.Instance;

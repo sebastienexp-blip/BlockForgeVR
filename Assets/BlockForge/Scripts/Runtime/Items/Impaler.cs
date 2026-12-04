@@ -40,64 +40,73 @@ namespace BlockForge.Items
             if (c != null) _extra.Add((c, localAxis.normalized, len, chop));
         }
 
-        void OnCollisionEnter(Collision c)
+        /// <summary>Ce choc va-t-il planter la lame ? (le porteur ne casse alors pas le bloc touché)</summary>
+        public bool WouldPlant(Collision c) => Evaluate(c, false);
+
+        void OnCollisionEnter(Collision c) => Evaluate(c, true);
+
+        bool Evaluate(Collision c, bool act)
         {
-            if (_joint != null || Time.time < _cooldown || c.contactCount == 0 || _rb == null) return;
+            if (_joint != null || Time.time < _cooldown || c.contactCount == 0 || _rb == null) return false;
             var contact = c.GetContact(0);
             Vector3 axisL = Vector3.forward; float len = Length; bool chop = false; bool ok = false;
             if (contact.thisCollider == Blade && Blade != null) ok = true;
             else foreach (var e in _extra) if (contact.thisCollider == e.col) { axisL = e.axis; len = e.len; chop = e.chop; ok = true; break; }
-            if (!ok) return;
+            if (!ok) return false;
 
             var axis = transform.TransformDirection(axisL);
             var otherRb = c.rigidbody;
             var rel = _rb.linearVelocity - (otherRb != null ? otherRb.linearVelocity : Vector3.zero);
             float along = Vector3.Dot(rel, axis);
             float maxAngle = chop ? 42f : 50f;
-            if (along <= 0f || Vector3.Angle(rel, axis) > maxAngle) return;
+            if (along <= 0f || Vector3.Angle(rel, axis) > maxAngle) return false;
 
             // Corps des personnages : n'importe quelle partie
             var part = c.collider.GetComponent<RagdollPart>();
             if (part != null && part.Body != null)
             {
-                if (along < MinSpeed * (chop ? 1.1f : 1f)) return;
-                ImpalePart(part, contact.point, along, axisL, len, chop, contact.thisCollider);
-                return;
+                if (along < MinSpeed * (chop ? 1.1f : 1f)) return false;
+                if (act) ImpalePart(part, contact.point, along, axisL, len, chop, contact.thisCollider);
+                return true;
             }
-            if (c.collider.GetComponentInParent<Player.PhysicsHand>() != null || c.collider.GetComponentInParent<Player.VRRig>() != null) return;
-            if (c.collider.GetComponentInParent<Impaler>() != null) return; // pas dans une autre arme
+            if (c.collider.GetComponentInParent<Player.PhysicsHand>() != null || c.collider.GetComponentInParent<Player.VRRig>() != null) return false;
+            if (c.collider.GetComponentInParent<Impaler>() != null) return false; // pas dans une autre arme
 
             // Animaux
             var an = c.collider.GetComponentInParent<Animal>();
             if (an != null)
             {
-                if (along < MinSpeed) return;
+                if (along < MinSpeed) return false;
+                if (!act) return true;
                 an.Hurt(along * 8f * Settings.WeaponDamage, contact.point);
                 Embed(an.GetComponent<Rigidbody>(), contact, along, axisL, len * 0.6f, chop, 1600f);
                 Sfx.Play(Sfx.Slash, contact.point, 0.9f, 0.75f);
-                return;
+                return true;
             }
 
             // Décor et objets : selon la dureté
             float need = 3.2f;
-            _inVoxel = false;
+            bool vox = false; Vector3Int bpos = default;
             var w = VoxelWorld.Instance;
             if (otherRb == null && w != null && c.collider.GetComponentInParent<Chunk>() != null)
             {
                 var bp = VoxelWorld.ToBlock(contact.point - contact.normal * 0.04f);
                 var blk = w.Get(bp);
                 var info = Blocks.Get(blk);
-                if (blk == Block.Air) return;
-                if (float.IsInfinity(info.Hardness) || info.Hardness > 40f) return;     // incassable : ça ricoche
+                if (blk == Block.Air) return false;
+                if (float.IsInfinity(info.Hardness) || info.Hardness > 40f) return false;     // incassable : ça ricoche
                 need = info.Hardness <= 1.2f ? 2.6f : info.Hardness <= 3f ? 3.8f : 7.5f;  // terre/feuilles · bois · pierre
-                _block = bp; _inVoxel = true;
+                bpos = bp; vox = true;
             }
             else if (otherRb == null) need = 6.5f;   // béton, immeubles, gros décor
             else if (otherRb.mass > 50f) need = 5f;
-            if (along < need) return;
+            if (along < need) return false;
+            if (!act) return true;
+            _block = bpos; _inVoxel = vox;
             Embed(otherRb, contact, along, axisL, len * (chop ? 0.35f : 0.5f), chop, 1500f);
             Sfx.Play(_inVoxel ? "blocks/hit_wood" : "combat/slash", contact.point, 0.8f, Random.Range(0.6f, 0.8f));
             FX.Hit(contact.point, new Color(0.55f, 0.5f, 0.42f), 8);
+            return true;
         }
 
         void ImpalePart(RagdollPart part, Vector3 point, float speed, Vector3 axisL, float len, bool chop, Collider used)
