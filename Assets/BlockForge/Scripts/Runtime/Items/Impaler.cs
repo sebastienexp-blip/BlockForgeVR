@@ -49,10 +49,15 @@ namespace BlockForge.Items
         bool Evaluate(Collision c, bool act)
         {
             if (_joint != null || Time.time < _cooldown || c.contactCount == 0 || _rb == null) return false;
-            var contact = c.GetContact(0);
+            // Le premier point de contact n'est pas forcément la lame : on cherche celui qui touche une pointe ou un tranchant
+            ContactPoint contact = c.GetContact(0);
             Vector3 axisL = Vector3.forward; float len = Length; bool chop = false; bool ok = false;
-            if (contact.thisCollider == Blade && Blade != null) ok = true;
-            else foreach (var e in _extra) if (contact.thisCollider == e.col) { axisL = e.axis; len = e.len; chop = e.chop; ok = true; break; }
+            for (int ci = 0; ci < c.contactCount && !ok; ci++)
+            {
+                var cp = c.GetContact(ci);
+                if (Blade != null && cp.thisCollider == Blade) { contact = cp; axisL = Vector3.forward; len = Length; chop = false; ok = true; break; }
+                foreach (var e in _extra) if (cp.thisCollider == e.col) { contact = cp; axisL = e.axis; len = e.len; chop = e.chop; ok = true; break; }
+            }
             if (!ok) { if (act && Diag) Debug.Log("[Impaler] " + name + " : choc sur " + contact.thisCollider.name + " (pas une lame) contre " + c.collider.name); return false; }
 
             var axis = transform.TransformDirection(axisL);
@@ -92,11 +97,13 @@ namespace BlockForge.Items
             if (otherRb == null && w != null && c.collider.GetComponentInParent<Chunk>() != null)
             {
                 var bp = VoxelWorld.ToBlock(contact.point - contact.normal * 0.04f);
+                if (w.Get(bp) == Block.Air) bp = VoxelWorld.ToBlock(contact.point + contact.normal * 0.04f);
                 var blk = w.Get(bp);
                 var info = Blocks.Get(blk);
                 if (blk == Block.Air) { if (act && Diag) Debug.Log("[Impaler] " + name + " : bloc vide"); return false; }
                 if (float.IsInfinity(info.Hardness) || info.Hardness > 40f) { if (act && Diag) Debug.Log("[Impaler] " + name + " : bloc incassable"); return false; }     // incassable : ça ricoche
-                need = info.Hardness <= 1.2f ? 2.6f : info.Hardness <= 3f ? 3.8f : 7.5f;  // terre/feuilles · bois · pierre
+                // terre, sable, feuilles, neige : facile · bois (tout ce qui se coupe à la hache) : moyen · pierre, métal : très fort
+                need = info.Tool == 3 || info.Hardness <= 1.6f ? 2.6f : info.Tool == 2 ? 3.6f : 7.5f;
                 bpos = bp; vox = true;
             }
             else if (otherRb == null) need = 6.5f;   // béton, immeubles, gros décor
