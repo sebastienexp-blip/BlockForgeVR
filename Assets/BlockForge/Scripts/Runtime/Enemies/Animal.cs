@@ -56,6 +56,8 @@ namespace BlockForge.Enemies
             a._rb.angularDamping = 2f;
             a._rb.maxAngularVelocity = 12f;
             if (sp.Habitat == Habitat.Air) a._rb.useGravity = false;
+            // Centre de gravité bas : l'animal ne bascule pas au moindre choc
+            else if (sp.Habitat != Habitat.Water) a._rb.centerOfMass = new Vector3(0f, sp.Legs > 0 ? sp.LegHeight * 0.55f : sp.Body.y * 0.25f, 0f);
             go.AddComponent<Items.Grabbable>().DisplayName = sp.Name;
             Sandbox.Register(go);
             return a;
@@ -334,6 +336,13 @@ namespace BlockForge.Enemies
             float dt = Time.fixedDeltaTime;
             float dist = Vector3.Distance(transform.position, rig.Head.position);
             if (Held()) { Unfreeze(0.6f); _phase += dt * 14f; Animate(1f); return; } // il gigote
+            // Couché sur le flanc trop longtemps (chute, coup, apparition sur une pente) : il se remet sur ses pattes
+            if (Sp.Habitat != Habitat.Water && Sp.Habitat != Habitat.Air)
+            {
+                float tilt = Vector3.Angle(transform.up, Vector3.up);
+                if (tilt > 35f && Time.time > _freeUntil) { _tippedFor += dt; if (_tippedFor > 1.2f) StandUp(); }
+                else _tippedFor = 0f;
+            }
             if (dist > 70f) { if (!_rb.IsSleeping() && _rb.linearVelocity.sqrMagnitude < 0.01f) _rb.Sleep(); return; }
 
             var w = VoxelWorld.Instance;
@@ -495,6 +504,22 @@ namespace BlockForge.Enemies
         {
             _freeUntil = Mathf.Max(_freeUntil, Time.time + seconds);
             if (_frozen) { _frozen = false; _rb.constraints = RigidbodyConstraints.None; }
+        }
+
+        float _tippedFor;
+
+        /// <summary>Remet l'animal droit d'un coup (léger saut pour ne pas rester coincé dans le sol).</summary>
+        void StandUp()
+        {
+            _tippedFor = 0f;
+            var f = transform.forward; f.y = 0f;
+            if (f.sqrMagnitude < 0.01f) f = Vector3.ProjectOnPlane(transform.up, Vector3.up);
+            if (f.sqrMagnitude < 0.0001f) f = Vector3.forward;
+            _rb.angularVelocity = Vector3.zero;
+            _rb.position += Vector3.up * 0.15f;
+            _rb.rotation = Quaternion.LookRotation(f.normalized, Vector3.up);
+            _rb.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
+            _frozen = true;
         }
 
         void KeepUpright(float dt)

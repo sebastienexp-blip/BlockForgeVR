@@ -63,6 +63,7 @@ namespace BlockForge
             var sign = HelpSign(spawn + new Vector3(-2.2f, 0f, 2.2f), world);
             UI.GameMenu.Create();
             UI.InventoryMenu.Create();
+            UI.WatchMenu.Create();
             EnvironmentController.Create(sun, sky, sign);
             CaptureDirector.TryStart();
         }
@@ -100,7 +101,7 @@ namespace BlockForge
                 "Gâchette (main vide) :\n" +
                 "  droite = poser   gauche = retirer\n" +
                 "B : case suivante   Clic joystick D : inventaire\n" +
-                "Y : choisir objet/ennemi   X : créer\n" +
+                "Y ou toucher la montre : menu   X : créer\n" +
                 "Gâchette en tenant : utiliser (TNT…)\n" +
                 "Frappe les blocs pour les casser !\n" +
                 "Bouton Menu (G) : menu et options";

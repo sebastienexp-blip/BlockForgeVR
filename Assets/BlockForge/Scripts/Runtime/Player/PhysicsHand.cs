@@ -23,6 +23,8 @@ namespace BlockForge.Player
         public void StartDrawing(Bow b) => DrawingBow = b;
         public void StopDrawing() => DrawingBow = null;
         public Transform Palm => transform;
+        /// <summary>Bout de l'index (pour appuyer sur les menus avec le doigt).</summary>
+        public Vector3 IndexTip => _fingerTips != null && _fingerTips[0] != null ? _fingerTips[0].TransformPoint(new Vector3(0, 0, 0.03f)) : transform.position;
 
         VRRig _rig;
         FixedJoint _joint;
@@ -149,6 +151,8 @@ namespace BlockForge.Player
         Renderer[] _skinParts;
         Renderer _sleeve;
         Transform _model;
+        /// <summary>Modèle visuel de la main (lissé à l'affichage) : la montre s'y accroche.</summary>
+        public Transform Model => _model;
         float _side = 1f;
 
         /// <summary>Rotation du modèle de main par rapport à la poignée : avant = jointures, haut = pouce.</summary>

@@ -22,6 +22,7 @@ namespace BlockForge.UI
         const float W = 1.22f, H = 0.82f;
         static readonly string[] Cats = { "Blocs", "Objets", "Personnages", "Animaux", "Armures & habits" };
         static readonly string[] AnimalCats = { "Tous", "Terrestres", "Marins", "Volants", "Dangereux", "Paisibles" };
+        static readonly string[] ItemCats = { "Tous", "Style cubique", "Réalistes" };
         static readonly string[] SlotCats = { "Tout", "Tête", "Torse", "Jambes", "Pieds", "Dos" };
 
         Transform _root, _content, _mannequin;
@@ -53,6 +54,7 @@ namespace BlockForge.UI
             if (open)
             {
                 if (GameMenu.IsOpen) GameMenu.Instance.Toggle();
+                WatchMenu.Close();
                 var head = VRRig.Instance.Head;
                 var fwd = head.forward; fwd.y = 0f;
                 if (fwd.sqrMagnitude < 0.01f) fwd = VRRig.Instance.transform.forward;
@@ -121,7 +123,7 @@ namespace BlockForge.UI
                 VRUI.Button(_root, Cats[i], new Vector2(-0.175f + i * 0.152f, 0.29f), new Vector2(0.145f, 0.045f),
                     () => { _cat = idx; _sub = 0; _page = 0; Rebuild(); }, i == _cat ? VRUI.Accent : VRUI.Btn, 0.0032f);
             }
-            string[] subs = _cat == 0 ? Blocks.Categories : _cat == 3 ? AnimalCats : _cat == 4 ? SlotCats : null;
+            string[] subs = _cat == 0 ? Blocks.Categories : _cat == 1 ? ItemCats : _cat == 3 ? AnimalCats : _cat == 4 ? SlotCats : null;
             if (subs != null)
             {
                 _sub = Mathf.Clamp(_sub, 0, subs.Length - 1);
@@ -138,7 +140,7 @@ namespace BlockForge.UI
                     var pal = Blocks.Palette;
                     foreach (var b in Blocks.InCategory(Blocks.Categories[_sub])) entries.Add(new Entry(EntryType.Block, Array.IndexOf(pal, b)));
                     break;
-                case 1: for (int i = 0; i < (int)ItemKind.Count; i++) entries.Add(new Entry(EntryType.Item, i)); break;
+                case 1: for (int i = 0; i < (int)ItemKind.Count; i++) { bool real = ItemFactory.IsReal((ItemKind)i); if (_sub == 0 || (_sub == 1 && !real) || (_sub == 2 && real)) entries.Add(new Entry(EntryType.Item, i)); } break;
                 case 2: for (int i = 0; i < Inventory.CharacterCount; i++) entries.Add(new Entry(EntryType.Character, i)); for (int i = 0; i < CharacterSpec.Extras.Count; i++) entries.Add(new Entry(EntryType.Character, CharacterSpec.ExtraBase + i)); break;
                 case 3:
                     for (int i = 0; i < Species.All.Count; i++)

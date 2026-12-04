@@ -435,6 +435,59 @@ namespace BlockForge.Enemies
             }
         }
 
+        /// <summary>Dernier contact avec un autre PNJ vivant (pour ne pas chanceler à cause de lui).</summary>
+        [System.NonSerialized] public float NpcContactUntil;
+        public Vector3 RootPos => _rootPos;
+        /// <summary>Corps inerte (lancé, assommé) : ses impacts comptent.</summary>
+        public bool Thrown => _strength < 0.35f || IsHeldByPlayer();
+        public float BodyRadius => 0.34f * _scale;
+
+        /// <summary>Évitement : les PNJ s'écartent les uns des autres et contournent celui qui est devant.</summary>
+        void Separate(ref Vector3 dir, ref float speedMul, float dt)
+        {
+            if (!_rootInit) return;
+            Vector3 push = Vector3.zero, side = Vector3.zero;
+            float slow = 1f;
+            var fwd = dir;
+            for (int i = 0; i < All.Count; i++)
+            {
+                var o = All[i];
+                if (o == null || o == this || !o.Alive || !o._rootInit) continue;
+                var d = _rootPos - o._rootPos;
+                if (Mathf.Abs(d.y) > 1.6f * _scale) continue;
+                d.y = 0f;
+                float r = BodyRadius + o.BodyRadius;
+                float range = r + 1.1f * _scale;
+                float m2 = d.sqrMagnitude;
+                if (m2 > range * range) continue;
+                float m = Mathf.Sqrt(m2);
+                var n = m > 0.001f ? d / m : Quaternion.Euler(0, GetInstanceID() % 360, 0) * Vector3.forward;
+                // Chevauchement : on se décale directement (sans passer par la physique)
+                if (m < r)
+                {
+                    var step = n * Mathf.Min(r - m, 1.5f * dt * _scale);
+                    if (CanStand(_rootPos + step, _rootPos.y, out _)) _rootPos += step;
+                }
+                float w = 1f - Mathf.Clamp01((m - r) / (range - r));
+                push += n * w;
+                // Quelqu'un juste devant : on ralentit et on le contourne par le côté
+                float ahead = Vector3.Dot(-n, fwd);
+                if (ahead > 0.55f && m < r + 0.8f * _scale)
+                {
+                    slow = Mathf.Min(slow, Mathf.Lerp(0.25f, 1f, (m - r) / (0.8f * _scale)));
+                    var right = Vector3.Cross(Vector3.up, fwd);
+                    float sgn = Vector3.Dot(right, -n) > 0f ? -1f : 1f; // passe du côté opposé
+                    if (Mathf.Abs(Vector3.Dot(right, -n)) < 0.08f) sgn = (GetInstanceID() & 1) == 0 ? 1f : -1f;
+                    side += right * sgn * w;
+                }
+            }
+            if (push == Vector3.zero && side == Vector3.zero) return;
+            var nd = fwd + push * 0.9f + side * 1.2f;
+            nd.y = 0f;
+            if (nd.sqrMagnitude > 0.0001f) dir = nd.normalized;
+            speedMul *= slow;
+        }
+
         bool _airborne;
         float _leapUntil, _leapSpeed;
         Vector3 _leapDir;
@@ -493,6 +546,7 @@ namespace BlockForge.Enemies
             }
             bool held = IsHeldByPlayer();
             if (held != _tearArmed) SetTearable(held);
+            if (!held) Separate(ref dir, ref speedMul, dt);
 
             // Force des muscles
             float want = held ? 0.3f : stunned ? _stunFloor : 1f;
@@ -509,7 +563,8 @@ namespace BlockForge.Enemies
                 if (sm > 0.06f * s && CanStand(_rootPos + shove, _rootPos.y, out _))
                 {
                     _rootPos += shove * Mathf.Min(1f, 3f * dt);
-                    if (sm > 0.4f * s) _strength -= (sm - 0.4f * s) * 3f * dt;
+                    // Un simple frôlement avec un autre PNJ ne le fait pas tomber
+                    if (sm > 0.4f * s && Time.time > NpcContactUntil) _strength -= (sm - 0.4f * s) * 3f * dt;
                 }
                 MoveRoot(dir, dist, stopDist, speedMul, stunned, turn, dt);
             }
@@ -1329,6 +1384,13 @@ namespace BlockForge.Enemies
         public float LastPlayerHit = -10f, NextCut, Thick = 0.1f;
         float _nextSelfHit;
 
+        void OnCollisionStay(Collision c)
+        {
+            if (Owner == null || !Owner.Alive) return;
+            var op = c.collider.GetComponentInParent<RagdollPart>();
+            if (op != null && op.Owner != null && op.Owner != Owner && op.Owner.Alive) Owner.NpcContactUntil = Time.time + 0.4f;
+        }
+
         void OnJointBreak(float force)
         {
             if (Owner != null) Owner.OnLimbRipped(this);
@@ -1342,6 +1404,9 @@ namespace BlockForge.Enemies
             if (Time.time - Owner.SpawnTime < 3f) return; // pas de dégâts à l'apparition
             // Les impacts avec une arme sont gérés par l'arme (ImpactDealer)
             if (c.collider.GetComponentInParent<Items.ImpactDealer>() != null) return;
+            // Deux PNJ vivants qui se cognent : pas de dégâts (un corps lancé, lui, fait mal)
+            var op = c.collider.GetComponentInParent<RagdollPart>();
+            if (op != null && op.Owner != null && op.Owner != Owner && op.Owner.Alive && !op.Owner.Thrown) return;
             _nextSelfHit = Time.time + 0.3f;
             Owner.TakeDamage((speed - 11f) * 4f, this, false);
             Sfx.Impact(c.GetContact(0).point, speed, false);

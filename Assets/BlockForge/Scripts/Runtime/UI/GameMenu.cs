@@ -17,7 +17,7 @@ namespace BlockForge.UI
         public static GameMenu Instance { get; private set; }
         public static bool IsOpen => Instance != null && Instance._root.gameObject.activeSelf;
         /// <summary>Un menu (options ou inventaire) est ouvert : on ne construit pas, on pointe les boutons.</summary>
-        public static bool AnyOpen => IsOpen || InventoryMenu.IsOpen;
+        public static bool AnyOpen => IsOpen || InventoryMenu.IsOpen || WatchMenu.IsOpen;
 
         const float W = 1.02f, H = 0.74f;
         const float RowH = 0.06f, RowTop = 0.215f;
@@ -67,6 +67,7 @@ namespace BlockForge.UI
             if (open)
             {
                 if (InventoryMenu.IsOpen) InventoryMenu.Instance.Toggle();
+                WatchMenu.Close();
                 var head = VRRig.Instance.Head;
                 var fwd = head.forward; fwd.y = 0f;
                 if (fwd.sqrMagnitude < 0.01f) fwd = VRRig.Instance.transform.forward;

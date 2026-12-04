@@ -44,45 +44,69 @@ namespace BlockForge.Player
             return tm;
         }
 
-        // Nouvelle montre : grande vignette de l'objet en main, nom lisible, barres de vie et d'armure, aide courte
-        Transform _content, _icon, _hpFill, _arFill;
+        // ── Montre carrée, sanglée sur le dessus du poignet gauche (comme une vraie montre) ──
+        const float SW = 0.058f;          // côté de l'écran
+        const float BarW = 0.046f;
+        Transform _screen, _hpFill, _arFill, _glow;
+        TextMesh _clock, _name, _kills, _hint, _iconTxt;
         Renderer _iconBg;
-        TextMesh _name, _sub, _stats, _hint, _iconTxt;
         Entry _lastEntry;
-        const float PW = 0.19f, PH = 0.092f, BarW = 0.172f;
+        float _nextTap, _lastHp = -1f, _lastAr = -1f;
 
         public static WristDisplay Attach(PhysicsHand leftHand)
         {
-            var root = new GameObject("Wrist");
-            root.transform.SetParent(leftHand.transform, false);
-            root.transform.localPosition = PhysicsHand.ModelRot * new Vector3(-0.06f, 0.045f, -0.14f); // au-dessus de l'avant-bras gauche
+            var root = new GameObject("Montre");
+            var parent = leftHand.Model != null ? leftHand.Model : leftHand.transform;
+            root.transform.SetParent(parent, false);
+            float side = leftHand.IsLeft ? -1f : 1f; // côté du dos de la main (repère du modèle)
             var w = root.AddComponent<WristDisplay>();
             w._panel = root.transform;
-            var c = new GameObject("Contenu").transform; c.SetParent(root.transform, false); w._content = c;
-            w._bgGo = c.gameObject;
-            UI.VRUI.Quad(c, "Fond", Vector2.zero, new Vector2(PW, PH), new Color(0.05f, 0.06f, 0.1f), 0f);
-            UI.VRUI.Quad(c, "Liseré", new Vector2(0f, PH / 2f - 0.002f), new Vector2(PW, 0.004f), UI.VRUI.Accent, 0.5f);
-            // Vignette de l'objet en main
-            w._iconBg = UI.VRUI.Quad(c, "Vignette", new Vector2(-PW / 2f + 0.03f, 0.016f), new Vector2(0.048f, 0.048f), UI.VRUI.Btn, 1f);
+            // Bracelet autour de la manche
+            var band = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Object.DestroyImmediate(band.GetComponent<Collider>());
+            band.transform.SetParent(root.transform, false);
+            band.transform.localPosition = new Vector3(0f, 0f, -0.088f);
+            band.transform.localScale = new Vector3(0.074f, 0.074f, 0.024f);
+            band.GetComponent<Renderer>().sharedMaterial = Mats.Lit(new Color(0.08f, 0.08f, 0.09f), 0.35f);
+            // Boîtier
+            var cas = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Object.DestroyImmediate(cas.GetComponent<Collider>());
+            cas.transform.SetParent(root.transform, false);
+            cas.transform.localPosition = new Vector3(side * 0.041f, 0f, -0.088f);
+            cas.transform.localScale = new Vector3(0.01f, SW + 0.008f, SW + 0.008f);
+            cas.GetComponent<Renderer>().sharedMaterial = Mats.Lit(new Color(0.55f, 0.57f, 0.6f), 0.85f, 0.9f);
+            // Écran : droite = vers la main, haut = à l'opposé du pouce, face = vers l'extérieur du poignet
+            var scr = new GameObject("Écran").transform;
+            scr.SetParent(root.transform, false);
+            scr.localPosition = new Vector3(side * 0.0465f, 0f, -0.088f);
+            scr.localRotation = Quaternion.LookRotation(new Vector3(-side, 0f, 0f), Vector3.down);
+            w._screen = scr; w._bgGo = scr.gameObject;
+            UI.VRUI.Quad(scr, "Fond", Vector2.zero, new Vector2(SW, SW), new Color(0.03f, 0.035f, 0.05f), 0f);
+            w._glow = UI.VRUI.Quad(scr, "Lueur", Vector2.zero, new Vector2(SW + 0.003f, SW + 0.003f), UI.VRUI.Accent, -0.3f).transform;
+            w._glow.gameObject.SetActive(false);
+            float top = SW / 2f;
+            w._clock = UI.VRUI.Label(scr, "", new Vector2(-SW / 2f + 0.004f, top - 0.0065f), 0.0011f, UI.VRUI.Text);
+            w._kills = UI.VRUI.Label(scr, "", new Vector2(SW / 2f - 0.004f, top - 0.0065f), 0.0009f, UI.VRUI.TextDim);
+            w._kills.anchor = TextAnchor.MiddleRight;
+            // Objet en main : vignette + nom
+            w._iconBg = UI.VRUI.Quad(scr, "Vignette", new Vector2(-SW / 2f + 0.0125f, 0.004f), new Vector2(0.019f, 0.019f), UI.VRUI.Btn, 1f);
             var pv = new GameObject("Preview");
-            pv.transform.SetParent(c, false);
-            pv.transform.localPosition = new Vector3(-PW / 2f + 0.03f, 0.016f, -0.016f);
-            pv.transform.localScale = Vector3.one * 0.024f;
+            pv.transform.SetParent(scr, false);
+            pv.transform.localPosition = new Vector3(-SW / 2f + 0.0125f, 0.004f, -0.007f);
+            pv.transform.localScale = Vector3.one * 0.0095f;
             w._preview = pv.AddComponent<MeshFilter>();
             var mr = pv.AddComponent<MeshRenderer>();
             mr.sharedMaterial = Mats.Voxel(TextureAtlas.Build());
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            w._iconTxt = UI.VRUI.Label(c, "", new Vector2(-PW / 2f + 0.03f, 0.016f), 0.0022f, UI.VRUI.Text, TextAnchor.MiddleCenter, 3f);
-            w._name = UI.VRUI.Label(c, "", new Vector2(-PW / 2f + 0.062f, 0.028f), 0.0024f, UI.VRUI.Text);
-            w._sub = UI.VRUI.Label(c, "", new Vector2(-PW / 2f + 0.062f, 0.008f), 0.0015f, UI.VRUI.TextDim);
-            // Barres de vie et d'armure
-            UI.VRUI.Quad(c, "VieFond", new Vector2(0f, -0.016f), new Vector2(BarW, 0.009f), new Color(0.25f, 0.06f, 0.06f), 1f);
-            w._hpFill = UI.VRUI.Quad(c, "Vie", new Vector2(0f, -0.016f), new Vector2(BarW, 0.009f), new Color(0.25f, 0.8f, 0.3f), 2f).transform;
-            UI.VRUI.Quad(c, "ArmureFond", new Vector2(0f, -0.025f), new Vector2(BarW, 0.004f), new Color(0.08f, 0.1f, 0.18f), 1f);
-            w._arFill = UI.VRUI.Quad(c, "Armure", new Vector2(0f, -0.025f), new Vector2(BarW, 0.004f), new Color(0.35f, 0.6f, 1f), 2f).transform;
-            w._stats = UI.VRUI.Label(c, "", new Vector2(-BarW / 2f, -0.034f), 0.0013f, UI.VRUI.Text);
-            w._hint = UI.VRUI.Label(c, "Maintiens B : main  ·  Maintiens Y : objets  ·  X : créer  ·  clic droit : inventaire", new Vector2(-BarW / 2f, -0.0415f), 0.00105f, UI.VRUI.TextDim);
-            w._text = w._stats;
+            w._iconTxt = UI.VRUI.Label(scr, "", new Vector2(-SW / 2f + 0.0125f, 0.004f), 0.0011f, Color.white, TextAnchor.MiddleCenter, 3f);
+            w._name = UI.VRUI.Label(scr, "", new Vector2(-SW / 2f + 0.025f, 0.004f), 0.0011f, UI.VRUI.Text);
+            // Vie (épaisse) et armure (fine)
+            UI.VRUI.Quad(scr, "VieFond", new Vector2(0f, -0.0125f), new Vector2(BarW, 0.0045f), new Color(0.25f, 0.06f, 0.06f), 1f);
+            w._hpFill = UI.VRUI.Quad(scr, "Vie", new Vector2(0f, -0.0125f), new Vector2(BarW, 0.0045f), new Color(0.25f, 0.8f, 0.3f), 2f).transform;
+            UI.VRUI.Quad(scr, "ArmureFond", new Vector2(0f, -0.0172f), new Vector2(BarW, 0.0018f), new Color(0.08f, 0.1f, 0.18f), 1f);
+            w._arFill = UI.VRUI.Quad(scr, "Armure", new Vector2(0f, -0.0172f), new Vector2(BarW, 0.0018f), new Color(0.35f, 0.6f, 1f), 2f).transform;
+            w._hint = UI.VRUI.Label(scr, "Touche : menu", new Vector2(0f, -SW / 2f + 0.0045f), 0.00075f, UI.VRUI.TextDim, TextAnchor.MiddleCenter);
+            w._text = w._name;
             return w;
         }
 
@@ -97,12 +121,28 @@ namespace BlockForge.Player
         {
             var rig = VRRig.Instance;
             if (rig == null) return;
-            bool show = Settings.ShowWrist && !UI.HandPicker.IsOpen;
-            if (_content.gameObject.activeSelf != show) _content.gameObject.SetActive(show);
+            bool show = Settings.ShowWrist;
+            if (_panel.gameObject.activeSelf != show) _panel.gameObject.SetActive(show);
             if (!show) return;
-            // Le panneau se tourne vers les yeux
-            var toEye = rig.Head.position - _panel.position;
-            if (toEye.sqrMagnitude > 0.0001f) _panel.rotation = Quaternion.LookRotation(-toEye.normalized, Vector3.up);
+
+            // Toucher l'écran avec l'index droit ouvre le menu de la montre
+            var tip = rig.RightHand.IndexTip;
+            var local = _screen.InverseTransformPoint(tip);
+            bool near = Mathf.Abs(local.x) < SW * 0.75f && Mathf.Abs(local.y) < SW * 0.75f && local.z > -0.05f && local.z < 0.02f;
+            if (_glow.gameObject.activeSelf != near) _glow.gameObject.SetActive(near);
+            if (near && local.z > -0.012f && Time.unscaledTime > _nextTap && rig.RightHand.Held == null)
+            {
+                _nextTap = Time.unscaledTime + 0.7f;
+                XRInput.Right.Haptic(0.4f, 0.04f); XRInput.Left.Haptic(0.3f, 0.03f);
+                UI.WatchMenu.Toggle();
+            }
+
+            var now = System.DateTime.Now;
+            string clk = now.Hour.ToString("00") + ":" + now.Minute.ToString("00");
+            if (_clock.text != clk) _clock.text = clk;
+            var sb = Sandbox.Instance;
+            string kl = "Vaincus " + (sb != null ? sb.Kills : 0) + (Settings.Invincible ? "  ∞" : "");
+            if (_kills.text != kl) _kills.text = kl;
 
             var cur = Inventory.Current;
             bool blockSel = cur.Type == EntryType.Block;
@@ -114,26 +154,27 @@ namespace BlockForge.Player
             {
                 _lastEntry = cur;
                 _iconBg.sharedMaterial = Mats.Unlit(cur.Tint);
-                var nm = cur.Name;
-                _iconTxt.text = blockSel ? "" : (nm.Length > 0 ? nm.Substring(0, Mathf.Min(2, nm.Length)) : "");
-                _name.text = nm.Length > 18 ? nm.Substring(0, 17) + "…" : nm;
+                var nm = cur.Type == EntryType.None ? "(vide)" : cur.Name;
+                _iconTxt.text = blockSel ? "" : (nm.Length > 0 ? nm.Substring(0, 1).ToUpper() : "");
+                _name.text = TwoLines(nm, 14);
             }
-            var sb = Sandbox.Instance;
-            string sub = "Créer : " + (sb != null ? sb.SpawnName : "-");
-            if (_sub.text != sub) _sub.text = sub;
-            float maxHp = 100f;
-            Bar(_hpFill, rig.Health / maxHp);
-            _hpFill.GetComponent<Renderer>().sharedMaterial = Mats.Unlit(Color.Lerp(new Color(0.9f, 0.2f, 0.15f), new Color(0.25f, 0.8f, 0.3f), Mathf.Clamp01(rig.Health / maxHp)));
-            Bar(_arFill, Inventory.ArmorPoints / 20f);
-            string txt = "Vie " + Mathf.CeilToInt(rig.Health) + "    Armure " + Mathf.RoundToInt(Inventory.ArmorPoints) + "    Vaincus " + (sb != null ? sb.Kills : 0);
-            if (TowerCourse.Instance != null && TowerCourse.Instance.Nearest != null)
+            float hp = Mathf.Clamp01(rig.Health / 100f);
+            if (Mathf.Abs(hp - _lastHp) > 0.001f)
             {
-                var tc = TowerCourse.Instance.Nearest;
-                txt += "    " + tc.Name + " " + Mathf.Min(TowerCourse.PlayerHeight, tc.Height) + "/" + tc.Height;
+                _lastHp = hp; Bar(_hpFill, hp);
+                _hpFill.GetComponent<Renderer>().sharedMaterial = Mats.Unlit(Color.Lerp(new Color(0.9f, 0.2f, 0.15f), new Color(0.25f, 0.8f, 0.3f), hp));
             }
-            if (Settings.ShowFps) txt += "    " + Mathf.RoundToInt(UI.FpsCounter.Fps) + " i/s";
-            if (Settings.Invincible) txt += "  (invincible)";
-            if (txt != _last) { _last = txt; _stats.text = txt; }
+            float ar = Inventory.ArmorPoints / 20f;
+            if (Mathf.Abs(ar - _lastAr) > 0.001f) { _lastAr = ar; Bar(_arFill, ar); }
+        }
+
+        static string TwoLines(string s, int n)
+        {
+            if (string.IsNullOrEmpty(s) || s.Length <= n) return s;
+            int cut = s.LastIndexOf(' ', Mathf.Min(n, s.Length - 1));
+            if (cut <= 0) return s.Substring(0, n - 1) + ".";
+            var b = s.Substring(cut + 1);
+            return s.Substring(0, cut) + "\n" + (b.Length > n ? b.Substring(0, n - 1) + "." : b);
         }
     }
 }

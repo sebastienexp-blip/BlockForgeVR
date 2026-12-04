@@ -5,7 +5,10 @@ namespace BlockForge.Items
     public enum ItemKind { Sword, Axe, Pickaxe, Shovel, Hammer, Spear, Blaster, Tnt, Crate, Ball, Bow, Torch,
         Dagger, Katana, BattleAxe, Mace, Halberd, Scythe, Shield, ThrowingKnife, Watermelon, Pumpkin, Barrel, Lantern, Chair,
         Apple, Pear, Banana, Orange, Grapes, Carrot, Potato, Tomato, Bread,
-        Pistol, Revolver, Smg, Rifle, Shotgun, Sniper, Count }
+        Pistol, Revolver, Smg, Rifle, Shotgun, Sniper,
+        // Doubles réalistes (même ordre que RealArms.Bases)
+        RSword, RAxe, RPickaxe, RShovel, RHammer, RSpear, RSlingshot, RBow, RTorch, RDagger, RKatana, RBattleAxe, RMace, RHalberd,
+        RScythe, RShield, RThrowingKnife, RPistol, RRevolver, RSmg, RRifle, RShotgun, RSniper, Count }
 
     /// <summary>Fabrique des objets en cubes (style Minecraft), entièrement physiques.</summary>
     public static class ItemFactory
@@ -15,8 +18,13 @@ namespace BlockForge.Items
         static readonly Color Diamond = new Color(0.35f, 0.9f, 0.9f);
         static readonly Color Gold = new Color(0.98f, 0.8f, 0.25f);
 
+        public const ItemKind FirstReal = ItemKind.RSword;
+        public static bool IsReal(ItemKind k) => k >= FirstReal && k < ItemKind.Count;
+        public static ItemKind BaseOf(ItemKind k) => IsReal(k) ? RealArms.Bases[k - FirstReal] : k;
+
         public static string Name(ItemKind k)
         {
+            if (IsReal(k)) return Name(BaseOf(k)) + " réaliste";
             switch (k)
             {
                 case ItemKind.Sword: return "Épée";
@@ -65,6 +73,15 @@ namespace BlockForge.Items
 
         public static GameObject Spawn(ItemKind kind, Vector3 pos, Quaternion rot)
         {
+            if (IsReal(kind))
+            {
+                var b = BaseOf(kind);
+                var go = Spawn(b, pos, rot);
+                go.name = Name(kind);
+                var gr = go.GetComponent<Grabbable>(); if (gr != null) gr.DisplayName = Name(kind);
+                RealArms.Dress(go, b);
+                return go;
+            }
             var root = new GameObject(Name(kind));
             root.layer = Layers.Props;
             root.transform.SetPositionAndRotation(pos, rot);

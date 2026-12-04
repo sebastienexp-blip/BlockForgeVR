@@ -20,6 +20,7 @@ namespace BlockForge
     public sealed class CaptureDirector : MonoBehaviour
     {
         string _out;
+        bool _quick;
 
         public static bool TryStart()
         {
@@ -30,6 +31,7 @@ namespace BlockForge
                     var go = new GameObject("CaptureDirector");
                     var d = go.AddComponent<CaptureDirector>();
                     d._out = args[i + 1];
+                    d._quick = System.Array.IndexOf(args, "-bfquick") >= 0;
                     Directory.CreateDirectory(d._out);
                     return true;
                 }
@@ -89,6 +91,10 @@ namespace BlockForge
                     w.Set(new Vector3Int(b.x + x, sy, b.z + 3), y == 2 ? Block.Brick : Block.Planks);
                 }
             for (int i = 0; i < 40; i++) { pose(); yield return null; }
+
+            // 0) Nouveautés (armes réalistes, animaux, foule de PNJ, montre)
+            yield return News(rig, head, headLocal, pose);
+            if (_quick) { yield return new WaitForSeconds(0.5f); Application.Quit(); yield break; }
 
             // 1) Vue à la première personne
             for (float t = 0; t < 2f; t += Time.deltaTime) { pose(); yield return null; }
@@ -577,23 +583,7 @@ namespace BlockForge
                 var wrist = rig.LeftHand.transform.position;
                 for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.position = wrist + (rig.Head.position - wrist).normalized * 0.001f + Vector3.up * 0.12f - fw * 0.22f; head.rotation = Quaternion.LookRotation(wrist - head.position); yield return null; }
                 yield return Shot("23j_montre.png", null);
-                UI.HandPicker.KeepOpen = true;
-                var items = new List<UI.PickItem>();
-                for (int i = 0; i < Inventory.HotbarSize; i++) { var e = Inventory.Hotbar[i]; items.Add(new UI.PickItem(e.Name, e.Tint, e.Type == EntryType.Block ? Blocks.Palette[Mathf.Clamp(e.Index, 0, Blocks.Palette.Length - 1)] : Block.Air)); }
-                head.localPosition = headLocal; head.localRotation = Quaternion.identity; yield return null;
-                UI.HandPicker.Open(XRInput.Right, rig.RightHand, true, items, Inventory.Selected, "Dans la main", i => { }, null);
-                var rh = rig.RightHand.transform.position;
-                for (float t = 0; t < 0.4f; t += Time.deltaTime) { head.position = rh + (rig.Head.position - rh).normalized * 0.42f; head.rotation = Quaternion.LookRotation(rh - head.position); yield return null; }
-                yield return Shot("23k_roue_main.png", null);
-                UI.HandPicker.CloseAll();
-                var objs = new List<UI.PickItem>();
-                for (int i = 0; i < Sandbox.SpawnNames.Length; i++) objs.Add(new UI.PickItem(Sandbox.SpawnNames[i], new Color(0.4f, 0.25f, 0.2f)));
-                head.localPosition = headLocal; head.localRotation = Quaternion.identity; yield return null;
-                UI.HandPicker.Open(XRInput.Left, rig.LeftHand, true, objs, Sandbox.Instance.SpawnIndex, "Objet à créer (X)", i => { }, null);
-                var lh = rig.LeftHand.transform.position;
-                for (float t = 0; t < 0.4f; t += Time.deltaTime) { head.position = lh + (rig.Head.position - lh).normalized * 0.55f; head.rotation = Quaternion.LookRotation(lh - head.position); yield return null; }
-                yield return Shot("23l_grille_objets.png", null);
-                UI.HandPicker.CloseAll(); UI.HandPicker.KeepOpen = false;
+
                 head.localPosition = headLocal; head.localRotation = Quaternion.identity;
                 yield return null;
             }
@@ -717,6 +707,103 @@ namespace BlockForge
 
             yield return new WaitForSeconds(0.5f);
             Application.Quit();
+        }
+
+        IEnumerator News(VRRig rig, Transform head, Vector3 headLocal, Action pose)
+        {
+            var w = VoxelWorld.Instance;
+            var fw = rig.transform.forward; fw.y = 0f; fw.Normalize();
+            var sd = Vector3.Cross(Vector3.up, fw);
+            var hp = rig.transform.position + Vector3.up * 1.62f;
+            foreach (var e in RagdollEnemy.All.ToArray()) if (e != null) Destroy(e.gameObject);
+
+            // Armes réalistes : rangées suspendues (immobiles) devant le joueur, version cubique derrière pour comparer
+            var made = new List<GameObject>();
+            var bases = RealArms.Bases;
+            int nb = bases.Length;
+            for (int i = 0; i < nb; i++)
+            {
+                bool gun = bases[i] >= ItemKind.Pistol && bases[i] <= ItemKind.Sniper;
+                int row = gun ? 1 : 0;
+                int col = gun ? (int)(bases[i] - ItemKind.Pistol) : i;
+                int cols = gun ? 6 : 17;
+                float x = (col - (cols - 1) / 2f) * (gun ? 0.42f : 0.21f);
+                var pos = hp + fw * (gun ? 1.05f : 1.45f) + sd * x + Vector3.up * (gun ? -0.45f : -0.05f);
+                var rot = gun ? Quaternion.LookRotation(sd, Vector3.up) : Quaternion.LookRotation(Vector3.up, -fw);
+                var go = ItemFactory.Spawn(ItemFactory.FirstReal + i, pos, rot);
+                go.GetComponent<Rigidbody>().isKinematic = true; made.Add(go);
+                var go2 = ItemFactory.Spawn(bases[i], pos + fw * 0.9f + Vector3.up * 0.1f, rot);
+                go2.GetComponent<Rigidbody>().isKinematic = true; made.Add(go2);
+            }
+            for (float t = 0; t < 0.6f; t += Time.deltaTime) { head.position = hp - fw * 0.9f + Vector3.up * 0.15f; head.rotation = Quaternion.LookRotation(fw * 2f - Vector3.up * 0.35f); yield return null; }
+            yield return Shot("0a_armes_reelles.png", null);
+            for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.position = hp + fw * 0.6f - sd * 1.0f + Vector3.up * 0.1f; head.rotation = Quaternion.LookRotation(fw * 0.85f - Vector3.up * 0.18f + sd * 0.05f); yield return null; }
+            yield return Shot("0b_lames_gauche.png", null);
+            for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.position = hp + fw * 0.6f + sd * 0.9f + Vector3.up * 0.1f; head.rotation = Quaternion.LookRotation(fw * 0.85f - Vector3.up * 0.18f - sd * 0.05f); yield return null; }
+            yield return Shot("0c_lames_droite.png", null);
+            for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.position = hp + fw * 0.45f + Vector3.up * -0.2f; head.rotation = Quaternion.LookRotation(fw * 0.6f - Vector3.up * 0.25f); yield return null; }
+            yield return Shot("0d_armes_a_feu.png", null);
+            foreach (var g in made) if (g != null) Destroy(g);
+            yield return null;
+
+            // Animaux terrestres alignés (laisser le temps de se poser)
+            string[] land = { "Vache", "Cochon", "Mouton", "Poule", "Cheval", "Chèvre", "Chien", "Chat", "Lama", "Cerf", "Loup", "Ours brun", "Lion", "Tigre", "Girafe", "Kangourou", "Autruche", "Pingouin", "Crocodile", "Tortue" };
+            var anims = new List<Animal>();
+            for (int i = 0; i < land.Length; i++)
+            {
+                var sp = Sp(land[i]); if (sp == null) continue;
+                var p = rig.transform.position + fw * (7f + (i % 2) * 3.5f) + sd * ((i / 2 - 4.5f) * 2.6f);
+                var a = Animal.Spawn(sp, Ground(p) + Vector3.up * 0.3f);
+                a.transform.rotation = Quaternion.LookRotation(sd);
+                anims.Add(a);
+            }
+            for (float t = 0; t < 5f; t += Time.deltaTime) { head.position = hp - fw * 4f + Vector3.up * 2.2f; head.rotation = Quaternion.LookRotation(fw * 10f - Vector3.up * 3.2f); yield return null; }
+            int tipped = 0; foreach (var a in anims) if (a != null && Vector3.Angle(a.transform.up, Vector3.up) > 30f) tipped++;
+            Debug.Log("[Capture] animaux couchés : " + tipped + " / " + anims.Count);
+            yield return Shot("0e_animaux.png", null);
+            for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.position = rig.transform.position + fw * 8.7f - sd * 16f + Vector3.up * 1.2f; head.rotation = Quaternion.LookRotation(sd); yield return null; }
+            yield return Shot("0f_animaux_profil.png", null);
+            foreach (var a in anims) if (a != null) Destroy(a.gameObject);
+
+            // Foule : dix zombies convergent vers le joueur (invincible) ; ils doivent s'éviter et ne pas tomber
+            var crowd = new List<RagdollEnemy>();
+            for (int i = 0; i < 10; i++)
+            {
+                var d = Quaternion.Euler(0, i * 36f, 0) * fw;
+                var feet = w.FeetAt(rig.transform.position + d * (6f + (i % 3)), rig.transform.position.y, 3);
+                crowd.Add(RagdollEnemy.Spawn(EnemyKind.Zombie, feet, Quaternion.LookRotation(-d).eulerAngles.y));
+            }
+            for (float t = 0; t < 9f; t += Time.deltaTime) { head.position = hp + Vector3.up * 3.5f - fw * 4.5f; head.rotation = Quaternion.LookRotation(fw * 4.5f - Vector3.up * 4.2f); yield return null; }
+            int alive = 0; foreach (var e in crowd) if (e != null && e.Alive) alive++;
+            Debug.Log("[Capture] foule : " + alive + " / " + crowd.Count + " vivants après 9 s");
+            yield return Shot("0g_foule.png", null);
+            foreach (var e in crowd) if (e != null) Destroy(e.gameObject);
+
+            // Montre : gros plan sur l'écran, puis le menu (chaque onglet)
+            pose(); yield return null; yield return null;
+            Transform scr = null;
+            foreach (var t2 in rig.LeftHand.GetComponentsInChildren<Transform>(true)) if (t2.name == "Écran") scr = t2;
+            if (scr == null && rig.LeftHand.Model != null) foreach (var t2 in rig.LeftHand.Model.GetComponentsInChildren<Transform>(true)) if (t2.name == "Écran") scr = t2;
+            if (scr != null)
+            {
+                for (float t = 0; t < 0.4f; t += Time.deltaTime) { pose(); head.position = scr.position - scr.forward * 0.2f; head.rotation = Quaternion.LookRotation(scr.forward, scr.up); yield return null; }
+                yield return Shot("0h_montre.png", null);
+                for (float t = 0; t < 0.3f; t += Time.deltaTime) { pose(); head.position = scr.position - scr.forward * 0.3f + scr.up * 0.15f + scr.right * 0.12f; head.rotation = Quaternion.LookRotation(scr.position - head.position, Vector3.up); yield return null; }
+                yield return Shot("0h_montre_bras.png", null);
+            }
+            head.localPosition = headLocal; head.localRotation = Quaternion.Euler(20f, 0, 0); yield return null;
+            int[,] tabs = { { 0, 0 }, { 1, 1 }, { 1, 3 }, { 2, 0 }, { 3, 1 }, { 4, 0 } };
+            for (int k = 0; k < tabs.GetLength(0); k++)
+            {
+                head.localPosition = headLocal; head.localRotation = Quaternion.Euler(20f, 0, 0);
+                if (k == 0) { UI.WatchMenu.ShowTab(0, 0); }
+                else UI.WatchMenu.ShowTab(tabs[k, 0], tabs[k, 1]);
+                for (float t = 0; t < 0.3f; t += Time.deltaTime) { pose(); head.localPosition = headLocal; head.localRotation = Quaternion.Euler(24f, 0, 0); yield return null; }
+                yield return Shot("0i_menu_montre_" + k + ".png", null);
+            }
+            UI.WatchMenu.Close();
+            head.localPosition = headLocal; head.localRotation = Quaternion.identity;
+            yield return null;
         }
 
         static Species Sp(string name) => Species.All.Find(s => s.Name == name);
