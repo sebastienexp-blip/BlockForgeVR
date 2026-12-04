@@ -829,11 +829,24 @@ namespace BlockForge
                     if (chest != null) e.GoreHit(chest, chest.Body.position + fw * -0.12f, fw * 6f, 28f, false, false);
                     if (headP != null) e.GoreHit(headP, headP.Body.position - fw * 0.1f + sd * 0.04f, fw * 6f, 24f, false, false);
                 }
-                yield return new WaitForSeconds(7f);
+                yield return new WaitForSeconds(5f);
                 for (float t = 0; t < 0.4f; t += Time.deltaTime) { head.position = hp + fw * 0.6f; head.rotation = Quaternion.LookRotation(fw * 2.4f - Vector3.up * 0.55f); yield return null; }
                 yield return Shot("0g2_pnj_importes.png", null);
-                for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.position = hp + fw * 2.2f + Vector3.up * -0.1f; head.rotation = Quaternion.LookRotation(fw * 0.8f - Vector3.up * 0.2f); yield return null; }
-                yield return Shot("0g3_hematomes.png", null);
+                int ni = 0;
+                foreach (var e in npcs)
+                {
+                    if (e == null || ni > 2) continue;
+                    RagdollPart hd = null; foreach (var p in e.GetComponentsInChildren<RagdollPart>()) if (p.IsHead) hd = p;
+                    if (hd == null) continue;
+                    for (float t = 0; t < 0.25f; t += Time.deltaTime)
+                    {
+                        var c = hd.Body.position - Vector3.up * 0.35f;
+                        var f = Quaternion.Euler(0, e.RootYaw, 0) * Vector3.forward;
+                        head.position = c + f * 0.9f + Vector3.up * 0.15f; head.rotation = Quaternion.LookRotation(c - head.position); yield return null;
+                    }
+                    yield return Shot("0g3_hematomes_" + ni + ".png", null);
+                    ni++;
+                }
                 foreach (var e in npcs) if (e != null) Destroy(e.gameObject);
                 Settings.Gore = gore0; Settings.Blood = blood0;
                 // Le joueur en « Homme réaliste »

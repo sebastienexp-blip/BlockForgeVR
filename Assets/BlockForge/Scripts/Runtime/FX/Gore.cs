@@ -265,8 +265,9 @@ namespace BlockForge
             {
                 var patch = SkinBruise(smr, spos, snrm, vi, size * 0.5f, severity);
                 if (patch != null) return patch;
+                Debug.Log("[BlockForge] Hématome sur la peau impossible (" + smr.name + ", sommet " + vi + ")");
             }
-            else SnapToSkin(part, ref point, ref normal);
+            else { Debug.Log("[BlockForge] Hématome : pas de peau de modèle près de " + part.name); SnapToSkin(part, ref point, ref normal); }
             // Un hématome au même endroit grossit au lieu d'en ajouter un autre
             foreach (var hm in part.GetComponentsInChildren<HematomaFx>())
                 if ((hm.transform.position - point).sqrMagnitude < size * size * 0.2f) { hm.Add(severity, size); return hm.transform; }
@@ -424,7 +425,7 @@ namespace BlockForge
                 var l = Mathf.Max(tval[a], Mathf.Max(tval[b], tval[cc])) < 0.5f ? core : outer;
                 foreach (var v in new[] { a, b, cc }) { if (!map.TryGetValue(v, out int ni)) { ni = map.Count; map[v] = ni; } l.Add(map[v]); }
             }
-            if (map.Count < 3) return null;
+            if (map.Count < 3) { Debug.Log("[BlockForge] Hématome : trop peu de sommets (" + map.Count + ", rayon " + radius.ToString("0.000") + ")"); return null; }
             var bv = mesh.vertices; var bnm = mesh.normals; var bw = mesh.boneWeights;
             bool hasN = bnm != null && bnm.Length == bv.Length;
             // Échelle du maillage (repère de liaison) par rapport au monde
@@ -449,6 +450,7 @@ namespace BlockForge
             var sk = go.AddComponent<SkinnedMeshRenderer>();
             sk.bones = smr.bones; sk.rootBone = smr.rootBone; sk.sharedMesh = m; sk.updateWhenOffscreen = true;
             sk.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            Debug.Log("[BlockForge] Hématome taillé dans la peau : " + map.Count + " sommets, " + (outer.Count + core.Count) / 3 + " triangles, relief " + k2w.ToString("0.00"));
             var h = go.AddComponent<HematomaFx>();
             h.SkinCenter = center;
             h.Init(radius * 2f, sev, _bruiseMats);
