@@ -276,6 +276,7 @@ namespace BlockForge.Voxel
         /// <summary>Retire les blocs d'une sphère (explosion). Les TNT touchées s'enchaînent.</summary>
         public void Blast(Vector3 center, float radius)
         {
+            if (CityBuilder.Active) CityBuilder.Damage(center, radius);
             int r = Mathf.CeilToInt(radius);
             var c = ToBlock(center);
             int count = 0;

@@ -436,6 +436,7 @@ namespace BlockForge
                 if (rb != null && !rb.isKinematic && done.Add(rb)) rb.AddExplosionForce(push * Mathf.Clamp(rb.mass, 0.3f, 8f), p, radius * 1.5f, 0.4f, ForceMode.Impulse);
             }
             if (breakBlocks && VoxelWorld.Instance != null) VoxelWorld.Instance.Blast(p, radius * 0.6f);
+            else if (Voxel.CityBuilder.Active) Voxel.CityBuilder.Damage(p, radius * 0.6f); // à Manhattan, tous les pouvoirs abîment les immeubles
             FX.Hit(p, c, 8);
         }
 

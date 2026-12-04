@@ -901,6 +901,23 @@ namespace BlockForge
             yield return Shot("0k_manhattan_hauteur.png", null);
             for (float t = 0; t < 0.4f; t += Time.deltaTime) { head.position = cityP + new Vector3(-120f, 260f, -260f); head.rotation = Quaternion.Euler(38f, 25f, 0f); yield return null; }
             yield return Shot("0l_manhattan_vue_aerienne.png", null);
+            // Destruction : on fait sauter le pied du plus haut immeuble proche, il s'effondre
+            if (CityBuilder.TallestNear(cityP + Vector3.forward * 60f, 90f, out var tb, out float th))
+            {
+                var camP = tb + new Vector3(-35f, 25f, -55f);
+                for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.position = camP; head.rotation = Quaternion.LookRotation(tb + Vector3.up * th * 0.4f - camP); yield return null; }
+                yield return Shot("0m_avant_destruction.png", null);
+                for (int k = 0; k < 7; k++) { Explosion.Detonate(tb + new Vector3((k - 3) * 4f, 4f, 1f), 7f, 2f); yield return null; }
+                yield return new WaitForSeconds(0.15f);
+                yield return Shot("0n_destruction_explosion.png", null);
+                yield return new WaitForSeconds(2.5f);
+                for (float t = 0; t < 0.2f; t += Time.deltaTime) { head.position = camP; head.rotation = Quaternion.LookRotation(tb + Vector3.up * th * 0.3f - camP); yield return null; }
+                yield return Shot("0o_effondrement.png", null);
+                // Un coup de pouvoir dans une façade (trou net)
+                for (int k = 0; k < 5; k++) Voxel.VoxelWorld.Instance.Blast(tb + new Vector3(10f, 30f + k * 3f, 0.5f), 3f);
+                yield return new WaitForSeconds(1.5f);
+                yield return Shot("0p_facade_trouee.png", null);
+            }
             Settings.MapType = 0;
             VoxelWorld.Instance.Regenerate(); rig.Respawn(); Sandbox.Instance.RebuildStart();
             yield return null; yield return null;

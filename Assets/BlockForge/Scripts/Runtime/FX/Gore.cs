@@ -263,7 +263,7 @@ namespace BlockForge
             // Personnage importé : l'hématome est un morceau de sa propre peau (il épouse les formes et suit l'animation)
             if (NearestSkin(part, point, 0.2f, out var smr, out int vi, out var spos, out var snrm))
             {
-                var patch = SkinBruise(smr, spos, snrm, vi, size * 0.5f, severity);
+                var patch = SkinBruise(smr, spos, snrm, vi, size * 0.36f, severity);
                 if (patch != null) return patch;
                 Debug.Log("[BlockForge] Hématome sur la peau impossible (" + smr.name + ", sommet " + vi + ")");
             }
