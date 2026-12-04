@@ -904,14 +904,14 @@ namespace BlockForge
             // Destruction : on fait sauter le pied du plus haut immeuble proche, il s'effondre
             if (CityBuilder.TallestNear(cityP + Vector3.forward * 60f, 90f, out var tb, out float th))
             {
-                var camP = tb + new Vector3(-35f, 25f, -55f);
-                for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.position = camP; head.rotation = Quaternion.LookRotation(tb + Vector3.up * th * 0.4f - camP); yield return null; }
+                var camP = tb + new Vector3(-4f, 2.5f, -7f);
+                for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.position = camP; head.rotation = Quaternion.LookRotation(tb + Vector3.up * Mathf.Min(th, 60f) * 0.6f + Vector3.forward * 6f - camP); yield return null; }
                 yield return Shot("0m_avant_destruction.png", null);
                 for (int k = 0; k < 7; k++) { Explosion.Detonate(tb + new Vector3((k - 3) * 4f, 4f, 1f), 7f, 2f); yield return null; }
                 yield return new WaitForSeconds(0.15f);
                 yield return Shot("0n_destruction_explosion.png", null);
                 yield return new WaitForSeconds(2.5f);
-                for (float t = 0; t < 0.2f; t += Time.deltaTime) { head.position = camP; head.rotation = Quaternion.LookRotation(tb + Vector3.up * th * 0.3f - camP); yield return null; }
+                for (float t = 0; t < 0.2f; t += Time.deltaTime) { head.position = camP; head.rotation = Quaternion.LookRotation(tb + Vector3.up * Mathf.Min(th, 60f) * 0.5f + Vector3.forward * 6f - camP); yield return null; }
                 yield return Shot("0o_effondrement.png", null);
                 // Un coup de pouvoir dans une façade (trou net)
                 for (int k = 0; k < 5; k++) Voxel.VoxelWorld.Instance.Blast(tb + new Vector3(10f, 30f + k * 3f, 0.5f), 3f);

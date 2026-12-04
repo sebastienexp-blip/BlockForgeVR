@@ -785,8 +785,9 @@ namespace BlockForge.Voxel
             Quad(root.transform, new Vector3(0, -h * 0.36f, -0.01f), new Vector2(w * 0.92f, h * 0.06f), a.accent);
             float t1 = Mathf.Min(h * 0.42f, w / Mathf.Max(4, a.top.Length) * 1.55f);
             float t2 = Mathf.Min(h * 0.2f, w / Mathf.Max(6, a.bottom.Length) * 1.6f);
-            Text(root.transform, a.top, new Vector3(0, h * 0.1f, -0.04f), t1, Color.white);
-            Text(root.transform, a.bottom, new Vector3(0, -h * 0.22f, -0.04f), t2, a.accent);
+            var r1 = Text(root.transform, a.top, new Vector3(0, h * 0.1f, -0.04f), t1, Color.white);
+            var r2 = Text(root.transform, a.bottom, new Vector3(0, -h * 0.22f, -0.04f), t2, a.accent);
+            _boards.Add((root.transform, new[] { r1, r2 }));
             if (owner != null)
             {
                 var pt = new Part { Min = center - new Vector3(w, h, 0.2f) * 0.5f, Max = center + new Vector3(w, h, 0.2f) * 0.5f, Obj = root };
@@ -807,7 +808,7 @@ namespace BlockForge.Voxel
         }
 
         /// <summary>Texte de hauteur donnée (en mètres).</summary>
-        static void Text(Transform parent, string s, Vector3 local, float height, Color c)
+        static Renderer Text(Transform parent, string s, Vector3 local, float height, Color c)
         {
             var t = Player.WristDisplay.MakeText(parent, "Texte", height / 7f, c, TextAnchor.MiddleCenter);
             t.alignment = TextAlignment.Center;
@@ -815,6 +816,31 @@ namespace BlockForge.Voxel
             t.text = s;
             t.gameObject.layer = Layers.World;
             t.transform.localPosition = local;
+            return t.GetComponent<Renderer>();
+        }
+
+        // Le texte 3D s'affiche par-dessus tout : on le cache quand un immeuble est devant le panneau
+        readonly List<(Transform root, Renderer[] texts)> _boards = new List<(Transform, Renderer[])>();
+        int _boardCursor;
+
+        void Update()
+        {
+            var rig = Player.VRRig.Instance;
+            if (rig == null || _boards.Count == 0) return;
+            var eye = rig.Head.position;
+            int n = Mathf.Min(_boards.Count, 12);
+            for (int k = 0; k < n; k++)
+            {
+                _boardCursor = (_boardCursor + 1) % _boards.Count;
+                var (root, texts) = _boards[_boardCursor];
+                if (root == null) continue;
+                var to = root.position - eye;
+                float d = to.magnitude;
+                // Vu de dos ou caché par un immeuble : texte masqué
+                bool vis = d < 700f && Vector3.Dot(root.forward, to) > 0f
+                           && !Physics.Raycast(eye, to / Mathf.Max(0.01f, d), d - 1.2f, Layers.WorldMask, QueryTriggerInteraction.Ignore);
+                foreach (var r in texts) if (r != null && r.enabled != vis) r.enabled = vis;
+            }
         }
     }
 }
