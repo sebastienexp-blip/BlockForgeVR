@@ -58,6 +58,8 @@ namespace BlockForge.Enemies
                                 Phrases = new[] { "Salut !", "Belle journée pour patrouiller.", "Besoin d'aide ?" } },
             new CharacterSpec { Name = "Girl (sous-vêtements)", Model = "Girl", Underwear = true, Faction = Faction.Villager, Shirt = new Color(0.08f, 0.08f, 0.09f), Pants = new Color(0.08f, 0.08f, 0.09f), Health = 90f, Speed = 1.35f,
                                 Phrases = new[] { "Salut !", "Tu construis quoi ?", "Il fait beau aujourd'hui.", "Fais attention aux zombies.", "J'adore cet endroit." } },
+            new CharacterSpec { Name = "Homme réaliste", Model = "@Realiste", Faction = Faction.Villager, Health = 110f, Speed = 1.4f,
+                                Phrases = new[] { "Salut !", "Ça va ?", "Belle journée.", "Tu construis quoi ?", "Fais gaffe aux zombies." } },
         };
 
         static Color C(float r, float g, float b) => new Color(r, g, b);

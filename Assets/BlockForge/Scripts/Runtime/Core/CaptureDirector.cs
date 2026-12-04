@@ -717,51 +717,77 @@ namespace BlockForge
             var hp = rig.transform.position + Vector3.up * 1.62f;
             foreach (var e in RagdollEnemy.All.ToArray()) if (e != null) Destroy(e.gameObject);
 
-            // Armes réalistes : rangées suspendues (immobiles) devant le joueur, version cubique derrière pour comparer
+            Settings.TimeOfDay = 12f; Settings.Notify();
+            // Terrain plat et dégagé autour du joueur (pour bien voir)
+            {
+                var c0 = VoxelWorld.ToBlock(rig.transform.position);
+                int fy = w.SurfaceY(c0.x, c0.z);
+                for (int x = -26; x <= 26; x++)
+                    for (int z = -8; z <= 26; z++)
+                    {
+                        var q = c0 + new Vector3Int(x, 0, 0) + new Vector3Int(0, 0, 0);
+                        int bx = c0.x + Mathf.RoundToInt(fw.x * z + sd.x * x), bz = c0.z + Mathf.RoundToInt(fw.z * z + sd.z * x);
+                        if (!VoxelWorld.InBounds(bx, 1, bz)) continue;
+                        for (int yy = fy - 3; yy < fy; yy++) w.Set(new Vector3Int(bx, yy, bz), Block.Grass);
+                        for (int yy = fy; yy < fy + 30 && yy < VoxelWorld.Height; yy++) w.Set(new Vector3Int(bx, yy, bz), Block.Air);
+                    }
+                rig.TeleportTo(new Vector3(rig.transform.position.x, fy, rig.transform.position.z), Quaternion.LookRotation(fw));
+                hp = rig.transform.position + Vector3.up * 1.62f;
+            }
+            yield return null;
+
+            // Armes réalistes : armes blanches suspendues à la verticale, armes à feu de profil en dessous
             var made = new List<GameObject>();
             var bases = RealArms.Bases;
-            int nb = bases.Length;
-            for (int i = 0; i < nb; i++)
+            int melee = 0, guns = 0;
+            for (int i = 0; i < bases.Length; i++) { if (bases[i] >= ItemKind.Pistol && bases[i] <= ItemKind.Sniper) guns++; else melee++; }
+            int mi = 0, gi = 0;
+            for (int i = 0; i < bases.Length; i++)
             {
                 bool gun = bases[i] >= ItemKind.Pistol && bases[i] <= ItemKind.Sniper;
-                int row = gun ? 1 : 0;
-                int col = gun ? (int)(bases[i] - ItemKind.Pistol) : i;
-                int cols = gun ? 6 : 17;
-                float x = (col - (cols - 1) / 2f) * (gun ? 0.42f : 0.21f);
-                var pos = hp + fw * (gun ? 1.05f : 1.45f) + sd * x + Vector3.up * (gun ? -0.45f : -0.05f);
-                var rot = gun ? Quaternion.LookRotation(sd, Vector3.up) : Quaternion.LookRotation(Vector3.up, -fw);
+                Vector3 pos; Quaternion rot;
+                if (gun) { pos = hp + fw * 1.1f + sd * ((gi - (guns - 1) / 2f) * 0.75f) - Vector3.up * 0.55f; rot = Quaternion.LookRotation(sd, Vector3.up); gi++; }
+                else { pos = hp + fw * 1.6f + sd * ((mi - (melee - 1) / 2f) * 0.3f) + Vector3.up * -0.25f; rot = Quaternion.LookRotation(Vector3.up, -fw); mi++; }
                 var go = ItemFactory.Spawn(ItemFactory.FirstReal + i, pos, rot);
                 go.GetComponent<Rigidbody>().isKinematic = true; made.Add(go);
-                var go2 = ItemFactory.Spawn(bases[i], pos + fw * 0.9f + Vector3.up * 0.1f, rot);
-                go2.GetComponent<Rigidbody>().isKinematic = true; made.Add(go2);
             }
-            for (float t = 0; t < 0.6f; t += Time.deltaTime) { head.position = hp - fw * 0.9f + Vector3.up * 0.15f; head.rotation = Quaternion.LookRotation(fw * 2f - Vector3.up * 0.35f); yield return null; }
+            for (float t = 0; t < 0.8f; t += Time.deltaTime) { head.position = hp - fw * 1.1f + Vector3.up * 0.05f; head.rotation = Quaternion.LookRotation(fw * 2f - Vector3.up * 0.25f); yield return null; }
             yield return Shot("0a_armes_reelles.png", null);
-            for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.position = hp + fw * 0.6f - sd * 1.0f + Vector3.up * 0.1f; head.rotation = Quaternion.LookRotation(fw * 0.85f - Vector3.up * 0.18f + sd * 0.05f); yield return null; }
+            for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.position = hp + fw * 0.55f - sd * 1.35f + Vector3.up * 0.0f; head.rotation = Quaternion.LookRotation(fw * 1.05f - Vector3.up * 0.12f); yield return null; }
             yield return Shot("0b_lames_gauche.png", null);
-            for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.position = hp + fw * 0.6f + sd * 0.9f + Vector3.up * 0.1f; head.rotation = Quaternion.LookRotation(fw * 0.85f - Vector3.up * 0.18f - sd * 0.05f); yield return null; }
+            for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.position = hp + fw * 0.55f + sd * 1.35f + Vector3.up * 0.0f; head.rotation = Quaternion.LookRotation(fw * 1.05f - Vector3.up * 0.12f); yield return null; }
             yield return Shot("0c_lames_droite.png", null);
-            for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.position = hp + fw * 0.45f + Vector3.up * -0.2f; head.rotation = Quaternion.LookRotation(fw * 0.6f - Vector3.up * 0.25f); yield return null; }
+            for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.position = hp + fw * 0.35f - sd * 1.0f - Vector3.up * 0.4f; head.rotation = Quaternion.LookRotation(fw * 0.75f - Vector3.up * 0.1f + sd * 0.4f); yield return null; }
             yield return Shot("0d_armes_a_feu.png", null);
+            for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.position = hp + fw * 0.35f + sd * 1.0f - Vector3.up * 0.4f; head.rotation = Quaternion.LookRotation(fw * 0.75f - Vector3.up * 0.1f - sd * 0.4f); yield return null; }
+            yield return Shot("0d_armes_a_feu_2.png", null);
             foreach (var g in made) if (g != null) Destroy(g);
             yield return null;
 
-            // Animaux terrestres alignés (laisser le temps de se poser)
+            // Animaux terrestres alignés sur le terrain plat (laisser le temps de se poser)
             string[] land = { "Vache", "Cochon", "Mouton", "Poule", "Cheval", "Chèvre", "Chien", "Chat", "Lama", "Cerf", "Loup", "Ours brun", "Lion", "Tigre", "Girafe", "Kangourou", "Autruche", "Pingouin", "Crocodile", "Tortue" };
             var anims = new List<Animal>();
             for (int i = 0; i < land.Length; i++)
             {
-                var sp = Sp(land[i]); if (sp == null) continue;
-                var p = rig.transform.position + fw * (7f + (i % 2) * 3.5f) + sd * ((i / 2 - 4.5f) * 2.6f);
-                var a = Animal.Spawn(sp, Ground(p) + Vector3.up * 0.3f);
+                var spc = Sp(land[i]); if (spc == null) continue;
+                var p = rig.transform.position + fw * (8f + (i % 2) * 4f) + sd * ((i / 2 - 4.5f) * 3.2f);
+                var a = Animal.Spawn(spc, new Vector3(p.x, rig.transform.position.y + 0.05f, p.z));
                 a.transform.rotation = Quaternion.LookRotation(sd);
                 anims.Add(a);
             }
             for (float t = 0; t < 5f; t += Time.deltaTime) { head.position = hp - fw * 4f + Vector3.up * 2.2f; head.rotation = Quaternion.LookRotation(fw * 10f - Vector3.up * 3.2f); yield return null; }
-            int tipped = 0; foreach (var a in anims) if (a != null && Vector3.Angle(a.transform.up, Vector3.up) > 30f) tipped++;
+            int tipped = 0;
+            foreach (var a in anims)
+            {
+                if (a == null) continue;
+                float tilt = Vector3.Angle(a.transform.up, Vector3.up);
+                var rbA = a.GetComponent<Rigidbody>();
+                Debug.Log("[Capture] animal " + a.Sp.Name + " incl " + tilt.ToString("0") + "° hauteur " + (a.transform.position.y - rig.transform.position.y).ToString("0.00") + " v " + (rbA != null ? rbA.linearVelocity.magnitude.ToString("0.0") : "-") + " contraintes " + (rbA != null ? rbA.constraints.ToString() : "-"));
+                if (tilt > 30f) tipped++;
+            }
             Debug.Log("[Capture] animaux couchés : " + tipped + " / " + anims.Count);
             yield return Shot("0e_animaux.png", null);
-            for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.position = rig.transform.position + fw * 8.7f - sd * 16f + Vector3.up * 1.2f; head.rotation = Quaternion.LookRotation(sd); yield return null; }
+            for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.position = rig.transform.position + fw * 10f - sd * 20f + Vector3.up * 1.2f; head.rotation = Quaternion.LookRotation(sd); yield return null; }
             yield return Shot("0f_animaux_profil.png", null);
             foreach (var a in anims) if (a != null) Destroy(a.gameObject);
 
@@ -778,6 +804,50 @@ namespace BlockForge
             Debug.Log("[Capture] foule : " + alive + " / " + crowd.Count + " vivants après 9 s");
             yield return Shot("0g_foule.png", null);
             foreach (var e in crowd) if (e != null) Destroy(e.gameObject);
+
+            // Personnages importés en PNJ (nouveau rig) + hématomes collés à la peau
+            {
+                var npcs = new List<RagdollEnemy>();
+                string[] who = { "Homme réaliste", "James", "Goku", "Spider-Man", "Homme anatomique" };
+                for (int i = 0; i < who.Length; i++)
+                {
+                    int xi = CharacterSpec.Extras.FindIndex(c => c.Name == who[i]);
+                    if (xi < 0) continue;
+                    var feet = rig.transform.position + fw * 3f + sd * ((i - 2f) * 1.1f);
+                    var e = RagdollEnemy.SpawnCharacter(CharacterSpec.Extras[xi], feet, Quaternion.LookRotation(-fw).eulerAngles.y);
+                    if (e != null) npcs.Add(e);
+                }
+                yield return new WaitForSeconds(2.5f);
+                bool gore0 = Settings.Gore, blood0 = Settings.Blood; Settings.Gore = true; Settings.Blood = true;
+                foreach (var e in npcs)
+                {
+                    if (e == null) continue;
+                    RagdollPart chest = null; float best = -1f;
+                    foreach (var p in e.GetComponentsInChildren<RagdollPart>()) if (p.Body != null && !p.IsHead && p.Body.position.y > best && p.Body.position.y < e.transform.position.y + 1.45f * 1.1f) { best = p.Body.position.y; chest = p; }
+                    RagdollPart headP = null; foreach (var p in e.GetComponentsInChildren<RagdollPart>()) if (p.IsHead) headP = p;
+                    var bk = -fw;
+                    if (chest != null) e.GoreHit(chest, chest.Body.position + fw * -0.12f, fw * 6f, 28f, false, false);
+                    if (headP != null) e.GoreHit(headP, headP.Body.position - fw * 0.1f + sd * 0.04f, fw * 6f, 24f, false, false);
+                }
+                yield return new WaitForSeconds(7f);
+                for (float t = 0; t < 0.4f; t += Time.deltaTime) { head.position = hp + fw * 0.6f; head.rotation = Quaternion.LookRotation(fw * 2.4f - Vector3.up * 0.55f); yield return null; }
+                yield return Shot("0g2_pnj_importes.png", null);
+                for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.position = hp + fw * 2.2f + Vector3.up * -0.1f; head.rotation = Quaternion.LookRotation(fw * 0.8f - Vector3.up * 0.2f); yield return null; }
+                yield return Shot("0g3_hematomes.png", null);
+                foreach (var e in npcs) if (e != null) Destroy(e.gameObject);
+                Settings.Gore = gore0; Settings.Blood = blood0;
+                // Le joueur en « Homme réaliste »
+                head.localPosition = headLocal; head.localRotation = Quaternion.identity; yield return null;
+                var hp0 = head.position;
+                Settings.PlayerLook = 6;
+                PlayerAvatar.SetHeadOverride(hp0, Quaternion.LookRotation(fw));
+                for (float t = 0; t < 0.6f; t += Time.deltaTime) { head.position = hp0 + fw * 1.9f - Vector3.up * 0.5f; head.rotation = Quaternion.LookRotation(hp0 - Vector3.up * 0.75f - head.position); yield return null; }
+                yield return Shot("0g4_joueur_realiste.png", null);
+                PlayerAvatar.ClearHeadOverride();
+                for (float t = 0; t < 0.4f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(50f, 0f, 0f); pose(); yield return null; }
+                yield return Shot("0g5_mains_realistes.png", null);
+                Settings.PlayerLook = 0;
+            }
 
             // Montre : gros plan sur l'écran, puis le menu (chaque onglet)
             pose(); yield return null; yield return null;
@@ -804,6 +874,24 @@ namespace BlockForge
             UI.WatchMenu.Close();
             head.localPosition = headLocal; head.localRotation = Quaternion.identity;
             yield return null;
+
+            // Nouvelle carte : Manhattan
+            Settings.MapType = CityBuilder.Map;
+            VoxelWorld.Instance.Regenerate(); Sandbox.Instance.ClearSpawned(); rig.Respawn();
+            yield return null; yield return null; yield return new WaitForSeconds(1f);
+            var cityP = rig.transform.position;
+            for (float t = 0; t < 0.6f; t += Time.deltaTime) { head.position = cityP + Vector3.up * 1.65f; head.rotation = Quaternion.Euler(-12f, 0f, 0f); yield return null; }
+            yield return Shot("0j_manhattan_rue.png", null);
+            for (float t = 0; t < 0.4f; t += Time.deltaTime) { head.position = cityP + Vector3.up * 1.65f; head.rotation = Quaternion.Euler(-35f, 160f, 0f); yield return null; }
+            yield return Shot("0j_manhattan_rue_arriere.png", null);
+            for (float t = 0; t < 0.4f; t += Time.deltaTime) { head.position = cityP + new Vector3(0, 70f, -10f); head.rotation = Quaternion.Euler(8f, 20f, 0f); yield return null; }
+            yield return Shot("0k_manhattan_hauteur.png", null);
+            for (float t = 0; t < 0.4f; t += Time.deltaTime) { head.position = cityP + new Vector3(-120f, 260f, -260f); head.rotation = Quaternion.Euler(38f, 25f, 0f); yield return null; }
+            yield return Shot("0l_manhattan_vue_aerienne.png", null);
+            Settings.MapType = 0;
+            VoxelWorld.Instance.Regenerate(); rig.Respawn(); Sandbox.Instance.RebuildStart();
+            yield return null; yield return null;
+            head.localPosition = headLocal; head.localRotation = Quaternion.identity;
         }
 
         static Species Sp(string name) => Species.All.Find(s => s.Name == name);

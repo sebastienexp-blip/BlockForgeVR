@@ -37,7 +37,7 @@ namespace BlockForge
         public static bool HeavyFeel = true;
         public static bool ShowBody = true;          // corps complet visible (bras, torse, jambes)
         public static int PlayerLook;                // apparence du joueur : 0 classique, 1 James, 2 James (nu)
-        public static readonly string[] LookNames = { "Classique (blocs)", "James", "James (nu)", "Homme anatomique", "Goku", "Spider-Man" };
+        public static readonly string[] LookNames = { "Classique (blocs)", "James", "James (nu)", "Homme anatomique", "Goku", "Spider-Man", "Homme réaliste" };
         public static float ThrowPower = 1.25f;
         public static float Haptics = 1f;
         public static bool Climbing = true;
@@ -84,7 +84,7 @@ namespace BlockForge
         // ── Monde
         public static int MapType;                 // 0 monde, 1 arène romaine, 2 tour du ciel
         public static bool ArenaIndestructible = true, TowerCheckpoints = true;
-        public static readonly string[] MapNames = { "Monde ouvert", "Arène romaine", "Tour du ciel (300 blocs)", "Salon (modèle 3D)" };
+        public static readonly string[] MapNames = { "Monde ouvert", "Arène romaine", "Tour du ciel (300 blocs)", "Salon (modèle 3D)", "Manhattan (toiles d'araignée)" };
         public static int WorldType;               // 0 normal, 1 plat, 2 montagnes, 3 désert, 4 forêt
 
         public static readonly string[] DifficultyNames = { "Facile", "Normal", "Difficile", "Cauchemar" };

@@ -136,7 +136,7 @@ namespace BlockForge.UI
                 int idx = i;
                 float x = -S / 2f + 0.01f + tw / 2f + i * (tw + Gap);
                 VRUI.Button(_root, Tabs[i], new Vector2(x, S / 2f - 0.03f), new Vector2(tw, 0.042f),
-                    () => { _tab = idx; _sub = 0; _page = 0; Rebuild(); }, i == _tab ? VRUI.Accent : TabOff, 0.0034f);
+                    () => { _tab = idx; _sub = 0; _page = 0; Rebuild(); }, i == _tab ? VRUI.Accent : TabOff, 0.0027f);
             }
             VRUI.Button(_root, "X", new Vector2(S / 2f - 0.035f, S / 2f - 0.03f), new Vector2(0.042f, 0.042f), Close, VRUI.Danger, 0.0045f);
 
@@ -224,11 +224,11 @@ namespace BlockForge.UI
                 VRUI.Button(_root, ">", new Vector2(-S / 2f + 0.156f, y), new Vector2(0.055f, 0.04f), () => { _page = (_page + 1) % pages; Rebuild(); }, TabOff, 0.0045f);
             }
             var cur = Inventory.Current;
-            string nm = cur.Type == EntryType.None ? "(case vide)" : Short(cur.Name, 22);
-            VRUI.Label(_root, "Main : " + nm, new Vector2(pages > 1 ? -0.035f : -S / 2f + 0.025f, y), 0.0026f, Gold);
+            string nm = cur.Type == EntryType.None ? "(case vide)" : Short(cur.Name, pages > 1 ? 15 : 24);
+            VRUI.Label(_root, "Main : " + nm, new Vector2(pages > 1 ? -0.04f : -S / 2f + 0.025f, y), 0.0024f, Gold);
             bool canSpawn = cur.Type == EntryType.Item || cur.Type == EntryType.Character || cur.Type == EntryType.Animal;
-            VRUI.Button(_root, canSpawn ? "Créer" : "Poser : gâchette", new Vector2(S / 2f - 0.065f, y), new Vector2(0.11f, 0.04f),
-                canSpawn ? (System.Action)SpawnCurrent : () => { }, canSpawn ? VRUI.On : TabOff, 0.0032f);
+            VRUI.Button(_root, canSpawn ? "Créer" : "Gâchette : poser", new Vector2(S / 2f - 0.065f, y), new Vector2(0.11f, 0.04f),
+                canSpawn ? (System.Action)SpawnCurrent : () => { }, canSpawn ? VRUI.On : TabOff, canSpawn ? 0.0034f : 0.0024f);
         }
 
         void MakeTile(Vector2 pos, Vector2 size, Entry e, bool selected, System.Action click, string corner)
@@ -246,11 +246,18 @@ namespace BlockForge.UI
                 b.Text.characterSize = 0.0023f;
                 b.Text.transform.localPosition = new Vector3(0, -size.y * 0.3f, -2f * VRUI.Z);
                 if (e.Type == EntryType.Block) BlockPreview(b.transform, Blocks.Palette[Mathf.Clamp(e.Index, 0, Blocks.Palette.Length - 1)], new Vector3(0, size.y * 0.1f, -0.02f), size.x * 0.36f);
+                else if (e.Type == EntryType.Item)
+                {
+                    // Miniature 3D de l'objet lui-même
+                    var pv = ItemFactory.Preview((ItemKind)e.Index, b.transform, size.x * 0.62f, Layers.UI);
+                    pv.transform.localPosition = new Vector3(0, size.y * 0.12f, -0.03f);
+                    if (ItemFactory.IsReal((ItemKind)e.Index)) VRUI.Label(b.transform, "réaliste", new Vector2(size.x / 2f - 0.006f, size.y / 2f - 0.008f), 0.0018f, Gold, TextAnchor.MiddleRight, 3f);
+                }
                 else
                 {
-                    // Pastille : initiale + bande de couleur de la famille
+                    // Pastille : famille + bande de couleur
                     VRUI.Quad(b.transform, "Bande", new Vector2(0, size.y * 0.1f), new Vector2(size.x * 0.5f, size.y * 0.42f), e.Tint, 1f);
-                    var ini = VRUI.Label(b.transform, Kind(e), new Vector2(0, size.y * 0.1f), 0.0033f, Color.white, TextAnchor.MiddleCenter, 3f);
+                    VRUI.Label(b.transform, Kind(e), new Vector2(0, size.y * 0.1f), 0.003f, Color.white, TextAnchor.MiddleCenter, 3f);
                 }
             }
             if (corner != null) VRUI.Label(b.transform, corner, new Vector2(-size.x / 2f + 0.009f, size.y / 2f - 0.01f), 0.0028f, selected ? Gold : VRUI.TextDim, TextAnchor.MiddleCenter, 3f);

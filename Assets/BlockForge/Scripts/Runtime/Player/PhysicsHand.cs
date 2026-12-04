@@ -221,8 +221,58 @@ namespace BlockForge.Player
                 default: skin = new Color(0.86f, 0.66f, 0.52f); sleeve = IsLeft ? new Color(0.2f, 0.45f, 0.7f) : new Color(0.7f, 0.25f, 0.2f); break;
             }
             if (SkinOverride.HasValue) { skin = SkinOverride.Value; smooth = 0.3f; metal = 0f; }
-            foreach (var r in _skinParts) if (r != null) r.sharedMaterial = Mats.Lit(skin, smooth, metal);
-            if (_sleeve != null) _sleeve.sharedMaterial = Mats.Lit(sleeve, smooth, metal);
+            // Personnage réaliste : phalanges et paume arrondies (plus de cubes), pas de manche cubique
+            bool round = SkinOverride.HasValue;
+            var mesh = round ? RoundedUnit : CubeMesh;
+            foreach (var r in _skinParts)
+                if (r != null) { r.sharedMaterial = Mats.Lit(skin, smooth, metal); var mf = r.GetComponent<MeshFilter>(); if (mf != null && mesh != null) mf.sharedMesh = mesh; }
+            if (_sleeve != null) { _sleeve.sharedMaterial = Mats.Lit(sleeve, smooth, metal); _sleeve.enabled = !round; }
+        }
+
+        static Mesh _cube, _rounded;
+        static Mesh CubeMesh
+        {
+            get
+            {
+                if (_cube == null) { var g = GameObject.CreatePrimitive(PrimitiveType.Cube); _cube = g.GetComponent<MeshFilter>().sharedMesh; Destroy(g); }
+                return _cube;
+            }
+        }
+
+        /// <summary>Cube unité aux arêtes très arrondies (doigts et paume « en chair »).</summary>
+        static Mesh RoundedUnit
+        {
+            get
+            {
+                if (_rounded != null) return _rounded;
+                const int n = 6; const float r = 0.3f;
+                var v = new System.Collections.Generic.List<Vector3>(); var t = new System.Collections.Generic.List<int>(); var nl = new System.Collections.Generic.List<Vector3>();
+                Vector3[] nrm = { Vector3.right, Vector3.left, Vector3.up, Vector3.down, Vector3.forward, Vector3.back };
+                foreach (var f in nrm)
+                {
+                    var a = new Vector3(f.y, f.z, f.x); var b = Vector3.Cross(f, a);
+                    int o = v.Count;
+                    for (int i = 0; i <= n; i++)
+                        for (int j = 0; j <= n; j++)
+                        {
+                            var p = f * 0.5f + a * (i / (float)n - 0.5f) + b * (j / (float)n - 0.5f);
+                            var c = new Vector3(Mathf.Clamp(p.x, -0.5f + r, 0.5f - r), Mathf.Clamp(p.y, -0.5f + r, 0.5f - r), Mathf.Clamp(p.z, -0.5f + r, 0.5f - r));
+                            var d = p - c; var dn = d.sqrMagnitude > 1e-8f ? d.normalized : f; v.Add(c + dn * r); nl.Add(dn);
+                        }
+                    for (int i = 0; i < n; i++)
+                        for (int j = 0; j < n; j++)
+                        {
+                            int k = o + i * (n + 1) + j;
+                            int k1 = k + n + 1;
+                            var nn = Vector3.Cross(v[k1] - v[k], v[k + 1] - v[k]);
+                            if (Vector3.Dot(nn, f) >= 0f) { t.Add(k); t.Add(k1); t.Add(k + 1); t.Add(k + 1); t.Add(k1); t.Add(k1 + 1); }
+                            else { t.Add(k); t.Add(k + 1); t.Add(k1); t.Add(k + 1); t.Add(k1 + 1); t.Add(k1); }
+                        }
+                }
+                _rounded = new Mesh { name = "Phalange arrondie" };
+                _rounded.SetVertices(v); _rounded.SetTriangles(t, 0); _rounded.SetNormals(nl); _rounded.RecalculateBounds();
+                return _rounded;
+            }
         }
 
         public void Teleport()

@@ -121,6 +121,12 @@ namespace BlockForge.Player
                 case "Eyeball": return Mats.Lit(new Color(0.95f, 0.94f, 0.92f), 0.8f);
                 case "FingerNails": case "ToeNails": return Mats.Lit(new Color(0.9f, 0.72f, 0.66f), 0.6f);
                 case "Shorts": return Mats.Lit(new Color(0.1f, 0.12f, 0.2f), 0.2f);
+                case "Pants": return Mats.Lit(new Color(0.16f, 0.22f, 0.36f), 0.18f);
+                case "Shirt": return Mats.Lit(new Color(0.42f, 0.44f, 0.46f), 0.12f);
+                case "Shoes": return Mats.Lit(new Color(0.12f, 0.08f, 0.06f), 0.45f);
+                case "Soles": return Mats.Lit(new Color(0.85f, 0.84f, 0.8f), 0.3f);
+                case "Hair": case "Eyebrows": return Mats.Lit(new Color(0.16f, 0.1f, 0.06f), 0.35f);
+                case "Lips": return Mats.Lit(new Color(skin.r * 0.85f, skin.g * 0.6f, skin.b * 0.6f), 0.45f);
                 case "Muscles": return Mats.Lit(new Color(0.58f, 0.12f, 0.11f), 0.65f);
                 case "Tendons": return Mats.Lit(new Color(0.88f, 0.82f, 0.74f), 0.6f);
                 default: return Mats.Lit(skin, 0.3f);

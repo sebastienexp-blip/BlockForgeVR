@@ -19,6 +19,49 @@ namespace BlockForge.Items
         static readonly Color Gold = new Color(0.98f, 0.8f, 0.25f);
 
         public const ItemKind FirstReal = ItemKind.RSword;
+        /// <summary>Vrai pendant la fabrication d'un aperçu de menu (l'objet n'est pas compté dans la scène).</summary>
+        public static bool Previewing;
+
+        /// <summary>Miniature immobile d'un objet (pour les menus) : uniquement l'apparence, centrée et mise à l'échelle.</summary>
+        public static GameObject Preview(ItemKind kind, Transform parent, float size, int layer)
+        {
+            GameObject go;
+            Previewing = true;
+            try { go = Spawn(kind, new Vector3(0, -500f, 0), Quaternion.identity); }
+            finally { Previewing = false; }
+            foreach (var mb in go.GetComponentsInChildren<MonoBehaviour>(true)) if (mb != null) Object.DestroyImmediate(mb);
+            foreach (var j in go.GetComponentsInChildren<Joint>(true)) Object.DestroyImmediate(j);
+            foreach (var c in go.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+            foreach (var rb in go.GetComponentsInChildren<Rigidbody>(true)) Object.DestroyImmediate(rb);
+            foreach (var l in go.GetComponentsInChildren<Light>(true)) Object.DestroyImmediate(l);
+            foreach (var a in go.GetComponentsInChildren<AudioSource>(true)) Object.DestroyImmediate(a);
+            foreach (var ps in go.GetComponentsInChildren<ParticleSystem>(true)) Object.DestroyImmediate(ps.gameObject);
+            foreach (var lr in go.GetComponentsInChildren<LineRenderer>(true)) lr.enabled = false;
+            foreach (var t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer;
+            var holder = new GameObject("Aperçu " + Name(kind)).transform;
+            holder.SetParent(parent, false);
+            holder.gameObject.layer = layer;
+            var bk = BaseOf(kind);
+            bool gun = bk >= ItemKind.Pistol && bk <= ItemKind.Sniper || bk == ItemKind.Blaster;
+            go.transform.SetParent(holder, false);
+            go.transform.localPosition = Vector3.zero;
+            // La longueur de l'objet (son axe Z) dans le plan de l'écran, en diagonale ; armes à feu de profil
+            go.transform.localRotation = (gun ? Quaternion.identity : Quaternion.Euler(0, 0, 45f)) * Quaternion.Euler(0, 90f, 0);
+            var bb = new Bounds(); bool has = false;
+            foreach (var r in go.GetComponentsInChildren<Renderer>())
+            {
+                if (!r.enabled) continue;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                if (!has) { bb = r.bounds; has = true; } else bb.Encapsulate(r.bounds);
+            }
+            if (has)
+            {
+                float big = Mathf.Max(bb.size.x, bb.size.y);
+                go.transform.position += holder.position - bb.center;
+                holder.localScale = Vector3.one * (size / Mathf.Max(0.01f, big));
+            }
+            return holder.gameObject;
+        }
         public static bool IsReal(ItemKind k) => k >= FirstReal && k < ItemKind.Count;
         public static ItemKind BaseOf(ItemKind k) => IsReal(k) ? RealArms.Bases[k - FirstReal] : k;
 
@@ -511,7 +554,7 @@ namespace BlockForge.Items
                 }
             }
             if (d != null) d.MinSpeed = 1.8f;
-            Sandbox.Register(root);
+            if (!Previewing) Sandbox.Register(root);
             return root;
         }
 

@@ -168,6 +168,7 @@ namespace BlockForge.Voxel
             int x = SizeX / 2, z = SizeZ / 2;
             if (CurrentMap == 1) x = SizeX / 2 - 18;      // dans l'arène, près de la grande porte, face au centre
             if (CurrentMap == 2) z = SizeZ / 2 - 9;       // au pied de la tour
+            if (CurrentMap == CityBuilder.Map) return CityBuilder.SpawnPoint(this);
             if (CurrentMap >= 3) return WorldModel.SpawnPoint(this);  // dans le salon / dans la ville
             return new Vector3(x + 0.5f, SurfaceY(x, z) + 0.05f, z + 0.5f);
         }

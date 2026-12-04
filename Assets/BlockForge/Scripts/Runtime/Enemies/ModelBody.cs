@@ -683,6 +683,17 @@ namespace BlockForge.Enemies
         public List<SkinnedMeshRenderer> Skins;
         public bool Frozen { get; private set; }
 
+        static readonly List<ModelRig> AllRigs = new List<ModelRig>();
+        void OnEnable() { if (!AllRigs.Contains(this)) AllRigs.Add(this); }
+        void OnDisable() => AllRigs.Remove(this);
+        /// <summary>Corps skinné d'un PNJ (null si ce n'est pas un modèle importé).</summary>
+        public static ModelRig Of(RagdollEnemy e)
+        {
+            if (e == null) return null;
+            for (int i = 0; i < AllRigs.Count; i++) if (AllRigs[i] != null && AllRigs[i].Owner == e) return AllRigs[i];
+            return null;
+        }
+
         static RagdollPart PartOf(Transform t, Dictionary<Transform, RagdollPart> cache, RagdollPart fallback)
         {
             if (t == null) return fallback;

@@ -90,6 +90,7 @@ namespace BlockForge.Player
             ("Anatomique", false, new Color(0.58f, 0.12f, 0.11f)),
             ("Goku", false, new Color(0.96f, 0.76f, 0.6f)),
             ("Spider", false, new Color(0.72f, 0.07f, 0.09f)),
+            ("Realiste", false, new Color(0.87f, 0.68f, 0.56f)),
         };
 
         /// <summary>Change de personnage quand le réglage « Apparence du joueur » change.</summary>

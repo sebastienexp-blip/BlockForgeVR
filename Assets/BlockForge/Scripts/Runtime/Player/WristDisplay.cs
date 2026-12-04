@@ -52,6 +52,8 @@ namespace BlockForge.Player
         Renderer _iconBg;
         Entry _lastEntry;
         float _nextTap, _lastHp = -1f, _lastAr = -1f;
+        bool _flip;
+        Quaternion _baseRot;
 
         public static WristDisplay Attach(PhysicsHand leftHand)
         {
@@ -80,14 +82,13 @@ namespace BlockForge.Player
             scr.SetParent(root.transform, false);
             scr.localPosition = new Vector3(side * 0.0465f, 0f, -0.088f);
             scr.localRotation = Quaternion.LookRotation(new Vector3(-side, 0f, 0f), Vector3.down);
-            w._screen = scr; w._bgGo = scr.gameObject;
+            w._screen = scr; w._bgGo = scr.gameObject; w._baseRot = scr.localRotation;
             UI.VRUI.Quad(scr, "Fond", Vector2.zero, new Vector2(SW, SW), new Color(0.03f, 0.035f, 0.05f), 0f);
             w._glow = UI.VRUI.Quad(scr, "Lueur", Vector2.zero, new Vector2(SW + 0.003f, SW + 0.003f), UI.VRUI.Accent, -0.3f).transform;
             w._glow.gameObject.SetActive(false);
             float top = SW / 2f;
             w._clock = UI.VRUI.Label(scr, "", new Vector2(-SW / 2f + 0.004f, top - 0.0065f), 0.0011f, UI.VRUI.Text);
-            w._kills = UI.VRUI.Label(scr, "", new Vector2(SW / 2f - 0.004f, top - 0.0065f), 0.0009f, UI.VRUI.TextDim);
-            w._kills.anchor = TextAnchor.MiddleRight;
+            w._kills = UI.VRUI.Label(scr, "", new Vector2(SW / 2f - 0.004f, top - 0.0065f), 0.0009f, UI.VRUI.TextDim, TextAnchor.MiddleRight);
             // Objet en main : vignette + nom
             w._iconBg = UI.VRUI.Quad(scr, "Vignette", new Vector2(-SW / 2f + 0.0125f, 0.004f), new Vector2(0.019f, 0.019f), UI.VRUI.Btn, 1f);
             var pv = new GameObject("Preview");
@@ -137,11 +138,14 @@ namespace BlockForge.Player
                 UI.WatchMenu.Toggle();
             }
 
+            // Le texte n'est jamais à l'envers : l'écran pivote d'un demi-tour selon la façon dont on regarde le poignet
+            float upDot = Vector3.Dot(_screen.up, rig.Head.up);
+            if (upDot < -0.25f) { _flip = !_flip; _screen.localRotation = _baseRot * (_flip ? Quaternion.Euler(0, 0, 180f) : Quaternion.identity); }
             var now = System.DateTime.Now;
             string clk = now.Hour.ToString("00") + ":" + now.Minute.ToString("00");
             if (_clock.text != clk) _clock.text = clk;
             var sb = Sandbox.Instance;
-            string kl = "Vaincus " + (sb != null ? sb.Kills : 0) + (Settings.Invincible ? "  ∞" : "");
+            string kl = "K.O. " + (sb != null ? sb.Kills : 0);
             if (_kills.text != kl) _kills.text = kl;
 
             var cur = Inventory.Current;

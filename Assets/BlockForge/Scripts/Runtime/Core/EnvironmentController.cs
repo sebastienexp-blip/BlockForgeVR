@@ -116,6 +116,9 @@ namespace BlockForge
             fog = Color.Lerp(fog, new Color(0.5f, 0.53f, 0.58f) * Mathf.Lerp(0.15f, 1f, day), WeatherSystem.Gray);
             RenderSettings.fogColor = Color.Lerp(fog, DuskFog, dusk * 0.5f * (1f - WeatherSystem.Gray)) + flash * 0.5f;
             float fd = Settings.FogDistance * WeatherSystem.FogFactor;
+            // Manhattan : on doit voir les gratte-ciel de loin
+            bool city = Voxel.VoxelWorld.Instance != null && Voxel.VoxelWorld.Instance.CurrentMap == Voxel.CityBuilder.Map;
+            if (city) fd = Mathf.Max(fd, 650f * Mathf.Max(0.35f, WeatherSystem.FogFactor));
             RenderSettings.fogEndDistance = fd;
             RenderSettings.fogStartDistance = WeatherSystem.FogFactor < 0.5f ? 2f : fd * 0.45f;
             if (space > 0.001f)

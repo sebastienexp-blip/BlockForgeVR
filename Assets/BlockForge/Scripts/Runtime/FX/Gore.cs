@@ -220,6 +220,7 @@ namespace BlockForge
             if (part.childCount > 80) return null;
             I.GetType();
             if (!cut) return Hematoma(part, point, normal, size, Mathf.Clamp01(size / 0.2f));
+            { var sp = SnapToSkin(part, ref point, ref normal); if (sp != null) part = sp; }
             var go = new GameObject("Entaille");
             go.AddComponent<GoreAttach>();
             var fwd = Vector3.ProjectOnPlane(along, normal);
@@ -240,6 +241,7 @@ namespace BlockForge
         {
             if (!Settings.Gore || part == null || part.childCount > 80) return null;
             I.GetType();
+            { var sp = SnapToSkin(part, ref point, ref normal); if (sp != null) part = sp; }
             var go = new GameObject("Plaie");
             go.AddComponent<GoreAttach>();
             go.transform.SetPositionAndRotation(point + normal * 0.0008f, Quaternion.LookRotation(Vector3.ProjectOnPlane(Random.onUnitSphere, normal).normalized, normal));
@@ -258,6 +260,13 @@ namespace BlockForge
         {
             if (part == null || part.childCount > 80) return null;
             InitMats();
+            // Personnage importé : l'hématome est un morceau de sa propre peau (il épouse les formes et suit l'animation)
+            if (NearestSkin(part, point, 0.2f, out var smr, out int vi, out var spos, out var snrm))
+            {
+                var patch = SkinBruise(smr, spos, snrm, vi, size * 0.5f, severity);
+                if (patch != null) return patch;
+            }
+            else SnapToSkin(part, ref point, ref normal);
             // Un hématome au même endroit grossit au lieu d'en ajouter un autre
             foreach (var hm in part.GetComponentsInChildren<HematomaFx>())
                 if ((hm.transform.position - point).sqrMagnitude < size * size * 0.2f) { hm.Add(severity, size); return hm.transform; }
@@ -291,6 +300,159 @@ namespace BlockForge
             mr.sharedMaterial = _bloodMat;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             go.AddComponent<TrickleFx>().Init(Random.Range(0.06f, 0.16f));
+        }
+
+        // ───────────────────────── Collage sur la peau visible ─────────────────────────
+        static readonly Dictionary<SkinnedMeshRenderer, (int frame, Vector3[] pos, Vector3[] nrm)> SkinCache = new Dictionary<SkinnedMeshRenderer, (int, Vector3[], Vector3[])>();
+        static readonly Dictionary<Mesh, int[]> TriCache = new Dictionary<Mesh, int[]>();
+
+        static void SkinData(SkinnedMeshRenderer smr, out Vector3[] pos, out Vector3[] nrm)
+        {
+            if (SkinCache.TryGetValue(smr, out var c) && c.frame == Time.frameCount) { pos = c.pos; nrm = c.nrm; return; }
+            ModelRig.SkinWorld(smr, out pos, out nrm);
+            if (SkinCache.Count > 40) SkinCache.Clear();
+            SkinCache[smr] = (Time.frameCount, pos, nrm);
+        }
+
+        /// <summary>Sommet de peau le plus proche du point touché (personnages importés, non figés).</summary>
+        static bool NearestSkin(Transform part, Vector3 point, float maxDist, out SkinnedMeshRenderer best, out int vi, out Vector3[] pos, out Vector3[] nrm)
+        {
+            best = null; vi = -1; pos = null; nrm = null;
+            var rp = part != null ? part.GetComponentInParent<RagdollPart>() : null;
+            var rig = rp != null ? ModelRig.Of(rp.Owner) : null;
+            if (rig == null || rig.Frozen || rig.Skins == null) return false;
+            float bd = maxDist * maxDist;
+            foreach (var smr in rig.Skins)
+            {
+                if (smr == null || !smr.enabled || smr.sharedMesh == null || !smr.sharedMesh.isReadable) continue;
+                if (!smr.bounds.Contains(point) && smr.bounds.SqrDistance(point) > bd) continue;
+                SkinData(smr, out var p, out var n);
+                for (int i = 0; i < p.Length; i++)
+                {
+                    float d = (p[i] - point).sqrMagnitude;
+                    if (d < bd) { bd = d; best = smr; vi = i; pos = p; nrm = n; }
+                }
+            }
+            return best != null;
+        }
+
+        /// <summary>
+        /// Recale un point d'impact sur la surface réellement affichée : peau d'un modèle (et renvoie l'os qui la porte,
+        /// pour que la plaie suive l'animation) ou cube visible d'un personnage en blocs.
+        /// </summary>
+        public static Transform SnapToSkin(Transform part, ref Vector3 point, ref Vector3 normal)
+        {
+            if (part == null) return null;
+            if (NearestSkin(part, point, 0.2f, out var smr, out int vi, out var pos, out var nrm))
+            {
+                point = pos[vi]; normal = nrm[vi];
+                var bw = smr.sharedMesh.boneWeights;
+                var bones = smr.bones;
+                if (vi < bw.Length && bones != null)
+                {
+                    var w = bw[vi];
+                    int bi = w.boneIndex0; float bwt = w.weight0;
+                    if (w.weight1 > bwt) { bi = w.boneIndex1; bwt = w.weight1; }
+                    if (w.weight2 > bwt) { bi = w.boneIndex2; bwt = w.weight2; }
+                    if (w.weight3 > bwt) { bi = w.boneIndex3; }
+                    if (bi >= 0 && bi < bones.Length && bones[bi] != null) return bones[bi];
+                }
+                return smr.transform;
+            }
+            // Personnage en cubes : projection sur la face du cube visible la plus proche
+            float best = 0.12f * 0.12f; Vector3 bp = point, bn = normal; bool found = false;
+            foreach (var mf in part.GetComponentsInChildren<MeshFilter>())
+            {
+                if (mf.sharedMesh == null || !mf.sharedMesh.name.Contains("Cube") || mf.GetComponentInParent<GoreAttach>() != null) continue;
+                var r = mf.GetComponent<Renderer>(); if (r == null || !r.enabled) continue;
+                var t = mf.transform;
+                var l = t.InverseTransformPoint(point);
+                var c = new Vector3(Mathf.Clamp(l.x, -0.5f, 0.5f), Mathf.Clamp(l.y, -0.5f, 0.5f), Mathf.Clamp(l.z, -0.5f, 0.5f));
+                Vector3 ln;
+                if (c == l)
+                {
+                    // À l'intérieur : vers la face la plus proche (en distance réelle, selon l'échelle du cube)
+                    var sc = t.lossyScale;
+                    float dx = (0.5f - Mathf.Abs(l.x)) * Mathf.Abs(sc.x), dy = (0.5f - Mathf.Abs(l.y)) * Mathf.Abs(sc.y), dz = (0.5f - Mathf.Abs(l.z)) * Mathf.Abs(sc.z);
+                    if (dx <= dy && dx <= dz) { c.x = Mathf.Sign(l.x) * 0.5f; ln = new Vector3(Mathf.Sign(l.x), 0, 0); }
+                    else if (dy <= dz) { c.y = Mathf.Sign(l.y) * 0.5f; ln = new Vector3(0, Mathf.Sign(l.y), 0); }
+                    else { c.z = Mathf.Sign(l.z) * 0.5f; ln = new Vector3(0, 0, Mathf.Sign(l.z)); }
+                }
+                else
+                {
+                    var o = l - c;
+                    ln = Mathf.Abs(o.x) >= Mathf.Abs(o.y) && Mathf.Abs(o.x) >= Mathf.Abs(o.z) ? new Vector3(Mathf.Sign(o.x), 0, 0)
+                       : Mathf.Abs(o.y) >= Mathf.Abs(o.z) ? new Vector3(0, Mathf.Sign(o.y), 0) : new Vector3(0, 0, Mathf.Sign(o.z));
+                }
+                var wp = t.TransformPoint(c);
+                float d = (wp - point).sqrMagnitude;
+                if (d < best) { best = d; bp = wp; bn = t.TransformDirection(ln).normalized; found = true; }
+            }
+            if (found) { point = bp; normal = bn; }
+            return null;
+        }
+
+        /// <summary>Hématome taillé dans la peau même du personnage : mêmes os, mêmes poids, légèrement en relief.</summary>
+        static Transform SkinBruise(SkinnedMeshRenderer smr, Vector3[] pos, Vector3[] nrm, int center, float radius, float sev)
+        {
+            var mesh = smr.sharedMesh;
+            // Un hématome tout proche grossit au lieu d'en ajouter un autre
+            foreach (var old in smr.GetComponentsInChildren<HematomaFx>())
+                if (old.SkinCenter >= 0 && old.SkinCenter < pos.Length && (pos[old.SkinCenter] - pos[center]).sqrMagnitude < radius * radius * 0.5f) { old.Add(sev, radius * 2f); return old.transform; }
+            if (smr.transform.childCount > 40) return null;
+            if (!TriCache.TryGetValue(mesh, out var tris) || tris == null) { tris = mesh.triangles; TriCache[mesh] = tris; }
+            var c = pos[center]; var nc = nrm[center];
+            var seed = Random.Range(0f, 6f);
+            var right = Vector3.Cross(nc, Mathf.Abs(nc.y) < 0.9f ? Vector3.up : Vector3.right).normalized; var up = Vector3.Cross(right, nc);
+            int nv = pos.Length;
+            var tval = new float[nv];
+            for (int i = 0; i < nv; i++)
+            {
+                var d = pos[i] - c;
+                float dist = d.magnitude;
+                if (dist > radius * 1.35f || Vector3.Dot(nrm[i], nc) < 0.15f) { tval[i] = -1f; continue; }
+                float a = Mathf.Atan2(Vector3.Dot(d, up), Vector3.Dot(d, right));
+                float rr = radius * (1f + 0.22f * Mathf.Sin(a * 2f + seed) + 0.12f * Mathf.Sin(a * 5f + seed * 2f));
+                tval[i] = dist < rr ? dist / rr : -1f;
+            }
+            var map = new Dictionary<int, int>();
+            var outer = new List<int>(); var core = new List<int>();
+            for (int k = 0; k + 2 < tris.Length; k += 3)
+            {
+                int a = tris[k], b = tris[k + 1], cc = tris[k + 2];
+                if (tval[a] < 0f || tval[b] < 0f || tval[cc] < 0f) continue;
+                var l = Mathf.Max(tval[a], Mathf.Max(tval[b], tval[cc])) < 0.5f ? core : outer;
+                foreach (var v in new[] { a, b, cc }) { if (!map.TryGetValue(v, out int ni)) { ni = map.Count; map[v] = ni; } l.Add(map[v]); }
+            }
+            if (map.Count < 3) return null;
+            var bv = mesh.vertices; var bnm = mesh.normals; var bw = mesh.boneWeights;
+            bool hasN = bnm != null && bnm.Length == bv.Length;
+            // Échelle du maillage (repère de liaison) par rapport au monde
+            float k2w = smr.bounds.size.magnitude / Mathf.Max(1e-4f, mesh.bounds.size.magnitude);
+            var verts = new Vector3[map.Count]; var norms = new Vector3[map.Count]; var wts = new BoneWeight[map.Count];
+            foreach (var kv in map)
+            {
+                float t = tval[kv.Key];
+                float lift = (0.0012f + 0.005f * sev * (1f - t * t)) / Mathf.Max(1e-4f, k2w);
+                var n = hasN ? bnm[kv.Key].normalized : Vector3.up;
+                verts[kv.Value] = bv[kv.Key] + n * lift; norms[kv.Value] = n;
+                wts[kv.Value] = kv.Key < bw.Length ? bw[kv.Key] : new BoneWeight { weight0 = 1f };
+            }
+            var m = new Mesh { name = "Hematome (peau)", subMeshCount = 2 };
+            m.vertices = verts; m.normals = norms; m.boneWeights = wts; m.bindposes = mesh.bindposes;
+            m.SetTriangles(outer, 0); m.SetTriangles(core, 1);
+            m.RecalculateBounds();
+            var go = new GameObject("Hematome");
+            go.AddComponent<GoreAttach>();
+            go.layer = smr.gameObject.layer;
+            go.transform.SetParent(smr.transform, false);
+            var sk = go.AddComponent<SkinnedMeshRenderer>();
+            sk.bones = smr.bones; sk.rootBone = smr.rootBone; sk.sharedMesh = m; sk.updateWhenOffscreen = true;
+            sk.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var h = go.AddComponent<HematomaFx>();
+            h.SkinCenter = center;
+            h.Init(radius * 2f, sev, _bruiseMats);
+            return go.transform;
         }
 
         static void SetWorldScale(Transform t, Vector3 world)
@@ -818,10 +980,12 @@ namespace BlockForge
     {
         float _t, _size, _sev, _swell;
         Material[] _mats;
-        MeshRenderer _r;
+        Renderer _r;
         int _stage = -1;
+        /// <summary>Hématome taillé dans la peau d'un modèle : index du sommet central (-1 sinon). Pas de mise à l'échelle.</summary>
+        public int SkinCenter = -1;
 
-        public void Init(float size, float severity, Material[] mats) { _size = size; _sev = severity; _mats = mats; _r = GetComponent<MeshRenderer>(); Apply(); }
+        public void Init(float size, float severity, Material[] mats) { _size = size; _sev = severity; _mats = mats; _r = GetComponent<Renderer>(); Apply(); }
         public void Add(float severity, float size) { _sev = Mathf.Clamp01(_sev + severity * 0.6f); _size = Mathf.Max(_size, size) * 1.08f; _t = Mathf.Min(_t, 2f); }
 
         void Update()
@@ -833,6 +997,12 @@ namespace BlockForge
         void Apply()
         {
             _swell = Mathf.Clamp01(_t / 4f);
+            if (SkinCenter >= 0)
+            {
+                int st = _t < 6f ? 0 : _t < 20f ? 1 : 2;
+                if (st != _stage && _r != null) { _stage = st; _r.sharedMaterials = new[] { _mats[st * 2], _mats[st * 2 + 1] }; }
+                return;
+            }
             float d = _size * (0.55f + 0.3f * _swell);
             float h = _size * (0.02f + 0.055f * _sev) * Mathf.SmoothStep(0f, 1f, _swell);
             var p = transform.parent != null ? transform.parent.lossyScale : Vector3.one;
