@@ -596,14 +596,17 @@ namespace BlockForge.Voxel
                 void Try(int xx, int yy, int zz) { if (!Alive(b, xx, yy, zz)) return; int j = (yy * b.Nz + zz) * b.Nx + xx; if (ok[j]) return; ok[j] = true; q.Enqueue(j); }
                 Try(x + 1, y, z); Try(x - 1, y, z); Try(x, y + 1, z); Try(x, y - 1, z); Try(x, y, z + 1); Try(x, y, z - 1);
             }
-            // Cellules suspendues : on les regroupe par 2 × 2 × 2 en blocs qui tombent
+            // Cellules suspendues : elles tombent en blocs (un étage chacun si peu nombreux, regroupés sinon)
+            int loose = 0;
+            for (int i = 0; i < n; i++) if (b.Cells[i] && !ok[i]) loose++;
+            int g = loose <= 55 ? 1 : loose <= 420 ? 2 : 3;
             int fallen = 0;
-            for (int x = 0; x < b.Nx; x += 2)
-                for (int y = 0; y < b.Ny; y += 2)
-                    for (int z = 0; z < b.Nz; z += 2)
+            for (int x = 0; x < b.Nx; x += g)
+                for (int y = 0; y < b.Ny; y += g)
+                    for (int z = 0; z < b.Nz; z += g)
                     {
                         int cnt = 0;
-                        for (int dx = 0; dx < 2; dx++) for (int dy = 0; dy < 2; dy++) for (int dz = 0; dz < 2; dz++)
+                        for (int dx = 0; dx < g; dx++) for (int dy = 0; dy < g; dy++) for (int dz = 0; dz < g; dz++)
                         {
                             int xx = x + dx, yy = y + dy, zz = z + dz;
                             if (!Alive(b, xx, yy, zz)) continue;
@@ -613,8 +616,9 @@ namespace BlockForge.Voxel
                         }
                         if (cnt == 0) continue;
                         fallen += cnt;
-                        var c = b.Origin + Vector3.Scale(new Vector3(x + 1f, y + 1f, z + 1f), b.Cs);
-                        Chunk(c, b.Wall, Vector3.Scale(b.Cs, new Vector3(Mathf.Min(2, b.Nx - x), Mathf.Min(2, b.Ny - y), Mathf.Min(2, b.Nz - z))) * 0.92f, Random.insideUnitSphere * 1.5f, true);
+                        var ext = new Vector3(Mathf.Min(g, b.Nx - x), Mathf.Min(g, b.Ny - y), Mathf.Min(g, b.Nz - z));
+                        var c = b.Origin + Vector3.Scale(new Vector3(x, y, z) + ext * 0.5f, b.Cs);
+                        Chunk(c, b.Wall, Vector3.Scale(b.Cs, ext) * 0.9f, Random.insideUnitSphere * 1.5f, true);
                     }
             if (fallen > 0)
             {
@@ -727,7 +731,7 @@ namespace BlockForge.Voxel
         void Chunk(Vector3 c, Material m, Vector3 size, Vector3 vel, bool heavy = false)
         {
             if (m == null) return;
-            if (_debrisThisFrame > (heavy ? 60 : 30)) return;
+            if (_debrisThisFrame > (heavy ? 90 : 30)) return;
             if (Debris.Count > 160) { var o = Debris[0]; Debris.RemoveAt(0); if (o != null) Destroy(o); }
             _debrisThisFrame++;
             var g = GameObject.CreatePrimitive(PrimitiveType.Cube);
