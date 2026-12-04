@@ -23,7 +23,7 @@ namespace BlockForge.UI
         const float Tile = 0.1f, Gap = 0.008f;
         static readonly string[] Tabs = { "Main", "Objets", "Blocs", "Créatures", "Joueur" };
         static readonly string[] ItemSubs = { "Tous", "Réalistes", "Cubiques", "Armes à feu", "Nourriture" };
-        static readonly string[] CreatureSubs = { "Personnages", "Extras", "Monstres", "Animaux" };
+        static readonly string[] CreatureSubs = { "Réalistes", "Personnages", "Extras", "Monstres", "Animaux" };
 
         static readonly Color Frame = new Color(0.035f, 0.04f, 0.055f);
         static readonly Color Face = new Color(0.075f, 0.085f, 0.11f);
@@ -198,18 +198,34 @@ namespace BlockForge.UI
                 VRUI.Label(_root, subs[_sub] + "   (" + (_sub + 1) + "/" + subs.Length + ")", new Vector2(0, S / 2f - 0.082f), 0.0032f, VRUI.Text, TextAnchor.MiddleCenter);
                 VRUI.Button(_root, ">", new Vector2(S / 2f - 0.035f, S / 2f - 0.082f), new Vector2(0.05f, 0.03f), () => { _sub = (_sub + 1) % subs.Length; _page = 0; Rebuild(); }, TabOff, 0.004f);
             }
-            int pages = Mathf.Max(1, Mathf.CeilToInt(entries.Count / (float)Per));
+            int per = _tab == 3 ? Cols * 2 : Per;
+            int pages = Mathf.Max(1, Mathf.CeilToInt(entries.Count / (float)per));
             _page = Mathf.Clamp(_page, 0, pages - 1);
             var cur = Inventory.Current;
-            for (int k = 0; k < Per; k++)
+            if (_tab == 3) LoadoutRow();
+            for (int k = 0; k < per; k++)
             {
-                int li = _page * Per + k;
+                int li = _page * per + k;
                 if (li >= entries.Count) break;
                 var e = entries[li];
                 bool sel = cur.Type == e.Type && cur.Index == e.Index;
                 MakeTile(TilePos(k), new Vector2(Tile, Tile), e, sel, () => { Inventory.Put(e); Sfx.Play2D("ui/equip", 0.35f); Rebuild(); }, null);
             }
             Footer(entries, pages, entries.Count);
+        }
+
+        /// <summary>Réglages des PNJ posés ensuite (personnages importés) : tenue, arme, camp. Toucher = valeur suivante.</summary>
+        void LoadoutRow()
+        {
+            float y = -S / 2f + 0.098f;
+            float w = (S - 0.02f - Gap * 2) / 3f;
+            VRUI.Label(_root, "Prochains PNJ réalistes / importés :", new Vector2(-S / 2f + 0.012f, y + 0.038f), 0.0022f, VRUI.TextDim);
+            VRUI.Button(_root, "Tenue\n" + Player.NpcLoadout.OutfitName, new Vector2(-S / 2f + 0.01f + w / 2f, y), new Vector2(w, 0.05f),
+                () => { Player.NpcLoadout.Outfit = Player.NpcLoadout.Outfit + 1 >= Player.Outfits.All.Length ? -1 : Player.NpcLoadout.Outfit + 1; Rebuild(); }, new Color(0.25f, 0.3f, 0.45f), 0.0026f);
+            VRUI.Button(_root, "Arme\n" + Player.NpcLoadout.Weapons[Player.NpcLoadout.Weapon].name, new Vector2(0, y), new Vector2(w, 0.05f),
+                () => { Player.NpcLoadout.Weapon = (Player.NpcLoadout.Weapon + 1) % Player.NpcLoadout.Weapons.Length; Rebuild(); }, new Color(0.45f, 0.25f, 0.22f), 0.0026f);
+            VRUI.Button(_root, "Camp\n" + Player.NpcLoadout.CampNames[Player.NpcLoadout.Camp], new Vector2(S / 2f - 0.01f - w / 2f, y), new Vector2(w, 0.05f),
+                () => { Player.NpcLoadout.Camp = (Player.NpcLoadout.Camp + 1) % Player.NpcLoadout.CampNames.Length; Rebuild(); }, new Color(0.22f, 0.4f, 0.28f), 0.0026f);
         }
 
         /// <summary>Barre du bas : pages, case active, bouton « Créer ».</summary>
@@ -336,10 +352,11 @@ namespace BlockForge.UI
             int n = CharacterSpec.All.Count;
             switch (_sub)
             {
-                case 0: for (int i = 0; i < n; i++) l.Add(new Entry(EntryType.Character, i)); break;
-                case 1: for (int i = 0; i < CharacterSpec.Extras.Count; i++) l.Add(new Entry(EntryType.Character, CharacterSpec.ExtraBase + i)); break;
-                case 2: for (int i = 0; i < Inventory.EnemyKinds.Length; i++) l.Add(new Entry(EntryType.Character, n + i)); break;
-                case 3: for (int i = 0; i < Species.All.Count; i++) l.Add(new Entry(EntryType.Animal, i)); break;
+                case 0: for (int i = 0; i < CharacterSpec.Extras.Count; i++) if (CharacterSpec.Extras[i].Real) l.Add(new Entry(EntryType.Character, CharacterSpec.ExtraBase + i)); break;
+                case 1: for (int i = 0; i < n; i++) l.Add(new Entry(EntryType.Character, i)); break;
+                case 2: for (int i = 0; i < CharacterSpec.Extras.Count; i++) if (!CharacterSpec.Extras[i].Real) l.Add(new Entry(EntryType.Character, CharacterSpec.ExtraBase + i)); break;
+                case 3: for (int i = 0; i < Inventory.EnemyKinds.Length; i++) l.Add(new Entry(EntryType.Character, n + i)); break;
+                case 4: for (int i = 0; i < Species.All.Count; i++) l.Add(new Entry(EntryType.Animal, i)); break;
             }
             return l;
         }

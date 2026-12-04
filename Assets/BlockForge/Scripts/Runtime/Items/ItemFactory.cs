@@ -22,6 +22,32 @@ namespace BlockForge.Items
         /// <summary>Vrai pendant la fabrication d'un aperçu de menu (l'objet n'est pas compté dans la scène).</summary>
         public static bool Previewing;
 
+        /// <summary>Apparence seule d'un objet (sans physique), poignée à l'origine — pour les armes tenues par les PNJ.</summary>
+        public static GameObject Visual(ItemKind kind, int layer, out GunSpec gun)
+        {
+            GameObject go;
+            Previewing = true;
+            try { go = Spawn(kind, new Vector3(0, -500f, 0), Quaternion.identity); }
+            finally { Previewing = false; }
+            var g = go.GetComponent<Gun>();
+            gun = g != null ? g.Spec : null;
+            Strip(go);
+            foreach (var t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer;
+            return go;
+        }
+
+        static void Strip(GameObject go)
+        {
+            foreach (var mb in go.GetComponentsInChildren<MonoBehaviour>(true)) if (mb != null) Object.DestroyImmediate(mb);
+            foreach (var j in go.GetComponentsInChildren<Joint>(true)) Object.DestroyImmediate(j);
+            foreach (var c in go.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+            foreach (var rb in go.GetComponentsInChildren<Rigidbody>(true)) Object.DestroyImmediate(rb);
+            foreach (var l in go.GetComponentsInChildren<Light>(true)) Object.DestroyImmediate(l);
+            foreach (var a in go.GetComponentsInChildren<AudioSource>(true)) Object.DestroyImmediate(a);
+            foreach (var ps in go.GetComponentsInChildren<ParticleSystem>(true)) Object.DestroyImmediate(ps.gameObject);
+            foreach (var lr in go.GetComponentsInChildren<LineRenderer>(true)) lr.enabled = false;
+        }
+
         /// <summary>Miniature immobile d'un objet (pour les menus) : uniquement l'apparence, centrée et mise à l'échelle.</summary>
         public static GameObject Preview(ItemKind kind, Transform parent, float size, int layer)
         {
@@ -165,18 +191,20 @@ namespace BlockForge.Items
                     g.SetShaft(-0.1f, 0.42f);
                     d = Dealer(root, 8.5f, 1.6f, true, ToolKind.Axe);
                     d.Sharp.Add(head.GetComponent<Collider>());
+                    var impA = root.AddComponent<Impaler>(); impA.AddEdge(head.GetComponent<Collider>(), Vector3.down, 0.14f, true); impA.MinSpeed = 2.4f;
                     break;
                 }
                 case ItemKind.Pickaxe:
                 {
                     Part(root, new Vector3(0, 0, 0.25f), new Vector3(0.04f, 0.04f, 0.75f), Wood);
                     Part(root, new Vector3(0, 0, 0.6f), new Vector3(0.05f, 0.5f, 0.05f), Diamond, 0.7f, 0.3f);
-                    Part(root, new Vector3(0, 0.27f, 0.58f), new Vector3(0.04f, 0.06f, 0.06f), Diamond, 0.7f, 0.3f);
-                    Part(root, new Vector3(0, -0.27f, 0.58f), new Vector3(0.04f, 0.06f, 0.06f), Diamond, 0.7f, 0.3f);
+                    var pkU = Part(root, new Vector3(0, 0.27f, 0.58f), new Vector3(0.04f, 0.06f, 0.06f), Diamond, 0.7f, 0.3f);
+                    var pkD = Part(root, new Vector3(0, -0.27f, 0.58f), new Vector3(0.04f, 0.06f, 0.06f), Diamond, 0.7f, 0.3f);
                     rb.mass = 1.15f;
                     g.SetGrip(Vector3.zero, Vector3.zero);
                     g.SetShaft(-0.1f, 0.45f);
                     d = Dealer(root, 6f, 1.7f, true, ToolKind.Pickaxe);
+                    var impP = root.AddComponent<Impaler>(); impP.AddEdge(pkU.GetComponent<Collider>(), Vector3.up, 0.12f, false); impP.AddEdge(pkD.GetComponent<Collider>(), Vector3.down, 0.12f, false); impP.MinSpeed = 2.4f;
                     break;
                 }
                 case ItemKind.Shovel:
@@ -323,6 +351,8 @@ namespace BlockForge.Items
                     g.SetShaft(-0.14f, 0.08f);
                     d = Dealer(root, 10.5f, 1f, true, ToolKind.None);
                     d.Sharp.Add(b1.GetComponent<Collider>()); d.Sharp.Add(b2.GetComponent<Collider>()); d.Sharp.Add(b3.GetComponent<Collider>());
+                    var impK = root.AddComponent<Impaler>(); impK.Blade = b3.GetComponent<Collider>(); impK.Length = 0.75f; impK.MinSpeed = 2f;
+                    impK.AddEdge(b2.GetComponent<Collider>(), Vector3.forward, 0.6f, false);
                     break;
                 }
                 case ItemKind.BattleAxe:
@@ -336,6 +366,7 @@ namespace BlockForge.Items
                     g.SetShaft(-0.12f, 0.5f);
                     d = Dealer(root, 11.5f, 1.8f, true, ToolKind.Axe);
                     d.Sharp.Add(h1.GetComponent<Collider>()); d.Sharp.Add(h2.GetComponent<Collider>());
+                    var impB = root.AddComponent<Impaler>(); impB.AddEdge(h1.GetComponent<Collider>(), Vector3.down, 0.16f, true); impB.AddEdge(h2.GetComponent<Collider>(), Vector3.up, 0.16f, true); impB.MinSpeed = 2.4f;
                     break;
                 }
                 case ItemKind.Mace:
@@ -366,6 +397,7 @@ namespace BlockForge.Items
                     d = Dealer(root, 12f, 1f, true, ToolKind.Axe);
                     d.Sharp.Add(blade.GetComponent<Collider>()); d.Sharp.Add(tip.GetComponent<Collider>());
                     var imp = root.AddComponent<Impaler>(); imp.Blade = tip.GetComponent<Collider>(); imp.Length = 0.6f; imp.MinSpeed = 2f;
+                    imp.AddEdge(blade.GetComponent<Collider>(), Vector3.down, 0.16f, true);
                     break;
                 }
                 case ItemKind.Scythe:
@@ -381,6 +413,7 @@ namespace BlockForge.Items
                     d = Dealer(root, 11f, 0.8f, true, ToolKind.None);
                     d.BladeAxis = Vector3.down; // la lame part sur le côté du manche
                     d.Sharp.Add(b1.GetComponent<Collider>()); d.Sharp.Add(b2.GetComponent<Collider>());
+                    var impS = root.AddComponent<Impaler>(); impS.AddEdge(b2.GetComponent<Collider>(), Vector3.down, 0.3f, false); impS.AddEdge(b1.GetComponent<Collider>(), Vector3.back, 0.08f, true); impS.MinSpeed = 2.2f;
                     break;
                 }
                 case ItemKind.Shield:

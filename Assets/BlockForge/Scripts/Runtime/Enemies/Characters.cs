@@ -38,6 +38,17 @@ namespace BlockForge.Enemies
         public string[] Keep;
         /// <summary>Personnage jouable (Resources/Avatars) : avec le caleçon du modèle.</summary>
         public bool Shorts;
+        /// <summary>Personnage réaliste à tenues (Resources/Avatars/Real_*) : tenue choisie (indice dans Outfits.All, -1 = au hasard).</summary>
+        public bool Real, Female;
+        public int Outfit = -1;
+        public Color? OutfitTint;
+        public Color HairColor = new Color(0.2f, 0.13f, 0.08f);
+        /// <summary>Arme réelle tenue en main (personnages importés) ; Count = aucune.</summary>
+        public Items.ItemKind Held = Items.ItemKind.Count;
+        public bool Gunner { get { var b = Items.ItemFactory.BaseOf(Held); return b >= Items.ItemKind.Pistol && b <= Items.ItemKind.Sniper; } }
+        public bool Armed => Held != Items.ItemKind.Count || Weapon != NpcWeapon.None;
+
+        public CharacterSpec Clone() => (CharacterSpec)MemberwiseClone();
 
         /// <summary>Indice des « PNJ extra » dans l'inventaire (ils n'apparaissent que si le joueur les pose).</summary>
         public const int ExtraBase = 1000;
@@ -60,6 +71,22 @@ namespace BlockForge.Enemies
                                 Phrases = new[] { "Salut !", "Tu construis quoi ?", "Il fait beau aujourd'hui.", "Fais attention aux zombies.", "J'adore cet endroit." } },
             new CharacterSpec { Name = "Homme réaliste", Model = "@Realiste", Faction = Faction.Villager, Health = 110f, Speed = 1.4f,
                                 Phrases = new[] { "Salut !", "Ça va ?", "Belle journée.", "Tu construis quoi ?", "Fais gaffe aux zombies." } },
+                    new CharacterSpec { Name = "Lucas (homme)", Model = "@Real_H1", Real = true, Female = false, Skin = new Color(0.87f, 0.68f, 0.56f), HairColor = new Color(0.24f, 0.15f, 0.09f),
+                                Faction = Faction.Villager, Health = 115f, Speed = 1.45f, Damage = 16f, Phrases = new[] { "Salut !", "Ça va ?", "Belle journée.", "Tu as besoin d'aide ?", "On fait équipe ?" } },
+            new CharacterSpec { Name = "Malik (homme)", Model = "@Real_H2", Real = true, Female = false, Skin = new Color(0.42f, 0.27f, 0.18f), HairColor = new Color(0.07f, 0.06f, 0.05f),
+                                Faction = Faction.Villager, Health = 115f, Speed = 1.45f, Damage = 16f, Phrases = new[] { "Salut !", "Ça va ?", "Belle journée.", "Tu as besoin d'aide ?", "On fait équipe ?" } },
+            new CharacterSpec { Name = "Kenji (homme)", Model = "@Real_H3", Real = true, Female = false, Skin = new Color(0.88f, 0.72f, 0.56f), HairColor = new Color(0.05f, 0.04f, 0.04f),
+                                Faction = Faction.Villager, Health = 115f, Speed = 1.45f, Damage = 16f, Phrases = new[] { "Salut !", "Ça va ?", "Belle journée.", "Tu as besoin d'aide ?", "On fait équipe ?" } },
+            new CharacterSpec { Name = "Bernard (homme)", Model = "@Real_H4", Real = true, Female = false, Skin = new Color(0.84f, 0.66f, 0.56f), HairColor = new Color(0.68f, 0.68f, 0.66f),
+                                Faction = Faction.Villager, Health = 115f, Speed = 1.45f, Damage = 16f, Phrases = new[] { "Salut !", "Ça va ?", "Belle journée.", "Tu as besoin d'aide ?", "On fait équipe ?" } },
+            new CharacterSpec { Name = "Emma (femme)", Model = "@Real_F1", Real = true, Female = true, Skin = new Color(0.92f, 0.75f, 0.64f), HairColor = new Color(0.58f, 0.36f, 0.16f),
+                                Faction = Faction.Villager, Health = 100f, Speed = 1.45f, Damage = 16f, Phrases = new[] { "Salut !", "Ça va ?", "Belle journée.", "Tu as besoin d'aide ?", "On fait équipe ?" } },
+            new CharacterSpec { Name = "Aïcha (femme)", Model = "@Real_F2", Real = true, Female = true, Skin = new Color(0.46f, 0.3f, 0.21f), HairColor = new Color(0.08f, 0.06f, 0.05f),
+                                Faction = Faction.Villager, Health = 100f, Speed = 1.45f, Damage = 16f, Phrases = new[] { "Salut !", "Ça va ?", "Belle journée.", "Tu as besoin d'aide ?", "On fait équipe ?" } },
+            new CharacterSpec { Name = "Mei (femme)", Model = "@Real_F3", Real = true, Female = true, Skin = new Color(0.9f, 0.76f, 0.6f), HairColor = new Color(0.06f, 0.05f, 0.05f),
+                                Faction = Faction.Villager, Health = 100f, Speed = 1.45f, Damage = 16f, Phrases = new[] { "Salut !", "Ça va ?", "Belle journée.", "Tu as besoin d'aide ?", "On fait équipe ?" } },
+            new CharacterSpec { Name = "Sylvie (femme)", Model = "@Real_F4", Real = true, Female = true, Skin = new Color(0.86f, 0.7f, 0.6f), HairColor = new Color(0.45f, 0.3f, 0.2f),
+                                Faction = Faction.Villager, Health = 100f, Speed = 1.45f, Damage = 16f, Phrases = new[] { "Salut !", "Ça va ?", "Belle journée.", "Tu as besoin d'aide ?", "On fait équipe ?" } },
         };
 
         static Color C(float r, float g, float b) => new Color(r, g, b);
@@ -92,7 +119,7 @@ namespace BlockForge.Enemies
 
         public static CharacterSpec Find(string name) => All.Find(c => c.Name == name);
         public string RandomPhrase() => Phrases != null && Phrases.Length > 0 && Random.value < 0.7f ? Phrases[Random.Range(0, Phrases.Length)] : VillagerLines[Random.Range(0, VillagerLines.Length)];
-        public bool Ranged => Weapon == NpcWeapon.Bow;
+        public bool Ranged => Weapon == NpcWeapon.Bow || Gunner;
         public bool Mage => Weapon == NpcWeapon.Staff && Faction == Faction.Monster;
     }
 
@@ -106,6 +133,124 @@ namespace BlockForge.Enemies
 
         Vector3 _home, _wander;
         float _nextWander, _nextShot, _nextTalk, _bubbleUntil;
+
+        // ───────────────────────── Arme réelle tenue en main (personnages importés) ─────────────────────────
+        GameObject _heldVis;
+        Items.ItemKind _heldKind = Items.ItemKind.Count;
+        Items.GunSpec _gun;
+        int _burst;
+
+        /// <summary>Met une vraie arme dans la main droite du PNJ (épée, hache, pistolet, fusil…).</summary>
+        public void EquipHeld(Items.ItemKind kind)
+        {
+            if (_lArmR == null || _lArmR.Col == null || kind == Items.ItemKind.Count) return;
+            if (_heldVis != null) Destroy(_heldVis);
+            var go = Items.ItemFactory.Visual(kind, Layers.Enemy, out _gun);
+            _heldKind = kind;
+            var b = _lArmR.Col.bounds;
+            var hand = new Vector3(b.center.x, b.min.y - 0.055f * _scale, b.center.z);
+            var fwd = Quaternion.Euler(0, RootYaw, 0) * Vector3.forward;
+            go.transform.position = hand;
+            // Arme blanche tenue prête (pointe vers l'avant et le haut), arme à feu canon vers l'avant
+            go.transform.rotation = _gun != null ? Quaternion.LookRotation(fwd, Vector3.up) : Quaternion.LookRotation((fwd + Vector3.up * 0.7f).normalized, -fwd + Vector3.up * 0.3f);
+            go.transform.localScale *= _scale;
+            go.transform.SetParent(_lArmR.transform, true);
+            _heldVis = go;
+        }
+
+        /// <summary>À la mort : l'arme tombe au sol (vraie arme, ramassable).</summary>
+        void DropHeld()
+        {
+            if (_heldVis == null) return;
+            var t = _heldVis.transform;
+            var item = Items.ItemFactory.Spawn(_heldKind, t.position, t.rotation);
+            var rb = item.GetComponent<Rigidbody>();
+            if (rb != null && _lArmR != null && _lArmR.Body != null) rb.linearVelocity = _lArmR.Body.linearVelocity;
+            Destroy(_heldVis); _heldVis = null; _heldKind = Items.ItemKind.Count;
+        }
+
+        Vector3 MuzzlePos => _heldVis != null && _gun != null ? _heldVis.transform.TransformPoint(_gun.Muzzle) : _chest.transform.position + _chest.transform.forward * 0.5f;
+
+        static readonly List<LineRenderer> Tracers = new List<LineRenderer>();
+
+        /// <summary>Tir d'un PNJ armé d'une arme à feu : balles instantanées, précision selon la distance, traçantes et éclair.</summary>
+        void GunAttack(VRRig rig, Vector3 target, float dist)
+        {
+            var gs = _gun;
+            if (Time.time < _nextShot || dist > Mathf.Min(gs.Range, 45f) || dist < 0.8f) return;
+            var from = MuzzlePos;
+            if (Physics.Linecast(from, target, Layers.WorldMask, QueryTriggerInteraction.Ignore)) return; // pas de vue
+            // Rafales pour les armes automatiques, un coup à la fois sinon
+            if (gs.Auto) { _burst++; _nextShot = Time.time + (_burst % 5 == 0 ? Random.Range(0.9f, 1.6f) : gs.Interval * 1.6f); }
+            else _nextShot = Time.time + Mathf.Max(gs.Interval * 2.5f, 0.45f) + Random.Range(0.1f, 0.7f);
+            Sfx.Play(gs.Shot, from, 0.95f, Random.Range(0.95f, 1.05f));
+            FX.Hit(from, new Color(1f, 0.8f, 0.4f), 5);
+            bool atPlayer = _targetChar == null && _targetAnimal == null && rig != null;
+            float accuracy = 1.2f + dist * 0.12f + (gs.Pellets > 1 ? 0f : gs.Spread * 0.5f);
+            for (int p = 0; p < Mathf.Max(1, gs.Pellets); p++)
+            {
+                var aim = target - from;
+                var dir = Quaternion.Euler(Random.Range(-accuracy, accuracy) + (gs.Pellets > 1 ? Random.Range(-gs.Spread, gs.Spread) : 0f), Random.Range(-accuracy, accuracy) + (gs.Pellets > 1 ? Random.Range(-gs.Spread, gs.Spread) : 0f), 0) * aim.normalized;
+                dir = Quaternion.LookRotation(aim) * Quaternion.Inverse(Quaternion.LookRotation(aim)) * dir;
+                Vector3 end = from + dir * Mathf.Min(gs.Range, 120f);
+                if (atPlayer)
+                {
+                    // Le joueur n'a pas de corps physique : touché si la balle passe assez près de sa tête/torse
+                    var head = rig.Head.position; var torso = head - Vector3.up * 0.45f;
+                    float miss = Mathf.Min(DistToRay(from, dir, head), DistToRay(from, dir, torso));
+                    if (miss < 0.28f && Vector3.Dot(dir, head - from) > 0f)
+                    {
+                        if (!Powers.Invisible) rig.Damage(gs.Damage * 0.35f * Settings.EnemyDamageMult);
+                        Sfx.Play("guns/bullet_impact", head, 0.6f, Random.Range(1.1f, 1.3f));
+                        end = torso;
+                    }
+                    else if (miss < 1.2f) Sfx.Play("guns/ricochet", head + dir * 0.5f, 0.35f, Random.Range(1.1f, 1.4f));
+                }
+                var hits = Physics.RaycastAll(from, dir, Mathf.Min(gs.Range, 120f), ~((1 << Layers.Player) | (1 << Layers.Hands) | (1 << Layers.UI)), QueryTriggerInteraction.Ignore);
+                System.Array.Sort(hits, (x, y) => x.distance.CompareTo(y.distance));
+                foreach (var h in hits)
+                {
+                    var part = h.collider.GetComponent<RagdollPart>();
+                    if (part != null && part.Owner == this) continue;
+                    if (_heldVis != null && h.collider.transform.IsChildOf(_heldVis.transform)) continue;
+                    end = h.point;
+                    if (part != null && part.Owner != null)
+                    {
+                        part.Owner.TakeHit(part, gs.Damage * 0.8f, false, dir * gs.Push, h.point);
+                        if (Settings.Gore) part.Owner.GoreHit(part, h.point, dir * 40f, gs.Damage, true, false);
+                    }
+                    else
+                    {
+                        var an = h.collider.GetComponentInParent<Animal>();
+                        if (an != null) an.Hurt(gs.Damage, h.point);
+                        else { FX.Hit(h.point, new Color(0.7f, 0.65f, 0.55f), 6); if (h.rigidbody != null) h.rigidbody.AddForceAtPosition(dir * gs.Push, h.point, ForceMode.Impulse); }
+                        Sfx.Play("guns/bullet_impact", h.point, 0.6f, Random.Range(0.9f, 1.1f));
+                    }
+                    break;
+                }
+                Tracer(from, end);
+            }
+        }
+
+        static float DistToRay(Vector3 o, Vector3 d, Vector3 p) => Vector3.Cross(d, p - o).magnitude;
+
+        void Tracer(Vector3 a, Vector3 b)
+        {
+            LineRenderer lr = null;
+            foreach (var t in Tracers) if (t != null && !t.enabled) { lr = t; break; }
+            if (lr == null)
+            {
+                var g = new GameObject("Traçante PNJ");
+                lr = g.AddComponent<LineRenderer>();
+                lr.positionCount = 2; lr.startWidth = 0.014f; lr.endWidth = 0.005f;
+                lr.sharedMaterial = Mats.Additive(); lr.startColor = new Color(1f, 0.9f, 0.5f, 0.9f); lr.endColor = new Color(1f, 0.7f, 0.3f, 0f);
+                Tracers.Add(lr);
+            }
+            lr.SetPosition(0, a); lr.SetPosition(1, b); lr.enabled = true;
+            StartCoroutine(HideTracer(lr));
+        }
+
+        static System.Collections.IEnumerator HideTracer(LineRenderer lr) { yield return new WaitForSeconds(0.05f); if (lr != null) lr.enabled = false; }
         RagdollEnemy _targetChar;
         Animal _targetAnimal;
         TextMesh _bubble;
@@ -116,7 +261,26 @@ namespace BlockForge.Enemies
         // ───────────────────────── Fabrication ─────────────────────────
         public static RagdollEnemy SpawnCharacter(CharacterSpec spec, Vector3 feet, float yaw, Vector3? home = null)
         {
-            if (spec.Model != null) { var m = SpawnModel(spec, feet, yaw, home); if (m != null) return m; }
+            // Personnages importés posés par le joueur : tenue, arme et camp choisis dans la montre
+            if (spec.Model != null && spec.Model.StartsWith("@"))
+            {
+                spec = spec.Clone();
+                if (spec.Real)
+                {
+                    spec.Outfit = Player.NpcLoadout.Outfit >= 0 ? Player.NpcLoadout.Outfit : Player.Outfits.Random(spec.Female);
+                    var o = Player.Outfits.All[spec.Outfit];
+                    spec.OutfitTint = o.Variants != null ? o.Variants[Random.Range(0, o.Variants.Length)] : (Color?)null;
+                }
+                spec.Held = Player.NpcLoadout.PickWeapon();
+                switch (Player.NpcLoadout.Camp)
+                {
+                    case 1: spec.Faction = Faction.Ally; break;
+                    case 2: spec.Faction = Faction.Villager; break;
+                    case 3: spec.Faction = Faction.Bandit; break;
+                }
+                if (spec.Held != Items.ItemKind.Count) spec.Damage = Mathf.Max(spec.Damage, spec.Gunner ? 14f : 24f);
+            }
+            if (spec.Model != null) { var m = SpawnModel(spec, feet, yaw, home); if (m != null) { if (spec.Held != Items.ItemKind.Count) m.EquipHeld(spec.Held); return m; } }
             var root = new GameObject(spec.Name);
             var e = root.AddComponent<RagdollEnemy>();
             e.Kind = EnemyKind.Human;
@@ -455,6 +619,7 @@ namespace BlockForge.Enemies
             if (!aggressive || _hitDamage <= 0f) return;
             if (IsHostile && _targetChar == null && _targetAnimal == null && (!Settings.EnemiesAttack || Powers.Invisible)) return;
             var sp = Spec;
+            if (sp.Gunner && _gun != null) { GunAttack(rig, target, dist); return; }
             if (sp.Ranged || sp.Mage)
             {
                 if (Time.time < _nextShot || dist > 26f || dist < 1.5f) return;
@@ -468,7 +633,8 @@ namespace BlockForge.Enemies
                 Sfx.Play(sp.Mage ? "combat/swish_heavy" : "combat/bow_release", from, 0.7f, sp.Mage ? 0.7f : 1f);
                 return;
             }
-            float reach = (sp.Weapon == NpcWeapon.Spear ? 1.9f : sp.Weapon == NpcWeapon.None ? 1f : 1.35f) * _scale;
+            bool longArm = sp.Weapon == NpcWeapon.Spear || Items.ItemFactory.BaseOf(sp.Held) == Items.ItemKind.Spear;
+            float reach = (longArm ? 1.9f : sp.Weapon == NpcWeapon.None && sp.Held == Items.ItemKind.Count ? 1f : 1.4f) * _scale;
             if (dist < reach && Time.time > _nextAttack && Mathf.Abs(target.y - _head.transform.position.y) < 1.4f)
             {
                 _nextAttack = Time.time + Random.Range(1f, 1.5f);
@@ -488,7 +654,7 @@ namespace BlockForge.Enemies
                 _targetChar.TakeDamage(_hitDamage, _targetChar._chest, false);
                 _targetChar._chest.Body.AddForce((_targetChar._chest.transform.position - me).normalized * 2.5f + Vector3.up * 0.8f, ForceMode.VelocityChange);
                 FX.Poof(_targetChar._chest.transform.position, _targetChar._poofColor, 8);
-                bool armed = Spec != null && Spec.Weapon != NpcWeapon.None;
+                bool armed = Spec != null && Spec.Armed;
                 Sfx.Play(armed ? "combat/slash" : (Random.value < 0.5f ? "combat/punch_face" : "combat/punch_body"), me, 0.75f, Random.Range(0.9f, 1.1f));
                 if (Settings.Gore && armed) _targetChar.GoreHit(_targetChar._chest, _targetChar._chest.transform.position + (me - _targetChar._chest.transform.position).normalized * 0.12f, _targetChar._chest.transform.position - me, _hitDamage, true, false);
             }
@@ -496,6 +662,16 @@ namespace BlockForge.Enemies
             {
                 _targetAnimal.Hurt(_hitDamage, _targetAnimal.transform.position + Vector3.up * 0.5f);
                 Sfx.Play(Sfx.Hit, me, 0.7f, 1f);
+            }
+            else if (_targetChar == null && _targetAnimal == null && _heldVis != null && IsHostile && !Powers.Invisible)
+            {
+                // PNJ armé (arme réelle) contre le joueur : la lame atteint plus loin que la main
+                var rg = VRRig.Instance;
+                if (rg != null && Vector3.Distance(rg.Head.position - Vector3.up * 0.35f, me) < reach + 0.3f)
+                {
+                    rg.Damage(_hitDamage * 0.7f * Settings.EnemyDamageMult);
+                    Sfx.Play("combat/slash", rg.Head.position, 0.8f, Random.Range(0.9f, 1.1f));
+                }
             }
         }
 

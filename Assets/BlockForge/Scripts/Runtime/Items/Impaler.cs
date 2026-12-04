@@ -1,67 +1,114 @@
+using System.Collections.Generic;
 using BlockForge.Enemies;
+using BlockForge.Voxel;
 using UnityEngine;
 
 namespace BlockForge.Items
 {
     /// <summary>
-    /// Estoc (style Blade &amp; Sorcery) : une lame qui frappe pointe en avant s'enfonce dans le corps et y reste plantée.
-    /// Elle glisse le long de son axe (on peut l'enfoncer davantage ou la ressortir), et un coup sec la retire.
+    /// Armes blanches qui se plantent (style Blade &amp; Sorcery) : estoc avec la pointe, ou coup de taille pour les haches.
+    /// Elles se plantent n'importe où : dans un corps (n'importe quelle partie), un animal, un arbre, la terre, un mur,
+    /// une caisse ou un immeuble — selon la dureté et la vitesse du coup. La lame glisse le long de son axe
+    /// (on peut l'enfoncer davantage ou la ressortir) et un coup sec la retire.
     /// </summary>
     public sealed class Impaler : MonoBehaviour
     {
-        public Collider Blade;          // collider qui peut pénétrer
+        /// <summary>Pointe principale (compatibilité) : collider, axe = +Z local.</summary>
+        public Collider Blade;
         public float Length = 0.6f;     // longueur utile de la lame
         public float MinSpeed = 2.2f;
+
+        /// <summary>Tranchants ou pointes supplémentaires : collider, direction de pénétration (locale), profondeur max.</summary>
+        readonly List<(Collider col, Vector3 axis, float len, bool chop)> _extra = new List<(Collider, Vector3, float, bool)>();
 
         Rigidbody _rb;
         ConfigurableJoint _joint;
         RagdollPart _victim;
+        Rigidbody _stuckBody;            // objet planté (caisse, animal…) ; null + _inWorld = planté dans le décor
+        bool _inWorld;
+        Vector3Int _block; bool _inVoxel;
+        Collider _ignored, _bladeUsed;
         float _cooldown;
 
         void Awake() => _rb = GetComponent<Rigidbody>();
 
         public bool Stuck => _joint != null;
 
-        void OnCollisionEnter(Collision c)
+        /// <summary>Ajoute une partie qui peut se planter (pointe ou tranchant de hache).</summary>
+        public void AddEdge(Collider c, Vector3 localAxis, float len, bool chop)
         {
-            if (_joint != null || Time.time < _cooldown || c.contactCount == 0) return;
-            var contact = c.GetContact(0);
-            if (contact.thisCollider != Blade) return;
-            var part = c.collider.GetComponent<RagdollPart>();
-            if (part == null || part.Body == null) return;
-            var rel = _rb.linearVelocity - part.Body.linearVelocity;
-            var fwd = transform.forward;
-            float along = Vector3.Dot(rel, fwd);
-            if (along < MinSpeed || Vector3.Angle(rel, fwd) > 38f) return;
-            Impale(part, contact.point, along);
+            if (c != null) _extra.Add((c, localAxis.normalized, len, chop));
         }
 
-        void Impale(RagdollPart part, Vector3 point, float speed)
+        void OnCollisionEnter(Collision c)
+        {
+            if (_joint != null || Time.time < _cooldown || c.contactCount == 0 || _rb == null) return;
+            var contact = c.GetContact(0);
+            Vector3 axisL = Vector3.forward; float len = Length; bool chop = false; bool ok = false;
+            if (contact.thisCollider == Blade && Blade != null) ok = true;
+            else foreach (var e in _extra) if (contact.thisCollider == e.col) { axisL = e.axis; len = e.len; chop = e.chop; ok = true; break; }
+            if (!ok) return;
+
+            var axis = transform.TransformDirection(axisL);
+            var otherRb = c.rigidbody;
+            var rel = _rb.linearVelocity - (otherRb != null ? otherRb.linearVelocity : Vector3.zero);
+            float along = Vector3.Dot(rel, axis);
+            float maxAngle = chop ? 42f : 50f;
+            if (along <= 0f || Vector3.Angle(rel, axis) > maxAngle) return;
+
+            // Corps des personnages : n'importe quelle partie
+            var part = c.collider.GetComponent<RagdollPart>();
+            if (part != null && part.Body != null)
+            {
+                if (along < MinSpeed * (chop ? 1.1f : 1f)) return;
+                ImpalePart(part, contact.point, along, axisL, len, chop, contact.thisCollider);
+                return;
+            }
+            if (c.collider.GetComponentInParent<Player.PhysicsHand>() != null || c.collider.GetComponentInParent<Player.VRRig>() != null) return;
+            if (c.collider.GetComponentInParent<Impaler>() != null) return; // pas dans une autre arme
+
+            // Animaux
+            var an = c.collider.GetComponentInParent<Animal>();
+            if (an != null)
+            {
+                if (along < MinSpeed) return;
+                an.Hurt(along * 8f * Settings.WeaponDamage, contact.point);
+                Embed(an.GetComponent<Rigidbody>(), contact, along, axisL, len * 0.6f, chop, 1600f);
+                Sfx.Play(Sfx.Slash, contact.point, 0.9f, 0.75f);
+                return;
+            }
+
+            // Décor et objets : selon la dureté
+            float need = 3.2f;
+            _inVoxel = false;
+            var w = VoxelWorld.Instance;
+            if (otherRb == null && w != null && c.collider.GetComponentInParent<Chunk>() != null)
+            {
+                var bp = VoxelWorld.ToBlock(contact.point - contact.normal * 0.04f);
+                var blk = w.Get(bp);
+                var info = Blocks.Get(blk);
+                if (blk == Block.Air) return;
+                if (float.IsInfinity(info.Hardness) || info.Hardness > 40f) return;     // incassable : ça ricoche
+                need = info.Hardness <= 1.2f ? 2.6f : info.Hardness <= 3f ? 3.8f : 7.5f;  // terre/feuilles · bois · pierre
+                _block = bp; _inVoxel = true;
+            }
+            else if (otherRb == null) need = 6.5f;   // béton, immeubles, gros décor
+            else if (otherRb.mass > 50f) need = 5f;
+            if (along < need) return;
+            Embed(otherRb, contact, along, axisL, len * (chop ? 0.35f : 0.5f), chop, 1500f);
+            Sfx.Play(_inVoxel ? "blocks/hit_wood" : "combat/slash", contact.point, 0.8f, Random.Range(0.6f, 0.8f));
+            FX.Hit(contact.point, new Color(0.55f, 0.5f, 0.42f), 8);
+        }
+
+        void ImpalePart(RagdollPart part, Vector3 point, float speed, Vector3 axisL, float len, bool chop, Collider used)
         {
             _victim = part;
-            // On enfonce un peu la lame selon la vitesse
-            float depth = Mathf.Clamp(speed * 0.03f, 0.04f, Length * 0.4f);
-            transform.position += transform.forward * depth;
+            float depth = Mathf.Clamp(speed * 0.03f, 0.04f, len * (chop ? 0.25f : 0.4f));
+            transform.position += transform.TransformDirection(axisL) * depth;
             _rb.position = transform.position;
-            _joint = gameObject.AddComponent<ConfigurableJoint>();
-            _joint.connectedBody = part.Body;
-            _joint.anchor = transform.InverseTransformPoint(point);
-            _joint.autoConfigureConnectedAnchor = true;
-            _joint.axis = Vector3.forward;          // glissement le long de la lame
-            _joint.secondaryAxis = Vector3.up;
-            _joint.xMotion = ConfigurableJointMotion.Limited;
-            _joint.yMotion = _joint.zMotion = ConfigurableJointMotion.Locked;
-            _joint.angularXMotion = ConfigurableJointMotion.Limited;
-            _joint.angularYMotion = _joint.angularZMotion = ConfigurableJointMotion.Locked;
-            _joint.lowAngularXLimit = new SoftJointLimit { limit = -20f };
-            _joint.highAngularXLimit = new SoftJointLimit { limit = 20f };
-            _joint.linearLimit = new SoftJointLimit { limit = Length * 0.45f };
-            _joint.xDrive = new JointDrive { positionSpring = 0f, positionDamper = 80f, maximumForce = float.MaxValue }; // frottement
-            _joint.breakForce = 2600f;
-            _joint.breakTorque = 2600f;
-            _joint.enablePreprocessing = false;
+            MakeJoint(part.Body, point, axisL, len, 2600f);
             foreach (var col in GetComponentsInChildren<Collider>()) Physics.IgnoreCollision(col, part.Col, true);
-            float dmg = speed * 9f * Settings.WeaponDamage;
+            float dmg = speed * (chop ? 11f : 9f) * Settings.WeaponDamage;
             part.Owner?.TakeHit(part, dmg, false, _rb.linearVelocity, point);
             part.Owner?.TakeDamage(dmg * 0.3f, part, false);
             part.Owner?.GoreHit(part, point, _rb.linearVelocity, dmg, true, false, true);
@@ -70,10 +117,49 @@ namespace BlockForge.Items
             HapticPulse(0.8f);
         }
 
+        void Embed(Rigidbody body, ContactPoint contact, float speed, Vector3 axisL, float len, bool chop, float breakForce)
+        {
+            float depth = Mathf.Clamp(speed * 0.012f, 0.02f, len * 0.6f);
+            transform.position += transform.TransformDirection(axisL) * depth;
+            _rb.position = transform.position;
+            _stuckBody = body; _inWorld = body == null;
+            MakeJoint(body, contact.point, axisL, len, breakForce);
+            _bladeUsed = contact.thisCollider;
+            _ignored = contact.otherCollider;
+            if (_bladeUsed != null && _ignored != null) Physics.IgnoreCollision(_bladeUsed, _ignored, true);
+            HapticPulse(0.7f);
+        }
+
+        void MakeJoint(Rigidbody body, Vector3 point, Vector3 axisL, float len, float breakForce)
+        {
+            _joint = gameObject.AddComponent<ConfigurableJoint>();
+            _joint.connectedBody = body;          // null = planté dans le monde
+            _joint.anchor = transform.InverseTransformPoint(point);
+            _joint.autoConfigureConnectedAnchor = true;
+            _joint.axis = axisL;                  // glissement le long de la lame
+            _joint.secondaryAxis = Mathf.Abs(Vector3.Dot(axisL, Vector3.up)) > 0.9f ? Vector3.forward : Vector3.up;
+            _joint.xMotion = ConfigurableJointMotion.Limited;
+            _joint.yMotion = _joint.zMotion = ConfigurableJointMotion.Locked;
+            _joint.angularXMotion = ConfigurableJointMotion.Limited;
+            _joint.angularYMotion = _joint.angularZMotion = ConfigurableJointMotion.Locked;
+            _joint.lowAngularXLimit = new SoftJointLimit { limit = -20f };
+            _joint.highAngularXLimit = new SoftJointLimit { limit = 20f };
+            _joint.linearLimit = new SoftJointLimit { limit = len * 0.45f };
+            _joint.xDrive = new JointDrive { positionSpring = 0f, positionDamper = body == null ? 200f : 80f, maximumForce = float.MaxValue }; // frottement
+            _joint.breakForce = breakForce;
+            _joint.breakTorque = breakForce;
+            _joint.enablePreprocessing = false;
+        }
+
         void FixedUpdate()
         {
-            if (_victim == null && _joint != null) Release();
-            if (_joint == null && _victim != null)
+            if (_joint != null)
+            {
+                // La victime a disparu, ou le bloc où la lame était plantée a été cassé : elle tombe
+                if (_victim == null && !_inWorld && _stuckBody == null) { Release(); return; }
+                if (_inVoxel && VoxelWorld.Instance != null && VoxelWorld.Instance.Get(_block) == Block.Air) { Release(); return; }
+            }
+            if (_joint == null && (_victim != null || _inWorld || _stuckBody != null))
             {
                 // L'articulation a cédé : la lame est ressortie
                 Release();
@@ -86,9 +172,11 @@ namespace BlockForge.Items
         {
             if (_joint != null) Destroy(_joint);
             if (_victim != null && _victim.Col != null) foreach (var col in GetComponentsInChildren<Collider>()) Physics.IgnoreCollision(col, _victim.Col, false);
+            if (_bladeUsed != null && _ignored != null) Physics.IgnoreCollision(_bladeUsed, _ignored, false);
             _joint = null;
-            _victim = null;
+            _victim = null; _stuckBody = null; _inWorld = false; _inVoxel = false; _ignored = null; _bladeUsed = null;
             _cooldown = Time.time + 0.4f;
+            if (_rb != null) _rb.WakeUp();
         }
 
         void HapticPulse(float k)

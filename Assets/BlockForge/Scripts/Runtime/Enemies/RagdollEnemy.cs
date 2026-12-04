@@ -1339,6 +1339,7 @@ namespace BlockForge.Enemies
 
         void Die()
         {
+            DropHeld();
             if (_deadTime > 0f) return;
             Face?.Kill();
             Health = 0f;

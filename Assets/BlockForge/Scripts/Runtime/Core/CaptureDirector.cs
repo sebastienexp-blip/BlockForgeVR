@@ -21,6 +21,7 @@ namespace BlockForge
     {
         string _out;
         bool _quick;
+        string _only = "";
 
         public static bool TryStart()
         {
@@ -32,6 +33,7 @@ namespace BlockForge
                     var d = go.AddComponent<CaptureDirector>();
                     d._out = args[i + 1];
                     d._quick = System.Array.IndexOf(args, "-bfquick") >= 0;
+                    int oi = System.Array.IndexOf(args, "-bfonly"); if (oi >= 0 && oi + 1 < args.Length) d._only = args[oi + 1];
                     Directory.CreateDirectory(d._out);
                     return true;
                 }
@@ -711,6 +713,7 @@ namespace BlockForge
 
         IEnumerator News(VRRig rig, Transform head, Vector3 headLocal, Action pose)
         {
+            if (_only == "npc") { yield return NpcScenes(rig, head, headLocal, pose); yield break; }
             var w = VoxelWorld.Instance;
             var fw = rig.transform.forward; fw.y = 0f; fw.Normalize();
             var sd = Vector3.Cross(Vector3.up, fw);
@@ -921,6 +924,131 @@ namespace BlockForge
             Settings.MapType = 0;
             VoxelWorld.Instance.Regenerate(); rig.Respawn(); Sandbox.Instance.RebuildStart();
             yield return null; yield return null;
+            head.localPosition = headLocal; head.localRotation = Quaternion.identity;
+        }
+
+        /// <summary>PNJ réalistes (tenues, armes, camps) et armes blanches qui se plantent partout.</summary>
+        IEnumerator NpcScenes(VRRig rig, Transform head, Vector3 headLocal, Action pose)
+        {
+            var w = VoxelWorld.Instance;
+            var fw = rig.transform.forward; fw.y = 0f; fw.Normalize();
+            var sd = Vector3.Cross(Vector3.up, fw);
+            Settings.TimeOfDay = 12f; Settings.Notify();
+            foreach (var e in RagdollEnemy.All.ToArray()) if (e != null) Destroy(e.gameObject);
+            var c0 = VoxelWorld.ToBlock(rig.transform.position);
+            int fy = w.SurfaceY(c0.x, c0.z);
+            for (int x = -24; x <= 24; x++)
+                for (int z = -10; z <= 30; z++)
+                {
+                    int bx = c0.x + Mathf.RoundToInt(fw.x * z + sd.x * x), bz = c0.z + Mathf.RoundToInt(fw.z * z + sd.z * x);
+                    if (!VoxelWorld.InBounds(bx, 1, bz)) continue;
+                    for (int yy = fy - 3; yy < fy; yy++) w.Set(new Vector3Int(bx, yy, bz), Block.Grass);
+                    for (int yy = fy; yy < fy + 30 && yy < VoxelWorld.Height; yy++) w.Set(new Vector3Int(bx, yy, bz), Block.Air);
+                }
+            rig.TeleportTo(new Vector3(rig.transform.position.x, fy, rig.transform.position.z), Quaternion.LookRotation(fw));
+            yield return null;
+            var hp = rig.transform.position + Vector3.up * 1.62f;
+            var real = new List<int>();
+            for (int i = 0; i < CharacterSpec.Extras.Count; i++) if (CharacterSpec.Extras[i].Real) real.Add(i);
+
+            // 1) Les huit personnes, chacune avec une tenue et une arme différentes (neutres : elles restent calmes)
+            int[] weaponIdx = { 0, 3, 10, 13, 5, 4, 14, 2 };
+            var crowd = new List<RagdollEnemy>();
+            Player.NpcLoadout.Camp = 2;
+            for (int i = 0; i < real.Count; i++)
+            {
+                Player.NpcLoadout.Outfit = i % Player.Outfits.All.Length;
+                if (Player.Outfits.All[Player.NpcLoadout.Outfit].WomenOnly && !CharacterSpec.Extras[real[i]].Female) Player.NpcLoadout.Outfit = 3;
+                Player.NpcLoadout.Weapon = weaponIdx[i % weaponIdx.Length];
+                var feet = rig.transform.position + fw * 4.2f + sd * ((i - (real.Count - 1) / 2f) * 1.05f);
+                var e = RagdollEnemy.SpawnCharacter(CharacterSpec.Extras[real[i]], feet, Quaternion.LookRotation(-fw).eulerAngles.y);
+                if (e != null) crowd.Add(e);
+                Debug.Log("[Capture] PNJ réaliste " + CharacterSpec.Extras[real[i]].Name + " : " + Player.NpcLoadout.OutfitName + ", " + Player.NpcLoadout.Weapons[Player.NpcLoadout.Weapon].name + (e != null ? "" : " — ÉCHEC"));
+            }
+            yield return new WaitForSeconds(2.5f);
+            for (float t = 0; t < 0.4f; t += Time.deltaTime) { head.position = hp - fw * 1.2f + Vector3.up * 0.1f; head.rotation = Quaternion.LookRotation(fw * 5.4f - Vector3.up * 0.7f); yield return null; }
+            yield return Shot("1a_pnj_realistes.png", null);
+            for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.position = hp + fw * 2.2f - sd * 1.6f - Vector3.up * 0.1f; head.rotation = Quaternion.LookRotation(fw * 2f - Vector3.up * 0.25f + sd * 0.15f); yield return null; }
+            yield return Shot("1b_pnj_gauche.png", null);
+            for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.position = hp + fw * 2.2f + sd * 1.6f - Vector3.up * 0.1f; head.rotation = Quaternion.LookRotation(fw * 2f - Vector3.up * 0.25f - sd * 0.15f); yield return null; }
+            yield return Shot("1c_pnj_droite.png", null);
+            foreach (var e in crowd) if (e != null) Destroy(e.gameObject);
+            yield return null;
+
+            // 2) Fusillade : trois alliés armés de fusils contre des zombies
+            Player.NpcLoadout.Camp = 1;
+            var fighters = new List<RagdollEnemy>();
+            int[] guns = { 13, 10, 14 };
+            for (int i = 0; i < 3; i++)
+            {
+                Player.NpcLoadout.Outfit = i == 0 ? 3 : i == 1 ? 4 : 9;
+                Player.NpcLoadout.Weapon = guns[i];
+                var feet = rig.transform.position + fw * 3f + sd * ((i - 1) * 1.6f);
+                var e = RagdollEnemy.SpawnCharacter(CharacterSpec.Extras[real[i * 2 % real.Count]], feet, Quaternion.LookRotation(fw).eulerAngles.y);
+                if (e != null) fighters.Add(e);
+            }
+            var zombies = new List<RagdollEnemy>();
+            for (int i = 0; i < 6; i++) zombies.Add(RagdollEnemy.Spawn(EnemyKind.Zombie, w.FeetAt(rig.transform.position + fw * (16f + (i % 2) * 2f) + sd * ((i - 2.5f) * 2f), rig.transform.position.y, 3), Quaternion.LookRotation(-fw).eulerAngles.y));
+            for (int k = 0; k < 4; k++)
+            {
+                for (float t = 0; t < 1.2f; t += Time.deltaTime) { head.position = hp + fw * 1.2f - sd * 2.6f + Vector3.up * 0.3f; head.rotation = Quaternion.LookRotation(fw * 6f + sd * 2.2f - Vector3.up * 0.8f); yield return null; }
+                yield return Shot("1d_fusillade_" + k + ".png", null);
+            }
+            int zdead = 0; foreach (var z in zombies) if (z == null || !z.Alive) zdead++;
+            Debug.Log("[Capture] fusillade : " + zdead + " / " + zombies.Count + " zombies abattus");
+            foreach (var e in fighters) if (e != null) Destroy(e.gameObject);
+            foreach (var e in zombies) if (e != null) Destroy(e.gameObject);
+            Player.NpcLoadout.Camp = 0; Player.NpcLoadout.Weapon = 0; Player.NpcLoadout.Outfit = -1;
+            yield return null;
+
+            // 3) Armes blanches qui se plantent : mur de planches, arbre (bûches), terre, et un mannequin
+            var wallC = VoxelWorld.ToBlock(rig.transform.position + fw * 4f);
+            for (int x = -3; x <= 3; x++) for (int y = 0; y < 3; y++) w.Set(new Vector3Int(wallC.x + Mathf.RoundToInt(sd.x * x), fy + y, wallC.z + Mathf.RoundToInt(sd.z * x)), Block.Planks);
+            yield return null; yield return new WaitForFixedUpdate();
+            var tests = new (ItemKind kind, Vector3 from, Vector3 dir, string what)[]
+            {
+                (ItemKind.RDagger, hp + fw * 2.4f - sd * 1.2f - Vector3.up * 0.4f, fw, "couteau → planches"),
+                (ItemKind.RSword, hp + fw * 2.3f - sd * 0.2f - Vector3.up * 0.2f, fw, "épée → planches"),
+                (ItemKind.RAxe, hp + fw * 2.6f + sd * 1.0f - Vector3.up * 0.5f, fw, "hache → planches (taille)"),
+                (ItemKind.RThrowingKnife, hp + fw * 1.5f + sd * 2f - Vector3.up * 0.3f, (fw - Vector3.up * 0.6f).normalized, "couteau de lancer → sol"),
+            };
+            var items = new List<GameObject>();
+            foreach (var tst in tests)
+            {
+                bool chop = tst.kind == ItemKind.RAxe;
+                // Pointe (axe +Z) ou tranchant (axe -Y) dans la direction du lancer
+                var rot = chop ? Quaternion.LookRotation(Vector3.up, -tst.dir) : Quaternion.LookRotation(tst.dir, Vector3.up);
+                var go = ItemFactory.Spawn(tst.kind, tst.from, rot);
+                var rb = go.GetComponent<Rigidbody>();
+                rb.linearVelocity = tst.dir * 9f; rb.angularVelocity = Vector3.zero;
+                items.Add(go);
+            }
+            // Mannequin : un couteau dans la cuisse, une épée dans le ventre
+            var dummy = RagdollEnemy.Spawn(EnemyKind.Dummy, rig.transform.position + fw * 2.5f - sd * 3.2f, Quaternion.LookRotation(-fw).eulerAngles.y);
+            yield return new WaitForSeconds(0.4f);
+            var dParts = dummy.GetComponentsInChildren<RagdollPart>();
+            RagdollPart thigh = null, chest = null;
+            foreach (var p in dParts) { float hy = p.Body.position.y - rig.transform.position.y; if (hy > 0.45f && hy < 0.85f && thigh == null) thigh = p; if (hy > 1.0f && hy < 1.35f) chest = p; }
+            foreach (var (part, kind) in new[] { (thigh, ItemKind.RDagger), (chest, ItemKind.RKatana) })
+            {
+                if (part == null) continue;
+                var tgt = part.Body.position;
+                var from = tgt - sd * -1.2f + Vector3.up * 0.1f;
+                var dir = (tgt - from).normalized;
+                var go = ItemFactory.Spawn(kind, from - dir * (kind == ItemKind.RKatana ? 0.85f : 0.3f), Quaternion.LookRotation(dir, Vector3.up));
+                go.GetComponent<Rigidbody>().linearVelocity = dir * 7f;
+                items.Add(go);
+            }
+            yield return new WaitForSeconds(1.2f);
+            foreach (var go in items)
+            {
+                var imp = go != null ? go.GetComponent<Impaler>() : null;
+                Debug.Log("[Capture] " + (go != null ? go.name : "?") + " planté : " + (imp != null && imp.Stuck));
+            }
+            for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.position = hp + fw * 0.8f - sd * 0.6f + Vector3.up * 0.1f; head.rotation = Quaternion.LookRotation(fw * 3f - Vector3.up * 1.2f + sd * 0.2f); yield return null; }
+            yield return Shot("1e_lames_plantees.png", null);
+            for (float t = 0; t < 0.3f; t += Time.deltaTime) { head.position = rig.transform.position + fw * 1.2f - sd * 1.5f + Vector3.up * 1.3f; head.rotation = Quaternion.LookRotation(dummy.transform.position + fw * 1.3f - sd * 1.7f + Vector3.up * 0.9f - head.position); yield return null; }
+            yield return Shot("1f_mannequin_transperce.png", null);
             head.localPosition = headLocal; head.localRotation = Quaternion.identity;
         }
 

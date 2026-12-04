@@ -31,7 +31,9 @@ namespace BlockForge.Enemies
             if (spec.Model.StartsWith("@"))
             {
                 // Personnage jouable (squelette et peau préparés) : aussi utilisable comme PNJ
-                var av = Player.AvatarModel.Load(spec.Model.Substring(1), spec.Shorts, new Color(0.86f, 0.66f, 0.54f), Layers.Enemy);
+                var av = spec.Real && spec.Outfit >= 0
+                    ? Player.AvatarModel.Load(spec.Model.Substring(1), Player.Outfits.All[spec.Outfit], spec.Skin ?? new Color(0.86f, 0.66f, 0.54f), spec.HairColor, Layers.Enemy, spec.OutfitTint)
+                    : Player.AvatarModel.Load(spec.Model.Substring(1), spec.Shorts, spec.Skin ?? new Color(0.86f, 0.66f, 0.54f), Layers.Enemy);
                 if (av == null) return null;
                 inst = av.Root;
                 inst.name = spec.Model + " (source)";

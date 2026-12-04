@@ -24,7 +24,13 @@ namespace BlockForge.Player
 
         static string Str(BinaryReader r) { int n = r.ReadInt32(); return System.Text.Encoding.UTF8.GetString(r.ReadBytes(n)); }
 
-        public static AvatarModel Load(string name, bool shorts, Color skin, int layer)
+        public static AvatarModel Load(string name, bool shorts, Color skin, int layer) => Load(name, shorts, skin, layer, null, Color.black);
+
+        /// <summary>Personnage réaliste : seules les pièces de la tenue sont gardées, avec ses couleurs (et la couleur des cheveux).</summary>
+        public static AvatarModel Load(string name, Outfit outfit, Color skin, Color hair, int layer, Color? firstTint = null)
+            => Load(name, false, skin, layer, outfit, hair, firstTint);
+
+        static AvatarModel Load(string name, bool shorts, Color skin, int layer, Outfit outfit, Color hair, Color? firstTint = null)
         {
             var ta = Resources.Load<TextAsset>("Avatars/" + name);
             if (ta == null) { Debug.LogWarning("[BlockForge] Avatar introuvable : " + name); return null; }
@@ -52,7 +58,20 @@ namespace BlockForge.Player
                 {
                     var sn = Str(r); var tx = v2 ? Str(r) : ""; int c = r.ReadInt32(); var t = new int[c];
                     for (int k = 0; k < c; k++) t[k] = (int)r.ReadUInt32();
-                    if (sn == "Shorts" && !shorts) continue;
+                    if (outfit == null) { if (sn == "Shorts" && !shorts) continue; }
+                    else
+                    {
+                        bool garment = System.Array.IndexOf(Outfits.Garments, sn) >= 0;
+                        bool worn = false;
+                        foreach (var pc in outfit.Pieces) if (pc.piece == sn) worn = true;
+                        if (garment && !worn) continue;
+                        if (sn == "Feet")
+                        {
+                            bool shod = false;
+                            foreach (var pc in outfit.Pieces) if (pc.piece == "Shoes" || pc.piece == "Boots") shod = true;
+                            if (shod) continue;
+                        }
+                    }
                     subs.Add((sn, tx, t));
                 }
                 int nb = r.ReadInt32();
@@ -80,7 +99,28 @@ namespace BlockForge.Player
                 mesh.boneWeights = bw;
                 mesh.subMeshCount = subs.Count;
                 var mats = new Material[subs.Count];
-                for (int s = 0; s < subs.Count; s++) { mesh.SetTriangles(subs[s].t, s); mats[s] = string.IsNullOrEmpty(subs[s].tex) ? MatFor(subs[s].n, skin) : TexMat(subs[s].tex); }
+                for (int s = 0; s < subs.Count; s++)
+                {
+                    mesh.SetTriangles(subs[s].t, s);
+                    mats[s] = string.IsNullOrEmpty(subs[s].tex) ? MatFor(subs[s].n, skin) : TexMat(subs[s].tex);
+                    if (outfit == null) continue;
+                    var sn = subs[s].n;
+                    if (sn == "Hair" || sn == "HairLong" || sn == "Ponytail" || sn == "Eyebrows") mats[s] = Mats.Lit(hair, 0.35f);
+                    else if (sn == "Feet") mats[s] = Mats.Lit(skin, 0.3f);
+                    else if (sn == "Soles")
+                    {
+                        bool shod = false; foreach (var pc in outfit.Pieces) if (pc.piece == "Shoes" || pc.piece == "Boots") shod = true;
+                        mats[s] = shod ? Mats.Lit(new Color(0.85f, 0.84f, 0.8f), 0.3f) : Mats.Lit(skin, 0.3f);
+                    }
+                    else
+                        for (int k = 0; k < outfit.Pieces.Length; k++)
+                            if (outfit.Pieces[k].piece == sn)
+                            {
+                                var col = k == 0 && firstTint.HasValue ? firstTint.Value : outfit.Pieces[k].color;
+                                bool shiny = sn == "Boots" || sn == "Shoes" || sn == "Helmet";
+                                mats[s] = Mats.Lit(col, shiny ? 0.45f : 0.15f);
+                            }
+                }
                 var bp = new Matrix4x4[nb];
                 for (int b = 0; b < nb; b++) bp[b] = a.Bones[b].worldToLocalMatrix * a.Root.transform.localToWorldMatrix;
                 mesh.bindposes = bp;
