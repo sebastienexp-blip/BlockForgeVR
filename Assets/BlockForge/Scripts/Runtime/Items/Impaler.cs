@@ -33,6 +33,7 @@ namespace BlockForge.Items
         void Awake() => _rb = GetComponent<Rigidbody>();
 
         public bool Stuck => _joint != null;
+        public static bool Diag;
 
         /// <summary>Ajoute une partie qui peut se planter (pointe ou tranchant de hache).</summary>
         public void AddEdge(Collider c, Vector3 localAxis, float len, bool chop)
@@ -52,14 +53,14 @@ namespace BlockForge.Items
             Vector3 axisL = Vector3.forward; float len = Length; bool chop = false; bool ok = false;
             if (contact.thisCollider == Blade && Blade != null) ok = true;
             else foreach (var e in _extra) if (contact.thisCollider == e.col) { axisL = e.axis; len = e.len; chop = e.chop; ok = true; break; }
-            if (!ok) return false;
+            if (!ok) { if (act && Diag) Debug.Log("[Impaler] " + name + " : choc sur " + contact.thisCollider.name + " (pas une lame) contre " + c.collider.name); return false; }
 
             var axis = transform.TransformDirection(axisL);
             var otherRb = c.rigidbody;
             var rel = _rb.linearVelocity - (otherRb != null ? otherRb.linearVelocity : Vector3.zero);
             float along = Vector3.Dot(rel, axis);
             float maxAngle = chop ? 42f : 50f;
-            if (along <= 0f || Vector3.Angle(rel, axis) > maxAngle) return false;
+            if (along <= 0f || Vector3.Angle(rel, axis) > maxAngle) { if (act && Diag) Debug.Log("[Impaler] " + name + " : angle " + Vector3.Angle(rel, axis).ToString("0") + "° vitesse " + along.ToString("0.0") + " contre " + c.collider.name); return false; }
 
             // Corps des personnages : n'importe quelle partie
             var part = c.collider.GetComponent<RagdollPart>();
@@ -93,14 +94,14 @@ namespace BlockForge.Items
                 var bp = VoxelWorld.ToBlock(contact.point - contact.normal * 0.04f);
                 var blk = w.Get(bp);
                 var info = Blocks.Get(blk);
-                if (blk == Block.Air) return false;
-                if (float.IsInfinity(info.Hardness) || info.Hardness > 40f) return false;     // incassable : ça ricoche
+                if (blk == Block.Air) { if (act && Diag) Debug.Log("[Impaler] " + name + " : bloc vide"); return false; }
+                if (float.IsInfinity(info.Hardness) || info.Hardness > 40f) { if (act && Diag) Debug.Log("[Impaler] " + name + " : bloc incassable"); return false; }     // incassable : ça ricoche
                 need = info.Hardness <= 1.2f ? 2.6f : info.Hardness <= 3f ? 3.8f : 7.5f;  // terre/feuilles · bois · pierre
                 bpos = bp; vox = true;
             }
             else if (otherRb == null) need = 6.5f;   // béton, immeubles, gros décor
             else if (otherRb.mass > 50f) need = 5f;
-            if (along < need) return false;
+            if (along < need) { if (act && Diag) Debug.Log("[Impaler] " + name + " : trop lent " + along.ToString("0.0") + " < " + need.ToString("0.0") + " contre " + c.collider.name); return false; }
             if (!act) return true;
             _block = bpos; _inVoxel = vox;
             Embed(otherRb, contact, along, axisL, len * (chop ? 0.35f : 0.5f), chop, 1500f);
@@ -179,6 +180,7 @@ namespace BlockForge.Items
 
         void Release()
         {
+            if (Diag && _joint != null) Debug.Log("[Impaler] " + name + " : relâché (bloc cassé ou victime partie)");
             if (_joint != null) Destroy(_joint);
             if (_victim != null && _victim.Col != null) foreach (var col in GetComponentsInChildren<Collider>()) Physics.IgnoreCollision(col, _victim.Col, false);
             if (_bladeUsed != null && _ignored != null) Physics.IgnoreCollision(_bladeUsed, _ignored, false);

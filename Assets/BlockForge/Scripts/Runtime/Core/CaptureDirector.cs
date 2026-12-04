@@ -1013,6 +1013,7 @@ namespace BlockForge
                 (ItemKind.RThrowingKnife, hp + fw * 1.5f + sd * 2f - Vector3.up * 0.3f, (fw - Vector3.up * 0.6f).normalized, "couteau de lancer → sol"),
             };
             var items = new List<GameObject>();
+            Impaler.Diag = true;
             foreach (var tst in tests)
             {
                 bool chop = tst.kind == ItemKind.RAxe;
