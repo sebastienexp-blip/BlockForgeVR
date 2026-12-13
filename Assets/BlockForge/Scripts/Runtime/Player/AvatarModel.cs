@@ -110,7 +110,7 @@ namespace BlockForge.Player
                     else if (sn == "Soles")
                     {
                         bool shod = false; foreach (var pc in outfit.Pieces) if (pc.piece == "Shoes" || pc.piece == "Boots") shod = true;
-                        mats[s] = shod ? Mats.Lit(new Color(0.85f, 0.84f, 0.8f), 0.3f) : Mats.Lit(skin, 0.3f);
+                        mats[s] = shod ? Mats.Lit(new Color(0.85f, 0.84f, 0.8f), 0.3f) : Mats.Skin(skin, 0.42f);
                     }
                     else
                         for (int k = 0; k < outfit.Pieces.Length; k++)
@@ -151,7 +151,7 @@ namespace BlockForge.Player
         {
             switch (n)
             {
-                case "Body": case "Head": return Mats.Lit(skin, 0.3f);
+                case "Body": case "Head": return Mats.Skin(skin, 0.42f);
                 case "Gums": return Mats.Lit(new Color(0.68f, 0.3f, 0.32f), 0.6f);
                 case "Tongue": return Mats.Lit(new Color(0.74f, 0.36f, 0.38f), 0.6f);
                 case "TeethBottom": case "TeethTop": return Mats.Lit(new Color(0.95f, 0.93f, 0.86f), 0.7f);
@@ -166,10 +166,10 @@ namespace BlockForge.Player
                 case "Shoes": return Mats.Lit(new Color(0.12f, 0.08f, 0.06f), 0.45f);
                 case "Soles": return Mats.Lit(new Color(0.85f, 0.84f, 0.8f), 0.3f);
                 case "Hair": case "Eyebrows": return Mats.Lit(new Color(0.16f, 0.1f, 0.06f), 0.35f);
-                case "Lips": return Mats.Lit(new Color(skin.r * 0.85f, skin.g * 0.6f, skin.b * 0.6f), 0.45f);
+                case "Lips": return Mats.Skin(new Color(skin.r * 0.85f, skin.g * 0.6f, skin.b * 0.6f), 0.6f);
                 case "Muscles": return Mats.Lit(new Color(0.58f, 0.12f, 0.11f), 0.65f);
                 case "Tendons": return Mats.Lit(new Color(0.88f, 0.82f, 0.74f), 0.6f);
-                default: return Mats.Lit(skin, 0.3f);
+                default: return Mats.Skin(skin, 0.42f);
             }
         }
 

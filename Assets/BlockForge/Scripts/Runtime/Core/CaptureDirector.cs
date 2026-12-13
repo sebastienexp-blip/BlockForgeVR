@@ -1318,6 +1318,14 @@ namespace BlockForge
             yield return Shot("n2_panique.png", null);
             int pan = 0; foreach (var e in civ) if (e != null && e.Panicking) pan++;
             Debug.Log("[Capture] Panique : " + pan + "/3 civils fuient");
+            // Gros plan sur la peau (shader de peau)
+            var model = RagdollEnemy.SpawnCharacter(CharacterSpec.Extras[1], Ground(origin - fw * 3f + sd * 2f), Quaternion.LookRotation(-fw).eulerAngles.y);
+            yield return new WaitForSeconds(1.5f);
+            if (model != null)
+            {
+                for (float k = 0; k < 0.6f; k += Time.deltaTime) { var hp2 = model.HeadPosition; look(hp2 + fw * -1f + Vector3.up * 0.05f + sd * 0.0f - (hp2 - origin).normalized * 0f + (rig.transform.position - hp2).normalized * 0.9f, hp2 - Vector3.up * 0.25f); yield return null; }
+                yield return Shot("s1_peau.png", null);
+            }
 
             // Mort d'un animal : il s'effondre et ses pattes s'agitent
             var pig = Animal.Spawn(Sp("Cochon"), Ground(origin + fw * 3f + sd * 1.5f));

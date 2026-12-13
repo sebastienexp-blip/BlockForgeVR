@@ -45,6 +45,29 @@ namespace BlockForge
             return m;
         }
 
+        static Material _skinTemplate;
+        static bool _skinChecked;
+
+        /// <summary>Peau réaliste (diffusion sous la peau) ; repli sur le matériau éclairé standard.</summary>
+        public static Material Skin(Color c, float smoothness = 0.45f)
+        {
+            if (!_skinChecked)
+            {
+                _skinChecked = true;
+                var t = Resources.Load<Material>("Materials/BF_Skin");
+                if (t != null && t.shader != null && t.shader.isSupported) _skinTemplate = t;
+            }
+            if (_skinTemplate == null) return Lit(c, smoothness * 0.7f);
+            string key = "skin" + ColorUtility.ToHtmlStringRGBA(c) + smoothness.ToString("0.00");
+            if (Cache.TryGetValue(key, out var cached) && cached != null) return cached;
+            var m = new Material(_skinTemplate);
+            SetColor(m, c);
+            m.SetFloat("_Smoothness", smoothness);
+            m.enableInstancing = true;
+            Cache[key] = m;
+            return m;
+        }
+
         /// <summary>Matériau émissif simple (non éclairé).</summary>
         public static Material Unlit(Color c)
         {
