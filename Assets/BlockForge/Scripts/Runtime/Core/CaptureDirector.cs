@@ -714,6 +714,7 @@ namespace BlockForge
         IEnumerator News(VRRig rig, Transform head, Vector3 headLocal, Action pose)
         {
             if (_only == "npc") { yield return NpcScenes(rig, head, headLocal, pose); yield break; }
+            if (_only == "real") { yield return RealScenes(rig, head); yield break; }
             var w = VoxelWorld.Instance;
             var fw = rig.transform.forward; fw.y = 0f; fw.Normalize();
             var sd = Vector3.Cross(Vector3.up, fw);
@@ -1094,6 +1095,126 @@ namespace BlockForge
             var w = VoxelWorld.Instance;
             int x = Mathf.FloorToInt(p.x), z = Mathf.FloorToInt(p.z);
             RagdollEnemy.Spawn(k, new Vector3(x + 0.5f, w.SurfaceY(x, z) + 0.05f, z + 0.5f), 180f);
+        }
+
+        // ───────── v0.25 : graphismes réalistes, effondrements, eau ─────────
+        IEnumerator RealScenes(VRRig rig, Transform head)
+        {
+            var w = VoxelWorld.Instance;
+            VoxelWorld.CollapseDiag = true;
+            foreach (var e in RagdollEnemy.All.ToArray()) if (e != null) Destroy(e.gameObject);
+            Settings.TimeOfDay = 10f; Settings.Shadows = 1; Settings.Cinematic = true; Settings.Notify();
+            var fw = rig.transform.forward; fw.y = 0f; fw.Normalize();
+            var sd = Vector3.Cross(Vector3.up, fw);
+            var origin = rig.transform.position;
+            Action<Vector3, Vector3> look = (pos, target) => { head.position = pos; head.rotation = Quaternion.LookRotation(target - pos); };
+            IEnumerator Hold(Vector3 pos, Vector3 target, float t)
+            {
+                for (float k = 0; k < t; k += Time.deltaTime) { look(pos, target); yield return null; }
+            }
+
+            // 1) Paysage (atlas HD, occlusion ambiante, rendu cinéma)
+            yield return Hold(origin + Vector3.up * 9f - fw * 2f, origin + fw * 40f + Vector3.up * 2f, 1.2f);
+            yield return Shot("r1_paysage.png", null);
+            yield return Hold(origin + Vector3.up * 2.2f, origin + fw * 8f + sd * 2f, 0.4f);
+            yield return Shot("r1b_sol_proche.png", null);
+            Settings.Cinematic = false; Settings.Notify();
+            yield return Hold(origin + Vector3.up * 9f - fw * 2f, origin + fw * 40f + Vector3.up * 2f, 0.4f);
+            yield return Shot("r1c_sans_cinema.png", null);
+            Settings.Cinematic = true; Settings.Notify();
+
+            // Zone plate dégagée
+            var c0 = VoxelWorld.ToBlock(origin);
+            int fy = w.SurfaceY(c0.x, c0.z);
+            Func<int, int, Vector3Int> at = (a, b) => new Vector3Int(c0.x + Mathf.RoundToInt(fw.x * b + sd.x * a), 0, c0.z + Mathf.RoundToInt(fw.z * b + sd.z * a));
+            for (int a = -16; a <= 16; a++)
+                for (int b = -4; b <= 26; b++)
+                {
+                    var q = at(a, b);
+                    if (!VoxelWorld.InBounds(q.x, 1, q.z)) continue;
+                    for (int yy = fy - 4; yy < fy; yy++) w.Set(new Vector3Int(q.x, yy, q.z), Block.Grass);
+                    for (int yy = fy; yy < fy + 22 && yy < VoxelWorld.Height; yy++) w.Set(new Vector3Int(q.x, yy, q.z), Block.Air);
+                }
+
+            // 2) Coins de blocs (occlusion ambiante) : petit bâtiment en escalier
+            for (int a = -3; a <= 3; a++)
+                for (int b = 6; b <= 10; b++)
+                    for (int h = 0; h < 4; h++)
+                        if (h <= (3 - Mathf.Abs(a)) && (b - 6) <= 4 - h) w.Set(at(a, b) + Vector3Int.up * (fy + h), h == 0 ? Block.Cobble : h == 1 ? Block.Brick : Block.Planks);
+            for (int i = 0; i < 6; i++) yield return null;
+            var bc = new Vector3(at(0, 8).x + 0.5f, fy + 1f, at(0, 8).z + 0.5f);
+            yield return Hold(bc - fw * 6f + sd * 4f + Vector3.up * 3f, bc, 0.6f);
+            yield return Shot("r2_coins_ombres.png", null);
+            for (int a = -3; a <= 3; a++) for (int b = 6; b <= 10; b++) for (int h = 0; h < 5; h++) w.Set(at(a, b) + Vector3Int.up * (fy + h), Block.Air);
+
+            // 3) Effondrement : tour en T (pilier + plateau) et arbre coupé à la base
+            var tb = at(-4, 12);
+            for (int h = 0; h < 6; h++) w.Set(tb + Vector3Int.up * (fy + h), Block.Cobble);
+            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) w.Set(tb + new Vector3Int(dx, fy + 6, dz), Block.Planks);
+            var tr = at(4, 12);
+            for (int h = 0; h < 6; h++) w.Set(tr + Vector3Int.up * (fy + h), Block.Log);
+            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int dy = 4; dy <= 7; dy++)
+                        if (Mathf.Abs(dx) + Mathf.Abs(dz) + Mathf.Max(0, dy - 6) * 2 <= 3 && !(dx == 0 && dz == 0 && dy < 6)) w.Set(tr + new Vector3Int(dx, fy + dy, dz), Block.Leaves);
+            for (int i = 0; i < 8; i++) yield return null;
+            var mid = (VoxelWorld.Center(tb) + VoxelWorld.Center(tr)) * 0.5f; mid.y = fy + 3f;
+            var camP = mid - fw * 13f + Vector3.up * 2f;
+            yield return Hold(camP, mid, 0.5f);
+            yield return Shot("r3a_avant.png", null);
+            w.Break(tb + Vector3Int.up * fy);
+            w.Break(tr + Vector3Int.up * fy);
+            for (float k = 0; k < 0.35f; k += Time.deltaTime) { look(camP, mid); yield return null; }
+            yield return Shot("r3b_chute.png", null);
+            for (float k = 0; k < 0.9f; k += Time.deltaTime) { look(camP, mid); yield return null; }
+            yield return Shot("r3c_chute.png", null);
+            for (float k = 0; k < 2.5f; k += Time.deltaTime) { look(camP, mid); yield return null; }
+            yield return Shot("r3d_au_sol.png", null);
+            Debug.Log("[Capture] Corps effondrés : " + FallingStructure.LiveBlocks + " blocs");
+
+            // 4) Eau : bassin, objets et corps qui tombent dedans
+            var pc = at(0, 20);
+            for (int a = -4; a <= 4; a++)
+                for (int b = -4; b <= 4; b++)
+                {
+                    var q = new Vector3Int(pc.x + a, 0, pc.z + b);
+                    bool rim = Mathf.Abs(a) == 4 || Mathf.Abs(b) == 4;
+                    for (int yy = fy - 3; yy < fy; yy++) w.Set(new Vector3Int(q.x, yy, q.z), rim ? Block.Cobble : Block.Water);
+                }
+            for (int i = 0; i < 8; i++) yield return null;
+            var pool = new Vector3(pc.x + 0.5f, fy, pc.z + 0.5f);
+            var dropped = new List<Rigidbody>();
+            var pl = FallingStructure.Spawn(new List<Vector3Int> { Vector3Int.zero }, new List<Block> { Block.Planks }, Vector3.down * 2f, Random.insideUnitSphere)?.GetComponent<Rigidbody>(); if (pl != null) { pl.transform.position = pool + new Vector3(-1.5f, 3f, -1f); dropped.Add(pl); }
+            var st = FallingStructure.Spawn(new List<Vector3Int> { Vector3Int.zero }, new List<Block> { Block.Stone }, Vector3.down * 2f, Random.insideUnitSphere)?.GetComponent<Rigidbody>(); if (st != null) { st.transform.position = pool + new Vector3(1.2f, 3.5f, 0.5f); dropped.Add(st); }
+            var crate = ItemFactory.Spawn(ItemKind.Barrel, pool + new Vector3(0.2f, 3f, -2f), Random.rotation);
+            var cr = ItemFactory.Spawn(ItemKind.Crate, pool + new Vector3(-0.5f, 4f, 1.6f), Random.rotation);
+            var npc = RagdollEnemy.Spawn(EnemyKind.Zombie, pool + new Vector3(1.8f, 2.5f, -1.5f), 0f);
+            yield return new WaitForSeconds(0.2f);
+            if (npc != null) npc.Kill();
+            var poolCam = pool - fw * 7f + sd * 2f + Vector3.up * 3.2f;
+            for (float k = 0; k < 0.5f; k += Time.deltaTime) { look(poolCam, pool); yield return null; }
+            yield return Shot("r4a_plouf.png", null);
+            for (float k = 0; k < 4f; k += Time.deltaTime) { look(poolCam, pool); yield return null; }
+            yield return Shot("r4b_flotte.png", null);
+            foreach (var go in new[] { crate, cr }) if (go != null) Debug.Log("[Capture] Eau : " + go.name + " y=" + go.transform.position.y.ToString("F2") + " (surface " + (fy - 0.12f) + ")");
+            foreach (var rb in dropped) if (rb != null) Debug.Log("[Capture] Eau : " + rb.name + " y=" + rb.position.y.ToString("F2"));
+
+            // 5) Explosion d'un mur : débris
+            var wallC = at(0, 14);
+            for (int a = -4; a <= 4; a++) for (int h = 0; h < 7; h++) w.Set(at(a, 14) + Vector3Int.up * (fy + h), h < 2 ? Block.Cobble : Block.Brick);
+            for (int a = -1; a <= 1; a++) for (int h = 7; h < 9; h++) w.Set(at(a, 14) + Vector3Int.up * (fy + h), Block.Planks);
+            for (int i = 0; i < 8; i++) yield return null;
+            var wc = new Vector3(wallC.x + 0.5f, fy + 3f, wallC.z + 0.5f);
+            var wcam = wc - fw * 9f + sd * 3f + Vector3.up * 1.5f;
+            yield return Hold(wcam, wc, 0.3f);
+            Explosion.Detonate(wc + Vector3.up * -1.5f - fw * 0.6f, 3.2f, 1f);
+            for (float k = 0; k < 0.6f; k += Time.deltaTime) { look(wcam, wc); yield return null; }
+            yield return Shot("r5a_explosion_mur.png", null);
+            for (float k = 0; k < 2.5f; k += Time.deltaTime) { look(wcam, wc); yield return null; }
+            yield return Shot("r5b_apres.png", null);
+
+            // 6) Coucher de soleil
+            Settings.TimeOfDay = 18.6f; Settings.Notify();
+            yield return Hold(origin + Vector3.up * 6f, origin + fw * 30f + Vector3.up * 3f, 0.6f);
+            yield return Shot("r6_coucher.png", null);
         }
 
         IEnumerator Shot(string name, Action pose)

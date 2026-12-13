@@ -65,6 +65,8 @@ namespace BlockForge
             UI.InventoryMenu.Create();
             UI.WatchMenu.Create();
             EnvironmentController.Create(sun, sky, sign);
+            PostFx.Create();
+            WaterPhysics.Create();
             CaptureDirector.TryStart();
         }
 

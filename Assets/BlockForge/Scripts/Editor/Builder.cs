@@ -134,6 +134,12 @@ namespace BlockForge.EditorTools
             mVox.SetColor("_BaseColor", Color.white);
             mVox.SetFloat("_Smoothness", 0.05f);
 
+            // Terrain : shader maison (occlusion ambiante par sommet + atlas HD) ; repli Simple Lit.
+            var voxLit = Shader.Find("BlockForge/VoxelLit");
+            var mTer = Mat("BF_VoxelAO", voxLit != null ? voxLit : simple);
+            mTer.SetColor("_BaseColor", Color.white);
+            if (voxLit == null) Debug.LogWarning("[BlockForge] Shader BlockForge/VoxelLit introuvable : repli Simple Lit");
+
             Mat("BF_Unlit", unlit);
 
             var tr = Mat("BF_Transparent", unlit);
@@ -157,7 +163,16 @@ namespace BlockForge.EditorTools
                 s.SetFloat("_Exposure", 1.25f);
             }
 
-            foreach (var n in new[] { "BF_Lit", "BF_Voxel", "BF_Unlit", "BF_Transparent", "BF_Particle", "BF_Additive", "BF_Sky" })
+            // Profil de rendu cinéma présent dans le build : garde les variantes de post-traitement.
+            string postPath = Root + "/Resources/BF_Post.asset";
+            if (AssetDatabase.LoadAssetAtPath<VolumeProfile>(postPath) == null)
+            {
+                var prof = BlockForge.PostFx.MakeProfile();
+                AssetDatabase.CreateAsset(prof, postPath);
+                foreach (var c in prof.components) AssetDatabase.AddObjectToAsset(c, prof);
+            }
+
+            foreach (var n in new[] { "BF_Lit", "BF_Voxel", "BF_VoxelAO", "BF_Unlit", "BF_Transparent", "BF_Particle", "BF_Additive", "BF_Sky" })
             {
                 var m = AssetDatabase.LoadAssetAtPath<Material>(MaterialsDir + "/" + n + ".mat");
                 if (m != null) EditorUtility.SetDirty(m);

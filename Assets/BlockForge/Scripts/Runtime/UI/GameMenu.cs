@@ -512,6 +512,11 @@ namespace BlockForge.UI
             Slider("Résolution de rendu", 0.7f, 1.5f, 0.05f, () => Settings.RenderScale, v => Settings.RenderScale = v, Pct, "Plus haut = plus net, moins fluide");
             Choice("Anticrénelage (MSAA)", new[] { "Non", "2x", "4x" }, () => Math.Max(0, Array.IndexOf(Settings.MsaaValues, Settings.Msaa)), v => Settings.Msaa = Settings.MsaaValues[v]);
             Choice("Ombres", new[] { "Non", "Oui" }, () => Settings.Shadows, v => Settings.Shadows = v);
+            Toggle("Rendu cinéma", () => Settings.Cinematic, v => Settings.Cinematic = v, "Tonemapping et couleurs réalistes");
+            Toggle("Textures HD", () => Settings.HdTextures, v => Settings.HdTextures = v, "Textures lissées en relief (au prochain lancement)");
+            Toggle("Occlusion ambiante", () => Settings.AmbientOcclusion, v => Settings.AmbientOcclusion = v, "Coins des blocs ombrés (au prochain lancement)");
+            Toggle("Effondrements", () => Settings.Collapse, v => Settings.Collapse = v, "Les blocs non soutenus tombent");
+            Toggle("Physique de l'eau", () => Settings.WaterPhysics, v => Settings.WaterPhysics = v, "Flottaison, freinage, éclaboussures");
             Slider("Distance d'affichage", 40f, 200f, 5f, () => Settings.FogDistance, v => Settings.FogDistance = v, v => Mathf.RoundToInt(v) + " m", "Distance du brouillard");
             Slider("Particules", 0f, 2f, 0.1f, () => Settings.Particles, v => Settings.Particles = v, Pct);
             Toggle("Montre au poignet", () => Settings.ShowWrist, v => Settings.ShowWrist = v);

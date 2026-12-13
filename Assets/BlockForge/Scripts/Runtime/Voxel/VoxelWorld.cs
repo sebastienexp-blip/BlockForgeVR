@@ -50,7 +50,7 @@ namespace BlockForge.Voxel
             var go = new GameObject("VoxelWorld");
             var w = go.AddComponent<VoxelWorld>();
             Instance = w;
-            w._mat = Mats.Voxel(TextureAtlas.Build());
+            w._mat = Settings.AmbientOcclusion ? Mats.VoxelTerrain(TextureAtlas.Build()) : Mats.Voxel(TextureAtlas.Build());
             w._blocks = new byte[SizeX * Height * SizeZ];
             w._prot = new byte[SizeX * Height * SizeZ];
             w._chunks = new Chunk[ChunksX, ChunksZ];
@@ -243,6 +243,7 @@ namespace BlockForge.Voxel
             if (!Blocks.Solid(b) || b == Block.Bedrock) return;
             if (IsProtected(p)) { if (effects) FX.Sparks(Center(p), 6); return; }
             Set(p, WaterNeighbour(p) ? Block.Water : Block.Air);
+            QueueCollapse(p);
             Stats.BlocksBroken++;
             if (effects)
             {
@@ -292,6 +293,7 @@ namespace BlockForge.Voxel
                         if (b == Block.Obsidian && d > radius * 0.4f) continue;
                         if (b == Block.Tnt) { _pendingTnt.Add((p, Time.time + UnityEngine.Random.Range(0.25f, 0.6f))); continue; }
                         Set(p, Block.Air);
+                        if (d > radius - 1.6f) QueueCollapse(p);   // bord du cratère : vérifie ce qui tient encore
                         if ((count++ & 7) == 0) FX.BlockBurst(Center(p), Blocks.Get(b).Debris, 4);
                         if (count < 10 && UnityEngine.Random.value < 0.35f) FX.PhysicalDebris(Center(p), Blocks.Get(b).Debris, center);
                     }
@@ -309,6 +311,8 @@ namespace BlockForge.Voxel
                 if (Get(p) == Block.Tnt) { Set(p, Block.Air); Explosion.Detonate(Center(p), 4.2f, 1f); }
             }
 
+            ProcessCollapse();
+
             // Reconstruction des morceaux modifiés (au plus 4 par image pour rester fluide)
             int budget = 4;
             for (int cx = 0; cx < ChunksX && budget > 0; cx++)
@@ -322,6 +326,99 @@ namespace BlockForge.Voxel
                 foreach (var kv in _cracks) if (Time.time - kv.Value.Last > 5f) _tmpKeys.Add(kv.Key);
                 foreach (var k in _tmpKeys) { Destroy(_cracks[k].Go); _cracks.Remove(k); }
             }
+        }
+
+        // ───────────────────────── Effondrements ─────────────────────────
+        // Après chaque bloc cassé, les voisins cherchent un appui (sol, roche mère, gros massif). Un groupe
+        // isolé (arbre coupé à la base, pont dont on a retiré le pilier, plafond sans murs…) devient un corps rigide qui tombe.
+        readonly Queue<Vector3Int> _collapseQ = new Queue<Vector3Int>();
+        int[] _visit;
+        int _visitId, _batchStart;
+        const int IslandMax = 500;
+        static readonly Vector3Int[] N6 =
+        {
+            new Vector3Int(1, 0, 0), new Vector3Int(-1, 0, 0), new Vector3Int(0, 1, 0),
+            new Vector3Int(0, -1, 0), new Vector3Int(0, 0, 1), new Vector3Int(0, 0, -1)
+        };
+        readonly List<Vector3Int> _island = new List<Vector3Int>(IslandMax + 8);
+        readonly Stack<Vector3Int> _stack = new Stack<Vector3Int>(512);
+        public static bool CollapseDiag;
+
+        public void QueueCollapse(Vector3Int p)
+        {
+            if (!Settings.Collapse || _collapseQ.Count > 600 || _blocks == null) return;
+            _collapseQ.Enqueue(p);
+        }
+
+        void ProcessCollapse()
+        {
+            if (_collapseQ.Count == 0) return;
+            if (_visit == null || _visit.Length != _blocks.Length) { _visit = new int[_blocks.Length]; _visitId = 0; }
+            if (_visitId > int.MaxValue - 100000) { Array.Clear(_visit, 0, _visit.Length); _visitId = 0; }
+            _batchStart = ++_visitId;
+            int budget = 24;
+            while (_collapseQ.Count > 0 && budget-- > 0)
+            {
+                var p = _collapseQ.Dequeue();
+                for (int k = 0; k < 6; k++)
+                {
+                    var q = p + N6[k];
+                    if (!InBounds(q.x, q.y, q.z) || !Blocks.Solid(Get(q))) continue;
+                    if (_visit[Idx(q.x, q.y, q.z)] >= _batchStart) continue;   // déjà vu : appuyé
+                    if (!FindIsland(q)) continue;
+                    Detach(_island);
+                }
+            }
+        }
+
+        /// <summary>Vrai si le groupe relié à <paramref name="start"/> ne touche aucun appui (résultat dans _island).</summary>
+        bool FindIsland(Vector3Int start)
+        {
+            int id = ++_visitId;
+            _island.Clear(); _stack.Clear();
+            _stack.Push(start);
+            _visit[Idx(start.x, start.y, start.z)] = id;
+            while (_stack.Count > 0)
+            {
+                var c = _stack.Pop();
+                if (c.y <= 1 || IsProtected(c) || Get(c) == Block.Bedrock) return false;
+                _island.Add(c);
+                if (_island.Count > IslandMax) return false;
+                for (int k = 0; k < 6; k++)
+                {
+                    var n = c + N6[k];
+                    if (!InBounds(n.x, n.y, n.z)) continue;
+                    if (!Blocks.Solid((Block)_blocks[Idx(n.x, n.y, n.z)])) continue;
+                    int vi = Idx(n.x, n.y, n.z);
+                    if (_visit[vi] == id) continue;
+                    if (_visit[vi] >= _batchStart) return false;   // touche un groupe déjà reconnu comme appuyé
+                    _visit[vi] = id;
+                    _stack.Push(n);
+                }
+            }
+            return _island.Count > 0;
+        }
+
+        void Detach(List<Vector3Int> cells)
+        {
+            var list = new List<Vector3Int>(cells);
+            var types = new List<Block>(list.Count);
+            int minCx = int.MaxValue, maxCx = int.MinValue, minCz = int.MaxValue, maxCz = int.MinValue;
+            foreach (var c in list) types.Add(Get(c));
+            foreach (var c in list)
+            {
+                Set(c, Block.Air);
+                minCx = Mathf.Min(minCx, c.x / ChunkSize); maxCx = Mathf.Max(maxCx, c.x / ChunkSize);
+                minCz = Mathf.Min(minCz, c.z / ChunkSize); maxCz = Mathf.Max(maxCz, c.z / ChunkSize);
+            }
+            foreach (var c in list) if (WaterNeighbour(c)) SetRaw(c.x, c.y, c.z, Block.Water);
+            // Reconstruction immédiate : le corps rigide ne doit pas naître dans l'ancien collider
+            for (int cx = Mathf.Max(0, minCx - 1); cx <= Mathf.Min(ChunksX - 1, maxCx + 1); cx++)
+                for (int cz = Mathf.Max(0, minCz - 1); cz <= Mathf.Min(ChunksZ - 1, maxCz + 1); cz++)
+                    if (_chunks[cx, cz].Dirty) _chunks[cx, cz].Rebuild(this);
+            var fs = FallingStructure.Spawn(list, types, new Vector3(0f, -0.4f, 0f), UnityEngine.Random.insideUnitSphere * 0.25f);
+            if (CollapseDiag) Debug.Log("[BlockForge] Effondrement : " + list.Count + " blocs détachés");
+            if (fs != null) Sfx.BlockBreak(types[0], fs.transform.position + Vector3.one * 0.5f);
         }
 
         // ───────────────────────── Génération ─────────────────────────

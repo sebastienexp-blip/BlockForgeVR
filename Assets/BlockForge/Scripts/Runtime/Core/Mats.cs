@@ -76,6 +76,21 @@ namespace BlockForge
             return m;
         }
 
+        static Material _terrain;
+
+        /// <summary>Matériau du terrain (morceaux de monde) : occlusion ambiante par sommet.</summary>
+        public static Material VoxelTerrain(Texture2D atlas)
+        {
+            if (_terrain != null) return _terrain;
+            var t = Resources.Load<Material>("Materials/BF_VoxelAO");
+            if (t == null || t.shader == null || !t.shader.isSupported) return Voxel(atlas);
+            var m = _terrain = new Material(t);
+            if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", atlas);
+            SetColor(m, Color.white);
+            m.enableInstancing = true;
+            return m;
+        }
+
         static Material _glass;
 
         /// <summary>Verre et glace : atlas avec transparence.</summary>

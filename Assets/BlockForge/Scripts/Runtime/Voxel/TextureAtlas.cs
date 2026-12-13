@@ -33,6 +33,19 @@ namespace BlockForge.Voxel
 
         internal static void End()
         {
+            Texture2D tex;
+            if (Settings.HdTextures)
+            {
+                try { tex = BuildHd(_px, _next); }
+                catch (Exception e) { Debug.LogWarning("[BlockForge] Atlas HD impossible : " + e.Message); tex = BuildPixel(); }
+            }
+            else tex = BuildPixel();
+            Texture = tex;
+            _px = null;
+        }
+
+        static Texture2D BuildPixel()
+        {
             var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false)
             {
                 filterMode = FilterMode.Point,
@@ -41,8 +54,102 @@ namespace BlockForge.Voxel
             };
             tex.SetPixels32(_px);
             tex.Apply(false, true);
-            Texture = tex;
-            _px = null;
+            return tex;
+        }
+
+        /// <summary>Facteur d'agrandissement de l'atlas HD (tuiles de 64 px).</summary>
+        public const int HdScale = 4;
+
+        /// <summary>
+        /// Atlas « réaliste » : chaque tuile 16 px est agrandie ×4 avec un lissage doux (sans flou de bord entre tuiles),
+        /// reçoit un grain fin procédural et un relief (éclairage rasant calculé depuis la luminosité). Mipmaps limités
+        /// à 3 niveaux pour éviter le scintillement au loin sans faire déborder les tuiles voisines.
+        /// </summary>
+        static Texture2D BuildHd(Color32[] src, int tilesUsed)
+        {
+            const int S = HdScale, T = Tile, HT = Tile * HdScale, HS = Size * HdScale;
+            var dst = new Color32[HS * HS];
+            var r = new float[HT * HT]; var g = new float[HT * HT]; var b = new float[HT * HT]; var a = new float[HT * HT];
+            var h = new float[HT * HT];
+            // Poids d'interpolation : S positions fractionnaires seulement (agrandissement entier)
+            var i0 = new int[S]; var wt = new float[S];
+            for (int k = 0; k < S; k++)
+            {
+                float u = (k + 0.5f) / S - 0.5f;
+                int fl = Mathf.FloorToInt(u);
+                float f = u - fl;
+                f = Mathf.Lerp(f, f * f * (3f - 2f * f), 0.65f);   // lissage « net » : garde la structure
+                i0[k] = fl; wt[k] = f;
+            }
+            int count = Mathf.Min(tilesUsed, Tiles * Tiles);
+            uint seed = 2166136261u;
+            for (int tile = 0; tile < count; tile++)
+            {
+                int tx = tile % Tiles, ty = tile / Tiles;
+                int bx = tx * T, by = (Tiles - 1 - ty) * T;
+                bool any = false;
+                for (int y = 0; y < T && !any; y++) for (int x = 0; x < T; x++) if (src[(by + y) * Size + bx + x].a > 0) { any = true; break; }
+                if (!any) continue;
+
+                for (int y = 0; y < HT; y++)
+                {
+                    int sy = y / S, ky = y % S;
+                    int y0 = (sy + i0[ky] + T) % T, y1 = (y0 + 1) % T;
+                    float fy = wt[ky];
+                    for (int x = 0; x < HT; x++)
+                    {
+                        int sx = x / S, kx = x % S;
+                        int x0 = (sx + i0[kx] + T) % T, x1 = (x0 + 1) % T;
+                        float fx = wt[kx];
+                        var c00 = src[(by + y0) * Size + bx + x0]; var c10 = src[(by + y0) * Size + bx + x1];
+                        var c01 = src[(by + y1) * Size + bx + x0]; var c11 = src[(by + y1) * Size + bx + x1];
+                        float w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+                        int j = y * HT + x;
+                        r[j] = c00.r * w00 + c10.r * w10 + c01.r * w01 + c11.r * w11;
+                        g[j] = c00.g * w00 + c10.g * w10 + c01.g * w01 + c11.g * w11;
+                        b[j] = c00.b * w00 + c10.b * w10 + c01.b * w01 + c11.b * w11;
+                        a[j] = c00.a * w00 + c10.a * w10 + c01.a * w01 + c11.a * w11;
+                        // grain fin (2 octaves) : aspect de matière réelle
+                        seed = seed * 1664525u + 1013904223u;
+                        float n1 = ((seed >> 9) & 0xFFFF) / 65535f - 0.5f;
+                        float n2 = Hash(tile, x >> 1, y >> 1) - 0.5f;
+                        float grain = 1f + n1 * 0.07f + n2 * 0.09f;
+                        r[j] *= grain; g[j] *= grain; b[j] *= grain;
+                        h[j] = (r[j] * 0.3f + g[j] * 0.59f + b[j] * 0.11f) / 255f;
+                    }
+                }
+                // Relief : lumière rasante venant du haut-gauche
+                for (int y = 0; y < HT; y++)
+                    for (int x = 0; x < HT; x++)
+                    {
+                        int j = y * HT + x;
+                        float hl = h[y * HT + (x - 1 + HT) % HT], hr = h[y * HT + (x + 1) % HT];
+                        float hu = h[((y + 1) % HT) * HT + x], hd = h[((y - 1 + HT) % HT) * HT + x];
+                        float shade = Mathf.Clamp(1f + ((hu - hd) - (hr - hl)) * 1.35f, 0.82f, 1.18f);
+                        int ox = bx * S + x, oy = by * S + y;
+                        dst[oy * HS + ox] = new Color32(B8(r[j] * shade), B8(g[j] * shade), B8(b[j] * shade), B8(a[j]));
+                    }
+            }
+            var tex = new Texture2D(HS, HS, TextureFormat.RGBA32, 3, false)
+            {
+                filterMode = FilterMode.Trilinear,
+                anisoLevel = 4,
+                wrapMode = TextureWrapMode.Clamp,
+                mipMapBias = -0.3f,
+                name = "BlockForgeAtlasHD"
+            };
+            tex.SetPixels32(dst, 0);
+            tex.Apply(true, true);
+            return tex;
+        }
+
+        static byte B8(float v) => (byte)(v < 0f ? 0 : v > 255f ? 255 : v);
+
+        static float Hash(int t, int x, int y)
+        {
+            uint hsh = (uint)(t * 73856093) ^ (uint)(x * 19349663) ^ (uint)(y * 83492791);
+            hsh ^= hsh >> 13; hsh *= 0x5bd1e995; hsh ^= hsh >> 15;
+            return (hsh & 0xFFFF) / 65535f;
         }
 
         /// <summary>Réserve une tuile et la peint.</summary>

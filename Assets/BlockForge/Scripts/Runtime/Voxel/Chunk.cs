@@ -19,6 +19,8 @@ namespace BlockForge.Voxel
         static readonly List<Vector3> V = new List<Vector3>(24000);
         static readonly List<Vector3> N = new List<Vector3>(24000);
         static readonly List<Vector2> U = new List<Vector2>(24000);
+        static readonly List<Color32> C = new List<Color32>(24000);   // occlusion ambiante par sommet (canal R)
+        static readonly byte[] AoLevel = { 105, 160, 210, 255 };
         static readonly List<int> T = new List<int>(36000);
         static readonly List<int> TG = new List<int>(6000);   // faces de verre / glace (2e matériau, transparent)
 
@@ -67,9 +69,9 @@ namespace BlockForge.Voxel
         public void Rebuild(VoxelWorld w)
         {
             Dirty = false;
-            V.Clear(); N.Clear(); U.Clear(); T.Clear(); TG.Clear();
+            V.Clear(); N.Clear(); U.Clear(); C.Clear(); T.Clear(); TG.Clear();
             int x0 = Cx * VoxelWorld.ChunkSize, z0 = Cz * VoxelWorld.ChunkSize;
-            const float inset = 0.0006f;
+            const float inset = 0.0012f;   // marge contre le débordement entre tuiles (mipmaps)
             const float ts = 1f / TextureAtlas.Tiles;
 
             for (int y = 0; y < VoxelWorld.Height; y++)
@@ -100,8 +102,25 @@ namespace BlockForge.Voxel
                             U.Add(uv0 + new Vector2(inset, ts - inset));
                             U.Add(uv0 + new Vector2(ts - inset, ts - inset));
                             U.Add(uv0 + new Vector2(ts - inset, inset));
-                            tris.Add(start); tris.Add(start + 1); tris.Add(start + 2);
-                            tris.Add(start); tris.Add(start + 2); tris.Add(start + 3);
+                            // Occlusion ambiante : coins assombris par les blocs voisins (3 voisins par sommet)
+                            int a0 = 3, a1 = 3, a2 = 3, a3 = 3;
+                            if (!glass)
+                            {
+                                a0 = Ao(w, x, y, z, f, c[0]); a1 = Ao(w, x, y, z, f, c[1]);
+                                a2 = Ao(w, x, y, z, f, c[2]); a3 = Ao(w, x, y, z, f, c[3]);
+                            }
+                            C.Add(new Color32(AoLevel[a0], 255, 255, 255)); C.Add(new Color32(AoLevel[a1], 255, 255, 255));
+                            C.Add(new Color32(AoLevel[a2], 255, 255, 255)); C.Add(new Color32(AoLevel[a3], 255, 255, 255));
+                            if (a0 + a2 >= a1 + a3)
+                            {
+                                tris.Add(start); tris.Add(start + 1); tris.Add(start + 2);
+                                tris.Add(start); tris.Add(start + 2); tris.Add(start + 3);
+                            }
+                            else
+                            {   // diagonale retournée : pas de dégradé « en papillon »
+                                tris.Add(start + 1); tris.Add(start + 2); tris.Add(start + 3);
+                                tris.Add(start + 1); tris.Add(start + 3); tris.Add(start);
+                            }
                         }
                     }
 
@@ -109,6 +128,7 @@ namespace BlockForge.Voxel
             _mesh.SetVertices(V);
             _mesh.SetNormals(N);
             _mesh.SetUVs(0, U);
+            _mesh.SetColors(C);
             _mesh.subMeshCount = 2;
             _mesh.SetTriangles(T, 0);
             _mesh.SetTriangles(TG, 1);
@@ -122,6 +142,23 @@ namespace BlockForge.Voxel
             _waterMesh.SetTriangles(WT, 0);
             _waterMesh.RecalculateBounds();
             WV.Clear(); WN.Clear(); WT.Clear();
+        }
+
+        /// <summary>Niveau d'occlusion 0 (coin très fermé) … 3 (dégagé) d'un sommet de face.</summary>
+        static int Ao(VoxelWorld w, int x, int y, int z, int f, Vector3 corner)
+        {
+            var d = Dirs[f];
+            int ox = x + d.x, oy = y + d.y, oz = z + d.z;
+            int axis = d.x != 0 ? 0 : d.y != 0 ? 1 : 2;
+            int ua = axis == 0 ? 1 : 0, va = axis == 2 ? 1 : 2;
+            int su = corner[ua] > 0.5f ? 1 : -1, sv = corner[va] > 0.5f ? 1 : -1;
+            var u = Vector3Int.zero; u[ua] = su;
+            var v = Vector3Int.zero; v[va] = sv;
+            bool s1 = Blocks.Opaque(w.Get(ox + u.x, oy + u.y, oz + u.z));
+            bool s2 = Blocks.Opaque(w.Get(ox + v.x, oy + v.y, oz + v.z));
+            if (s1 && s2) return 0;
+            bool cn = Blocks.Opaque(w.Get(ox + u.x + v.x, oy + u.y + v.y, oz + u.z + v.z));
+            return 3 - ((s1 ? 1 : 0) + (s2 ? 1 : 0) + (cn ? 1 : 0));
         }
 
         static readonly List<Vector3> WV = new List<Vector3>(4000);

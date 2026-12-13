@@ -69,6 +69,11 @@ namespace BlockForge
         public static bool ShowFps;
         public static bool ShowWrist = true;
         public static bool ShowSign = true;
+        public static bool AmbientOcclusion = true;  // coins de blocs ombrés (au prochain lancement)
+        public static bool HdTextures = true;        // textures haute définition lissées (au prochain lancement)
+        public static bool Cinematic = true;         // rendu cinéma : tonemapping + étalonnage des couleurs
+        public static bool Collapse = true;          // blocs non soutenus qui s'effondrent
+        public static bool WaterPhysics = true;      // flottaison et freinage dans l'eau
 
         // ── Météo
         public static int Weather;                 // voir WeatherSystem.Names
@@ -119,6 +124,8 @@ namespace BlockForge
             Particles = F("parts", Particles); DayCycle = B("daycyc", DayCycle); DayMinutes = F("daymin", DayMinutes);
             TimeOfDay = F("tod", TimeOfDay); Msaa = I("msaa", Msaa); ShowFps = B("fps", ShowFps);
             ShowWrist = B("wrist", ShowWrist); ShowSign = B("sign", ShowSign);
+            AmbientOcclusion = B("ao", AmbientOcclusion); HdTextures = B("hdtex", HdTextures); Cinematic = B("cine", Cinematic);
+            Collapse = B("collapse", Collapse); WaterPhysics = B("wphys", WaterPhysics);
             MasterVolume = F("vol", MasterVolume); SfxVolume = F("sfx", SfxVolume); AmbienceVolume = F("amb", AmbienceVolume);
             WorldType = I("wtype", WorldType); MapType = Mathf.Clamp(I("map", MapType), 0, MapNames.Length - 1); ArenaIndestructible = B("arenaprot", ArenaIndestructible); TowerCheckpoints = B("towercp", TowerCheckpoints);
             Weather = I("weather", Weather); WeatherAuto = B("wauto", WeatherAuto); WeatherIntensity = F("wint", WeatherIntensity); Clouds = B("clouds", Clouds);
@@ -136,6 +143,7 @@ namespace BlockForge
             SF("laser", LaserRange); SB("ghost", ShowGhost); SB("lbreak", LaserBreak); SF("mine", MiningPower); SB("bfx", BreakEffects);
             SF("rscale", RenderScale); SI("shadows", Shadows); SF("fog", FogDistance); SF("parts", Particles); SB("daycyc", DayCycle);
             SF("daymin", DayMinutes); SF("tod", TimeOfDay); SI("msaa", Msaa); SB("fps", ShowFps); SB("wrist", ShowWrist); SB("sign", ShowSign);
+            SB("ao", AmbientOcclusion); SB("hdtex", HdTextures); SB("cine", Cinematic); SB("collapse", Collapse); SB("wphys", WaterPhysics);
             SF("vol", MasterVolume); SF("sfx", SfxVolume); SF("amb", AmbienceVolume); SI("wtype", WorldType); SI("map", MapType); SB("arenaprot", ArenaIndestructible); SB("towercp", TowerCheckpoints);
             SI("weather", Weather); SB("wauto", WeatherAuto); SF("wint", WeatherIntensity); SB("clouds", Clouds);
             PlayerPrefs.Save();
@@ -158,6 +166,7 @@ namespace BlockForge
             LaserRange = 9f; ShowGhost = true; LaserBreak = true; MiningPower = 1f; BreakEffects = true;
             RenderScale = 1f; Shadows = 1; FogDistance = 120f; Particles = 1f; DayCycle = false; DayMinutes = 12f; TimeOfDay = 11f; Msaa = 4;
             ShowFps = false; ShowWrist = true; ShowSign = true;
+            AmbientOcclusion = true; HdTextures = true; Cinematic = true; Collapse = true; WaterPhysics = true;
             MasterVolume = 1f; SfxVolume = 1f; AmbienceVolume = 0.5f; WorldType = 0;
             Weather = 0; WeatherAuto = false; WeatherIntensity = 1f; Clouds = true;
             Notify();
