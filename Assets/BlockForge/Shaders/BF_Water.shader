@@ -10,8 +10,8 @@ Shader "BlockForge/Water"
 {
     Properties
     {
-        _ScatterColor ("Couleur diffusée", Color) = (0.02, 0.22, 0.26, 1)
-        _DeepColor ("Couleur du fond lointain", Color) = (0.01, 0.07, 0.12, 1)
+        _ScatterColor ("Couleur diffusée", Color) = (0.03, 0.30, 0.36, 1)
+        _DeepColor ("Couleur du fond lointain", Color) = (0.015, 0.13, 0.22, 1)
         _Absorb ("Absorption RVB (par m)", Vector) = (0.55, 0.16, 0.11, 0)
         _WaveAmp ("Hauteur des vagues", Float) = 0.055
         _WaveSpeed ("Vitesse", Float) = 1
@@ -201,7 +201,7 @@ Shader "BlockForge/Water"
 
                 // reflets
                 float3 R = reflect(-V, n); R.y = abs(R.y);
-                half3 sky = lerp(skyH, skyZ, sqrt(saturate(R.y)));
+                half3 sky = lerp(skyH, skyZ, pow(saturate(R.y), 0.3)) * half3(0.85, 0.95, 1.05);
                 half sunAlign = saturate(dot(R, sun.direction));
                 half3 sunRefl = sun.color * (pow(sunAlign, 900.0) * 18.0 + pow(sunAlign, 90.0) * 0.6) * sun.shadowAttenuation;
                 half glint = step(0.985, Noise(i.positionWS.xz * 18.0 + t * 2.0)) * pow(sunAlign, 20.0) * 3.0 * calm;
