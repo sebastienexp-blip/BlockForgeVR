@@ -27,7 +27,7 @@ Shader "BlockForge/Water"
             Tags { "LightMode"="UniversalForward" }
             Blend One OneMinusSrcAlpha
             ZWrite Off
-            Cull Off
+            Cull Back      // le maillage contient les deux sens : la bonne face est choisie selon le côté
 
             HLSLPROGRAM
             #pragma vertex vert
@@ -145,12 +145,14 @@ Shader "BlockForge/Water"
                 return o;
             }
 
-            half4 frag (Varyings i, bool front : SV_IsFrontFace) : SV_Target
+            half4 frag (Varyings i) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 float t = _Time.y * _WaveSpeed;
                 float3 V = normalize(GetWorldSpaceViewDir(i.positionWS));
                 float3 n = normalize(i.normalWS);
+                bool front = dot(n, V) >= 0.0;      // au-dessus de la surface (sinon : vue depuis l'eau)
+                if (!front) n = -n;
                 bool top = n.y > 0.5;
                 float depth = i.color.b * 10.0;
                 float calm = saturate(depth / 1.5);
@@ -174,7 +176,7 @@ Shader "BlockForge/Water"
 
                 if (!front)
                 {
-                    float3 nb = -n;
+                    float3 nb = n;
                     half cosI = saturate(dot(nb, V));
                     half snell = smoothstep(0.62, 0.72, cosI);
                     half3 under = _ScatterColor.rgb * (ambient + sun.color * 0.4) * 1.4;

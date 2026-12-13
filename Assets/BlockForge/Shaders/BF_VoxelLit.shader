@@ -119,9 +119,9 @@ Shader "BlockForge/VoxelLit"
                 half ndl = saturate((dot(n, sun.direction) + _Wrap) / (1.0h + _Wrap));
                 half3 direct = sun.color * (ndl * sun.shadowAttenuation * sun.distanceAttenuation);
                 // Reflet spéculaire (Blinn-Phong normalisé) : léger à sec, marqué sous la pluie
-                half gloss = lerp(24.0h, 260.0h, wet);
+                half gloss = lerp(24.0h, 110.0h, wet);
                 half3 H = normalize(sun.direction + V);
-                half spec = pow(saturate(dot(n, H)), gloss) * (gloss + 8.0h) / 25.0h * lerp(_Spec * 0.15h, 0.9h, wet);
+                half spec = pow(saturate(dot(n, H)), gloss) * (gloss + 8.0h) / 25.0h * lerp(_Spec * 0.15h, 0.28h, wet);
                 half3 specular = sun.color * spec * sun.shadowAttenuation * ndl;
 
                 #if defined(_ADDITIONAL_LIGHTS)
