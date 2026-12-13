@@ -1234,6 +1234,7 @@ namespace BlockForge
             }
             var c0 = VoxelWorld.ToBlock(origin);
             int fy = w.SurfaceY(c0.x, c0.z);
+            origin.y = fy;
             Func<int, int, Vector3Int> at = (a, b) => new Vector3Int(c0.x + Mathf.RoundToInt(fw.x * b + sd.x * a), 0, c0.z + Mathf.RoundToInt(fw.z * b + sd.z * a));
             for (int a = -18; a <= 18; a++)
                 for (int b = -4; b <= 30; b++)
@@ -1279,11 +1280,13 @@ namespace BlockForge
             // Le joueur nage avec les bras
             var L = XRInput.Left; var R = XRInput.Right;
             rig.TeleportTo(pool + Vector3.down * 3.2f - fw * 3f, Quaternion.LookRotation(fw));
-            yield return new WaitForSeconds(0.3f);
+            for (float k = 0; k < 0.3f; k += Time.deltaTime) { head.localPosition = new Vector3(0f, 1.62f, 0f); head.localRotation = Quaternion.identity; yield return null; }
             var p0 = rig.transform.position;
+            Debug.Log("[Capture] Nage joueur : départ y=" + p0.y.ToString("F2") + " dans l'eau=" + rig.InWater);
             for (float k = 0; k < 1.6f; k += Time.deltaTime)
             {
                 float ph = Mathf.Repeat(k, 0.8f) < 0.5f ? 1f : -0.3f;   // poussée puis retour lent
+                head.localPosition = new Vector3(0f, 1.62f, 0f); head.localRotation = Quaternion.identity;
                 L.Tracked = R.Tracked = true;
                 L.Position = new Vector3(-0.3f, 1.0f, 0.3f); R.Position = new Vector3(0.3f, 1.0f, 0.3f);
                 L.Velocity = R.Velocity = new Vector3(0f, -0.4f, -2.6f) * ph;

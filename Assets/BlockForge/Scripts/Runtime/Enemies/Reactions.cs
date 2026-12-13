@@ -14,6 +14,7 @@ namespace BlockForge.Enemies
     {
         float _fearUntil, _staggerUntil, _reflexGuardUntil, _nextReflexGuard, _swimPhase, _writheT, _lastAlarmScream;
         Vector3 _fearFrom, _staggerDir;
+        float _limp;   // jambe blessée : il boite (0..1)
         public bool Swimming { get; private set; }
         public bool Panicking => Time.time < _fearUntil;
         public Vector3 HeadPosition => _head != null ? _head.transform.position : transform.position;
@@ -51,6 +52,21 @@ namespace BlockForge.Enemies
             _staggerUntil = Time.time + Mathf.Clamp(0.35f + strength * 0.25f, 0.4f, 1.3f);
         }
 
+        /// <summary>Coup à la jambe : boiterie durable, le pas de la jambe blessée raccourcit.</summary>
+        void HurtLeg(RagdollPart part, float damage)
+        {
+            if (part == _uLegL || part == _lLegL || part == _uLegR || part == _lLegR)
+                _limp = Mathf.Clamp01(_limp + damage / 35f);
+        }
+
+        /// <summary>Boiterie dans la démarche : la jambe blessée reste plus droite et le corps penche.</summary>
+        void LimpPose()
+        {
+            if (_limp < 0.05f || Crawling) return;
+            float k = Mathf.Sin(_walkPhase);
+            Pose(_chest, 6f * _limp, 0f, k * 9f * _limp);
+        }
+
         /// <summary>Cible de déplacement en cas de peur.</summary>
         void ReactGoal(ref Vector3 target, ref float stopDist, ref float speedMul, ref bool aggressive)
         {
@@ -66,6 +82,7 @@ namespace BlockForge.Enemies
         /// <summary>Direction imposée pendant un pas de rattrapage.</summary>
         void ReactSteer(ref Vector3 dir, ref float speedMul, ref bool turn)
         {
+            if (_limp > 0.02f) { speedMul *= 1f - 0.6f * _limp; _limp = Mathf.MoveTowards(_limp, 0f, Time.fixedDeltaTime * 0.01f); }
             if (Time.time < _staggerUntil)
             {
                 dir = _staggerDir; speedMul = Mathf.Max(speedMul, 1.7f); turn = false;   // recule sans se retourner
@@ -94,6 +111,7 @@ namespace BlockForge.Enemies
                     }
                 }
             }
+            LimpPose();
             bool armsL = _uArmL.Joint != null && _lArmL.Joint != null, armsR = _uArmR.Joint != null && _lArmR.Joint != null;
             if (t < _reflexGuardUntil)
             {
@@ -132,8 +150,8 @@ namespace BlockForge.Enemies
                 float sp = Mathf.Sin(_swimPhase), cp = Mathf.Cos(_swimPhase);
                 // tête hors de l'eau : poussée vers le haut sur la tête et le buste
                 bool headIn = w.IsWater(_head.transform.position + Vector3.up * 0.1f);
-                _head.Body.AddForce(Vector3.up * (headIn ? 18f : 6f), ForceMode.Acceleration);
-                _chest.Body.AddForce(Vector3.up * (headIn ? 10f : 4f), ForceMode.Acceleration);
+                _head.Body.AddForce(Vector3.up * (headIn ? 26f : 7f), ForceMode.Acceleration);
+                _chest.Body.AddForce(Vector3.up * (headIn ? 14f : 5f), ForceMode.Acceleration);
                 // nage vers la cible (ou loin du danger)
                 var fwd = Quaternion.Euler(0f, _rootYaw, 0f) * Vector3.forward;
                 _chest.Body.AddForce(fwd * (2.2f + Mathf.Max(0f, sp) * 2.5f), ForceMode.Acceleration);

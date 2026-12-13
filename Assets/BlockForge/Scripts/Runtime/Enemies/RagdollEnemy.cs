@@ -775,6 +775,7 @@ namespace BlockForge.Enemies
             _pain = Mathf.Clamp01(_pain + damage / 60f);
             ApplyDamage(damage, stun, !GoreSurvive || part.IsHead);
             if (Alive && Kind != EnemyKind.Dummy) React(part, point, damage);
+            if (Alive && Kind != EnemyKind.Dummy) HurtLeg(part, damage);
             if (Alive && Kind != EnemyKind.Dummy && stun < 0.9f && knock > 0.6f) Stagger(flat, knock);
             if (Alive && !IsHostile && VRRig.Instance != null) Scare(VRRig.Instance.Head.position, Random.Range(6f, 10f));
             if (Alive && damage > 8f && Time.time > _nextGroan - 3f) { Sfx.Play(VoiceKey(false), _head.transform.position, Mathf.Clamp(damage / 35f, 0.35f, 1f), 1f); _nextGroan = Time.time + 2f; }
