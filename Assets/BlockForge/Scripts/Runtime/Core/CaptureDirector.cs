@@ -1264,10 +1264,9 @@ namespace BlockForge
             yield return Shot("w3_sous_l_eau.png", null);
 
             // PNJ poussé dans l'eau : il nage
-            var swimmer = RagdollEnemy.SpawnCharacter(CharacterSpec.Extras[0], Ground(pool - fw * 6f + Vector3.up * 3f), Quaternion.LookRotation(fw).eulerAngles.y);
+            var swimmer = RagdollEnemy.SpawnCharacter(CharacterSpec.Extras[0], pool - fw * 2f + Vector3.down * 1.2f, Quaternion.LookRotation(fw).eulerAngles.y);
             var cow = Animal.Spawn(Sp("Vache"), Ground(pool - fw * 6f + sd * 3f + Vector3.up * 3f));
             yield return new WaitForSeconds(1.5f);
-            if (swimmer != null) swimmer.Push(fw * 260f + Vector3.up * 60f);
             if (cow != null) cow.GetComponent<Rigidbody>().AddForce(fw * 7f + Vector3.up * 3f, ForceMode.VelocityChange);
             var sc = pool - fw * 8f + sd * 5f + Vector3.up * 3.5f;
             for (float k = 0; k < 2f; k += Time.deltaTime) { look(sc, pool - fw * 2f); yield return null; }
@@ -1297,13 +1296,13 @@ namespace BlockForge
             yield return new WaitForSeconds(0.3f);
 
             // Bousculade : il recule en moulinant des bras
-            var bump = RagdollEnemy.SpawnCharacter(CharacterSpec.Extras[1], Ground(origin + fw * 4f - sd * 4f), Quaternion.LookRotation(-fw).eulerAngles.y);
+            var bump = RagdollEnemy.SpawnCharacter(CharacterSpec.Extras[1], Ground(origin + fw * 4f - sd * 9f), Quaternion.LookRotation(-fw).eulerAngles.y);
             yield return new WaitForSeconds(1.8f);
-            var bc = origin + fw * 4f - sd * 4f + Vector3.up * 1.2f;
+            var bc = origin + fw * 4f - sd * 9f + Vector3.up * 1.2f;
             if (bump != null) bump.Push(fw * 140f);
-            for (float k = 0; k < 0.35f; k += Time.deltaTime) { look(bc - fw * 2.5f + sd * 3.5f, bc); yield return null; }
+            for (float k = 0; k < 0.35f; k += Time.deltaTime) { look(bc - fw * 3.5f - sd * 3f, bc); yield return null; }
             yield return Shot("n1_bouscule.png", null);
-            for (float k = 0; k < 0.4f; k += Time.deltaTime) { look(bc - fw * 2.5f + sd * 3.5f, bc + fw); yield return null; }
+            for (float k = 0; k < 0.4f; k += Time.deltaTime) { look(bc - fw * 3.5f - sd * 3f, bc + fw); yield return null; }
             yield return Shot("n1b_bouscule.png", null);
 
             // Panique : explosion près de civils

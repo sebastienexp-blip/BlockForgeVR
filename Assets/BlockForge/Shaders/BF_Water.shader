@@ -5,8 +5,8 @@ Shader "BlockForge/Water"
 {
     Properties
     {
-        _ShallowColor ("Eau claire", Color) = (0.16, 0.46, 0.48, 0.50)
-        _DeepColor ("Eau profonde", Color) = (0.03, 0.14, 0.22, 0.88)
+        _ShallowColor ("Eau claire", Color) = (0.10, 0.48, 0.55, 0.42)
+        _DeepColor ("Eau profonde", Color) = (0.02, 0.17, 0.30, 0.85)
         _WaveAmp ("Hauteur des vagues", Float) = 0.045
         _WaveSpeed ("Vitesse", Float) = 1
         _Gloss ("Brillance du soleil", Float) = 220
@@ -40,6 +40,9 @@ Shader "BlockForge/Water"
                 float _WaveSpeed;
                 float _Gloss;
             CBUFFER_END
+
+            half4 _BF_SkyZenith;
+            half4 _BF_SkyHorizon;
 
             struct Attributes
             {
@@ -129,8 +132,9 @@ Shader "BlockForge/Water"
                 // reflet du ciel (sonde ambiante dans la direction réfléchie, ciel un peu plus clair)
                 half3 R = reflect(-V, n);
                 R.y = abs(R.y);
-                half3 sky = SampleSH(R) * 1.25 + half3(0.02, 0.03, 0.05);
-                half3 col = lerp(lit, sky, fresnel * (front ? 0.85 : 0.25));
+                half3 skyGrad = lerp(_BF_SkyHorizon.rgb, _BF_SkyZenith.rgb, sqrt(saturate(R.y)));
+                half3 sky = (dot(skyGrad, 1) > 0.01) ? skyGrad : SampleSH(R) * 1.25;
+                half3 col = lerp(lit, sky, fresnel * (front ? 0.7 : 0.2));
 
                 // reflet du soleil
                 half3 H = normalize(sun.direction + V);

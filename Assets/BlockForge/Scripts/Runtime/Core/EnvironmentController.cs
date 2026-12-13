@@ -82,6 +82,9 @@ namespace BlockForge
                 if (Settings.TimeOfDay >= 24f) Settings.TimeOfDay -= 24f;
             }
             ApplyTime();
+            // Couleurs du ciel pour les reflets de l'eau
+            Shader.SetGlobalColor("_BF_SkyZenith", RenderSettings.ambientSkyColor * 1.25f);
+            Shader.SetGlobalColor("_BF_SkyHorizon", RenderSettings.fogColor);
             Stats.PlaySeconds += Time.unscaledDeltaTime;
             _saveTimer += Time.unscaledDeltaTime;
             if (_saveTimer > 60f) { _saveTimer = 0f; Stats.Save(); Settings.Save(); }

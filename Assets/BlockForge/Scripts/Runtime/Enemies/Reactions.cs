@@ -146,7 +146,17 @@ namespace BlockForge.Enemies
                 if (Random.value < dt * 0.8f) FX.Splash(_head.transform.position + fwd * 0.3f);
                 return;
             }
-            if (!resync || IsHeldByPlayer()) return;
+            // Attrapé par le joueur : il se débat (bras et jambes), crie, et panique s'il est civil
+            if (IsHeldByPlayer())
+            {
+                _writheT += dt * 7f;
+                foreach (var limb in new[] { _lArmL, _lArmR, _lLegL, _lLegR })
+                    if (limb != null && limb.Joint != null)
+                        limb.Body.AddForce(new Vector3(Mathf.Sin(_writheT + limb.GetInstanceID()), Mathf.Cos(_writheT * 1.3f + limb.GetInstanceID()), Mathf.Sin(_writheT * 0.7f)) * 40f * Mathf.Max(0.3f, _strength), ForceMode.Acceleration);
+                if (!IsHostile && VRRig.Instance != null) Scare(VRRig.Instance.Head.position, 6f);
+                return;
+            }
+            if (!resync) return;
             // Chute : bras tendus vers le sol pour se protéger
             var pv = _chest.Body.linearVelocity;
             if (pv.y < -1.8f && _strength < 0.5f)
