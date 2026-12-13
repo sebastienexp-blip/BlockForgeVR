@@ -1150,7 +1150,7 @@ namespace BlockForge
             // 3) Effondrement : tour en T (pilier + plateau) et arbre coupé à la base
             var tb = at(-4, 12);
             for (int h = 0; h < 6; h++) w.Set(tb + Vector3Int.up * (fy + h), Block.Cobble);
-            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) w.Set(tb + new Vector3Int(dx, fy + 6, dz), Block.Planks);
+            for (int dx = -1; dx <= 4; dx++) for (int dz = -1; dz <= 1; dz++) w.Set(tb + new Vector3Int(dx, fy + 6, dz), Block.Planks);   // plateau en porte-à-faux
             var tr = at(4, 12);
             for (int h = 0; h < 6; h++) w.Set(tr + Vector3Int.up * (fy + h), Block.Log);
             for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int dy = 4; dy <= 7; dy++)
@@ -1182,8 +1182,8 @@ namespace BlockForge
             for (int i = 0; i < 8; i++) yield return null;
             var pool = new Vector3(pc.x + 0.5f, fy, pc.z + 0.5f);
             var dropped = new List<Rigidbody>();
-            var pl = FallingStructure.Spawn(new List<Vector3Int> { Vector3Int.zero }, new List<Block> { Block.Planks }, Vector3.down * 2f, Random.insideUnitSphere)?.GetComponent<Rigidbody>(); if (pl != null) { pl.transform.position = pool + new Vector3(-1.5f, 3f, -1f); dropped.Add(pl); }
-            var st = FallingStructure.Spawn(new List<Vector3Int> { Vector3Int.zero }, new List<Block> { Block.Stone }, Vector3.down * 2f, Random.insideUnitSphere)?.GetComponent<Rigidbody>(); if (st != null) { st.transform.position = pool + new Vector3(1.2f, 3.5f, 0.5f); dropped.Add(st); }
+            var pl = FallingStructure.Spawn(new List<Vector3Int> { Vector3Int.zero }, new List<Block> { Block.Planks }, Vector3.down * 2f, Random.insideUnitSphere, pool + new Vector3(-1.5f, 3f, -1f), Random.rotation)?.GetComponent<Rigidbody>(); if (pl != null) dropped.Add(pl);
+            var st = FallingStructure.Spawn(new List<Vector3Int> { Vector3Int.zero }, new List<Block> { Block.Stone }, Vector3.down * 2f, Random.insideUnitSphere, pool + new Vector3(1.2f, 3.5f, 0.5f), Random.rotation)?.GetComponent<Rigidbody>(); if (st != null) dropped.Add(st);
             var crate = ItemFactory.Spawn(ItemKind.Barrel, pool + new Vector3(0.2f, 3f, -2f), Random.rotation);
             var cr = ItemFactory.Spawn(ItemKind.Crate, pool + new Vector3(-0.5f, 4f, 1.6f), Random.rotation);
             var npc = RagdollEnemy.Spawn(EnemyKind.Zombie, pool + new Vector3(1.8f, 2.5f, -1.5f), 0f);
@@ -1212,7 +1212,7 @@ namespace BlockForge
             yield return Shot("r5b_apres.png", null);
 
             // 6) Coucher de soleil
-            Settings.TimeOfDay = 18.6f; Settings.Notify();
+            Settings.TimeOfDay = 17.6f; Settings.Notify();
             yield return Hold(origin + Vector3.up * 6f, origin + fw * 30f + Vector3.up * 3f, 0.6f);
             yield return Shot("r6_coucher.png", null);
         }

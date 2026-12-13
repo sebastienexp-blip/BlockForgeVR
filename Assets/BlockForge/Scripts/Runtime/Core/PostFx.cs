@@ -27,17 +27,13 @@ namespace BlockForge
         {
             var p = ScriptableObject.CreateInstance<VolumeProfile>();
             p.name = "BF_Post";
-            var tm = p.Add<Tonemapping>(true);
-            tm.mode.Override(TonemappingMode.ACES);
+            // Pas de tonemapping (le rendu Quest est en LDR : il écraserait les ombres et les crépuscules)
             var ca = p.Add<ColorAdjustments>(true);
-            ca.postExposure.Override(0.42f);   // l'ACES assombrit : on compense
-            ca.contrast.Override(6f);
-            ca.saturation.Override(12f);
+            ca.postExposure.Override(0.05f);
+            ca.contrast.Override(14f);         // plus de profondeur
+            ca.saturation.Override(-10f);      // couleurs moins « jouet », plus naturelles
             var wb = p.Add<WhiteBalance>(true);
-            wb.temperature.Override(5f);
-            var lgg = p.Add<LiftGammaGain>(true);
-            lgg.lift.Override(new Vector4(1f, 1f, 1.02f, -0.015f));   // noirs plus profonds, légèrement froids
-            lgg.gain.Override(new Vector4(1.02f, 1f, 0.98f, 0.02f));
+            wb.temperature.Override(7f);       // lumière du jour légèrement chaude
             return p;
         }
 

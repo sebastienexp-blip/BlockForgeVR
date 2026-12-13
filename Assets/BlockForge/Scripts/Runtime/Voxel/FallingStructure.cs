@@ -39,6 +39,10 @@ namespace BlockForge.Voxel
 
         /// <summary>Crée un corps rigide à partir de blocs (coordonnées monde) déjà retirés du monde.</summary>
         public static FallingStructure Spawn(List<Vector3Int> cells, List<Block> types, Vector3 velocity, Vector3 angular)
+            => Spawn(cells, types, velocity, angular, null, Quaternion.identity);
+
+        /// <summary>Variante avec position/rotation imposées (coin minimal du groupe).</summary>
+        public static FallingStructure Spawn(List<Vector3Int> cells, List<Block> types, Vector3 velocity, Vector3 angular, Vector3? origin, Quaternion rotation)
         {
             if (cells.Count == 0) return null;
             while (Live.Count >= MaxBodies || (LiveBlocks + cells.Count > MaxBlocks && Live.Count > 0)) Live[0].Kill(true);
@@ -46,7 +50,7 @@ namespace BlockForge.Voxel
             foreach (var c in cells) min = Vector3Int.Min(min, c);
             var go = new GameObject("Effondrement (" + cells.Count + " blocs)");
             go.layer = Layers.Props;
-            go.transform.position = min;
+            go.transform.SetPositionAndRotation(origin ?? (Vector3)min, rotation);
             var fs = go.AddComponent<FallingStructure>();
             for (int i = 0; i < cells.Count; i++) { fs._cells.Add(cells[i] - min); fs._types.Add(types[i]); }
             fs._rb = go.AddComponent<Rigidbody>();
@@ -167,8 +171,8 @@ namespace BlockForge.Voxel
                 if (Random.value < 0.55f)
                 {
                     // bloc isolé qui roule
-                    var one = Spawn(new List<Vector3Int> { Vector3Int.zero }, new List<Block> { b }, v * 0.5f + Random.insideUnitSphere * 2.5f, Random.insideUnitSphere * 6f);
-                    if (one != null) { one.transform.position = wp - transform.rotation * (Vector3.one * 0.5f); one.transform.rotation = transform.rotation; }
+                    Spawn(new List<Vector3Int> { Vector3Int.zero }, new List<Block> { b }, v * 0.5f + Random.insideUnitSphere * 2.5f, Random.insideUnitSphere * 6f,
+                        wp - transform.rotation * (Vector3.one * 0.5f), transform.rotation);
                 }
                 else
                 {

@@ -416,7 +416,13 @@ namespace BlockForge.Voxel
             for (int cx = Mathf.Max(0, minCx - 1); cx <= Mathf.Min(ChunksX - 1, maxCx + 1); cx++)
                 for (int cz = Mathf.Max(0, minCz - 1); cz <= Mathf.Min(ChunksZ - 1, maxCz + 1); cz++)
                     if (_chunks[cx, cz].Dirty) _chunks[cx, cz].Rebuild(this);
-            var fs = FallingStructure.Spawn(list, types, new Vector3(0f, -0.4f, 0f), UnityEngine.Random.insideUnitSphere * 0.25f);
+            // Une coupe n'est jamais parfaite : les groupes hauts et étroits basculent (arbre abattu, pilier…)
+            int minY = int.MaxValue, maxY = int.MinValue, minX = int.MaxValue, maxX = int.MinValue, minZ = int.MaxValue, maxZ = int.MinValue;
+            foreach (var c in list) { minY = Mathf.Min(minY, c.y); maxY = Mathf.Max(maxY, c.y); minX = Mathf.Min(minX, c.x); maxX = Mathf.Max(maxX, c.x); minZ = Mathf.Min(minZ, c.z); maxZ = Mathf.Max(maxZ, c.z); }
+            float tall = (maxY - minY + 1f) / Mathf.Max(1f, Mathf.Min(maxX - minX + 1f, maxZ - minZ + 1f));
+            var tilt = UnityEngine.Random.insideUnitCircle.normalized;
+            var ang = new Vector3(tilt.x, 0f, tilt.y) * Mathf.Clamp(tall * 0.12f, 0.05f, 0.45f);
+            var fs = FallingStructure.Spawn(list, types, new Vector3(0f, -0.4f, 0f), ang);
             if (CollapseDiag) Debug.Log("[BlockForge] Effondrement : " + list.Count + " blocs détachés");
             if (fs != null) Sfx.BlockBreak(types[0], fs.transform.position + Vector3.one * 0.5f);
         }

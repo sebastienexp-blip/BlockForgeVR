@@ -20,7 +20,7 @@ namespace BlockForge.Voxel
         static readonly List<Vector3> N = new List<Vector3>(24000);
         static readonly List<Vector2> U = new List<Vector2>(24000);
         static readonly List<Color32> C = new List<Color32>(24000);   // occlusion ambiante par sommet (canal R)
-        static readonly byte[] AoLevel = { 105, 160, 210, 255 };
+        static readonly byte[] AoLevel = { 82, 145, 205, 255 };
         static readonly List<int> T = new List<int>(36000);
         static readonly List<int> TG = new List<int>(6000);   // faces de verre / glace (2e matériau, transparent)
 
@@ -60,7 +60,7 @@ namespace BlockForge.Voxel
             _waterMesh.MarkDynamic();
             wgo.AddComponent<MeshFilter>().sharedMesh = _waterMesh;
             var wr = wgo.AddComponent<MeshRenderer>();
-            if (_waterMat == null) _waterMat = Mats.Transparent(new Color(0.22f, 0.48f, 0.85f, 0.58f));
+            if (_waterMat == null) _waterMat = Mats.Transparent(new Color(0.13f, 0.33f, 0.47f, 0.68f))   // eau plus naturelle (vert-bleu profond);
             wr.sharedMaterial = _waterMat;
             wr.shadowCastingMode = ShadowCastingMode.Off;
             Dirty = true;
