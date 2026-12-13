@@ -277,7 +277,7 @@ namespace BlockForge.Player
                 ArmStroke(L, ref _strokeL, dt);
                 ArmStroke(R, ref _strokeR, dt);
                 _swimVel *= Mathf.Exp(-1.7f * dt);                          // résistance de l'eau
-                if (_swimVel.magnitude > 5f) _swimVel = _swimVel.normalized * 5f;
+                if (_swimVel.magnitude > 3.2f) _swimVel = _swimVel.normalized * 3.2f;
                 // Flottaison : le corps remonte doucement jusqu'à avoir la tête hors de l'eau, sinon coule lentement
                 bool chestIn = world.IsWater(Head.position + Vector3.down * 0.35f);
                 float target = chestIn ? (HeadUnderwater ? 0.35f : 0.15f) : -0.6f;
@@ -377,7 +377,7 @@ namespace BlockForge.Player
             if (sp < 0.55f) return;
             // main ouverte (pas de gâchette) = plus de surface → plus de poussée
             float palm = c.Grip > 0.6f ? 0.55f : 1f;
-            _swimVel -= v * (2.4f * palm * Mathf.Clamp01((sp - 0.55f) / 1.2f) * dt * 6f);
+            _swimVel -= v * (2.4f * palm * Mathf.Clamp01((sp - 0.55f) / 1.2f) * dt * 2.6f);
             if (cooldown <= 0f && sp > 1.3f)
             {
                 cooldown = 0.45f;
