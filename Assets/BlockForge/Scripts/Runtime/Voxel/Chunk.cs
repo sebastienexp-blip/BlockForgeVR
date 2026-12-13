@@ -60,7 +60,7 @@ namespace BlockForge.Voxel
             _waterMesh.MarkDynamic();
             wgo.AddComponent<MeshFilter>().sharedMesh = _waterMesh;
             var wr = wgo.AddComponent<MeshRenderer>();
-            if (_waterMat == null) _waterMat = Mats.Transparent(new Color(0.13f, 0.33f, 0.47f, 0.68f))   // eau plus naturelle (vert-bleu profond);
+            if (_waterMat == null) _waterMat = Mats.Transparent(new Color(0.13f, 0.33f, 0.47f, 0.68f)); // eau plus naturelle (vert-bleu profond)
             wr.sharedMaterial = _waterMat;
             wr.shadowCastingMode = ShadowCastingMode.Off;
             Dirty = true;
