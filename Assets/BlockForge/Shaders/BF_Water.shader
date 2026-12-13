@@ -189,7 +189,8 @@ Shader "BlockForge/Water"
                 half fresnel = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
 
                 // absorption : trajet optique dans l'eau
-                float path = depth / max(abs(V.y), 0.12);
+                // dessus : colonne d'eau vue sous un angle ; côtés (chutes, bords) : environ un bloc d'épaisseur
+                float path = top ? depth / max(abs(V.y), 0.12) : 1.0 / max(ndv, 0.35);
                 float3 T = exp(-_Absorb.xyz * path);
                 half Tavg = dot(T, float3(0.3333, 0.3333, 0.3333));
                 half3 light = ambient * 0.85 + sun.color * saturate(sun.direction.y) * 0.6 * sunShadow;
@@ -212,7 +213,7 @@ Shader "BlockForge/Water"
                 half foamTex = Fbm(fp * 3.2 + float2(t * 0.25, -t * 0.18)) * 0.65 + Fbm(fp * 7.5 - float2(t * 0.4, t * 0.3)) * 0.35;
                 half band = shore * (0.75 + 0.25 * sin(t * 1.6 + fp.x * 1.3 + fp.y * 0.9));
                 half foam = smoothstep(1.0 - band, 1.0 - band + 0.12, foamTex) * band;
-                half crestFoam = smoothstep(0.82, 0.98, i.crest) * smoothstep(0.55, 0.8, foamTex) * calm * 0.6;
+                half crestFoam = smoothstep(0.93, 1.0, i.crest) * smoothstep(0.62, 0.85, foamTex) * calm * 0.35;
                 foam = saturate(max(foam, crestFoam));
                 half3 foamCol = half3(0.92, 0.96, 0.97) * (ambient * 0.9 + sun.color * saturate(sun.direction.y) * 0.75 * sunShadow);
 
