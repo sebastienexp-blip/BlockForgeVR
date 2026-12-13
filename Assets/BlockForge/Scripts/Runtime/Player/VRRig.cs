@@ -338,6 +338,32 @@ namespace BlockForge.Player
             AfterMove();
         }
 
+        float _nextBodyPush;
+
+        /// <summary>
+        /// Le corps du joueur pousse ce qu'il touche en marchant : objets libres, PNJ (qui chancellent et reculent),
+        /// animaux (qui s'écartent). La poussée dépend de la vitesse du joueur.
+        /// </summary>
+        void OnControllerColliderHit(ControllerColliderHit hit)
+        {
+            var rb = hit.rigidbody;
+            if (rb == null || rb.isKinematic) return;
+            var v = _cc.velocity; v.y = 0f;
+            float sp = v.magnitude;
+            if (sp < 0.3f || Vector3.Dot(hit.moveDirection, v.normalized) < 0.2f) return;
+            var dir = new Vector3(hit.moveDirection.x, 0f, hit.moveDirection.z).normalized;
+            var part = rb.GetComponent<Enemies.RagdollPart>();
+            if (part != null && part.Owner != null)
+            {
+                if (Time.time < _nextBodyPush) return;
+                _nextBodyPush = Time.time + 0.25f;
+                part.Owner.Push(dir * (25f + sp * 30f));
+                return;
+            }
+            float massK = Mathf.Clamp(80f / Mathf.Max(1f, rb.mass), 0.05f, 1f);
+            rb.AddForceAtPosition(dir * sp * 2.2f * massK, hit.point, ForceMode.VelocityChange);
+        }
+
         /// <summary>Brasse : une main rapide sous l'eau pousse l'eau vers l'arrière → le corps avance vers l'avant.</summary>
         void ArmStroke(XRController c, ref float cooldown, float dt)
         {

@@ -9,6 +9,8 @@ Shader "BlockForge/VoxelLit"
         _BaseColor ("Couleur", Color) = (1,1,1,1)
         _AOStrength ("Occlusion ambiante", Range(0,1)) = 1
         _Wrap ("Lumière enveloppante", Range(0,1)) = 0.15
+        _Bump ("Relief", Range(0,0.2)) = 0.05
+        _Spec ("Brillance", Range(0,1)) = 0.12
     }
 
     SubShader
@@ -22,7 +24,10 @@ Shader "BlockForge/VoxelLit"
             half4 _BaseColor;
             half _AOStrength;
             half _Wrap;
+            half _Bump;
+            half _Spec;
         CBUFFER_END
+        float _BF_Rain;
         ENDHLSL
 
         Pass
@@ -85,7 +90,27 @@ Shader "BlockForge/VoxelLit"
                 UNITY_SETUP_INSTANCE_ID(i);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 half4 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv) * _BaseColor;
-                half3 n = normalize(i.normalWS);
+                float3 n = normalize(i.normalWS);
+                float3 V = normalize(GetWorldSpaceViewDir(i.positionWS));
+                // Relief par pixel (gradient de surface, méthode des dérivées) : la luminance de la texture sert de hauteur
+                float dist = length(_WorldSpaceCameraPos - i.positionWS);
+                float bump = _Bump * saturate(1.5 - dist / 24.0);
+                if (bump > 0.001)
+                {
+                    float h = dot(albedo.rgb, float3(0.3, 0.59, 0.11));
+                    float3 dpdx = ddx(i.positionWS), dpdy = ddy(i.positionWS);
+                    float dhdx = ddx(h), dhdy = ddy(h);
+                    float3 r1 = cross(dpdy, n), r2 = cross(n, dpdx);
+                    float det = dot(dpdx, r1);
+                    if (abs(det) > 1e-8)
+                    {
+                        float3 grad = (dhdx * r1 + dhdy * r2) / det;
+                        n = normalize(n - grad * bump * 1.5);
+                    }
+                }
+                // Pluie : les surfaces exposées au ciel deviennent sombres et brillantes
+                half wet = _BF_Rain * saturate(i.normalWS.y) * saturate(i.color.r * 1.3 - 0.2);
+                albedo.rgb *= lerp(1.0h, 0.62h, wet);
                 half ao = lerp(1.0h, i.color.r, _AOStrength);
                 ao = ao * ao * (3.0h - 2.0h * ao) * 0.35h + ao * 0.65h; // courbe douce
 
@@ -93,6 +118,11 @@ Shader "BlockForge/VoxelLit"
                 Light sun = GetMainLight(sc);
                 half ndl = saturate((dot(n, sun.direction) + _Wrap) / (1.0h + _Wrap));
                 half3 direct = sun.color * (ndl * sun.shadowAttenuation * sun.distanceAttenuation);
+                // Reflet spéculaire (Blinn-Phong normalisé) : léger à sec, marqué sous la pluie
+                half gloss = lerp(24.0h, 260.0h, wet);
+                half3 H = normalize(sun.direction + V);
+                half spec = pow(saturate(dot(n, H)), gloss) * (gloss + 8.0h) / 25.0h * lerp(_Spec * 0.15h, 0.9h, wet);
+                half3 specular = sun.color * spec * sun.shadowAttenuation * ndl;
 
                 #if defined(_ADDITIONAL_LIGHTS)
                 uint count = GetAdditionalLightsCount();
@@ -104,7 +134,9 @@ Shader "BlockForge/VoxelLit"
                 #endif
 
                 half3 ambient = SampleSH(n);
-                half3 col = albedo.rgb * (ambient * ao + direct * lerp(1.0h, ao, 0.45h));
+                // Ciel reflété en rasant (Fresnel) sur les surfaces mouillées
+                half fres = pow(1.0h - saturate(dot(n, V)), 5.0h) * wet * 0.5h;
+                half3 col = albedo.rgb * (ambient * ao + direct * lerp(1.0h, ao, 0.45h)) + specular * ao + SampleSH(reflect(-V, n)) * fres;
                 col = MixFog(col, i.fog);
                 return half4(col, 1.0h);
             }

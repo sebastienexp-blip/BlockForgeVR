@@ -1326,6 +1326,14 @@ namespace BlockForge
             var ac = origin + fw * 3f + sd * 1.5f + Vector3.up * 0.4f;
             for (float k = 0; k < 0.8f; k += Time.deltaTime) { look(ac - fw * 2.5f + Vector3.up * 1f, ac); yield return null; }
             yield return Shot("a1_mort_animal.png", null);
+
+            // Pluie : ronds sur l'eau, sol mouillé et brillant
+            Settings.Weather = 2; Settings.Notify();
+            yield return Hold(pool - fw * 9f + Vector3.up * 2.2f, pool + fw * 2f, 4f);
+            yield return Shot("w6_pluie_eau.png", null);
+            yield return Hold(origin + Vector3.up * 1.7f - fw * 2f, origin + fw * 5f, 0.5f);
+            yield return Shot("w7_pluie_sol.png", null);
+            Settings.Weather = 0; Settings.Notify();
         }
 
         IEnumerator Shot(string name, Action pose)

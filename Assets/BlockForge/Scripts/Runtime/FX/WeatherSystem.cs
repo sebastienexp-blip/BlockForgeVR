@@ -165,6 +165,7 @@ namespace BlockForge
             var er = _rain.emission; er.rateOverTime = rain * k * 1800f * Settings.Particles * inside;
             var es = _snow.emission; es.rateOverTime = snow * k * 320f * Settings.Particles * inside;
             Sfx.SetRain(Mathf.Clamp01(rain * k) * Settings.AmbienceVolume);
+            Shader.SetGlobalFloat("_BF_Rain", Mathf.Clamp01(rain * k));   // gouttes qui frappent l'eau
 
             // Nuages qui dérivent (et disparaissent quand il fait beau)
             _clouds.position = new Vector3(rig.transform.position.x, 0, rig.transform.position.z);

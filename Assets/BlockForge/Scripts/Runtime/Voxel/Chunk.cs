@@ -168,9 +168,18 @@ namespace BlockForge.Voxel
         static readonly List<Color32> WC = new List<Color32>(4000);   // R = rive (écume), G = sommet de surface (vagues)
 
         /// <summary>Faces d'eau visibles (contre l'air) ; la surface est légèrement plus basse que le bloc.</summary>
+        static int ColumnDepth(VoxelWorld w, int x, int y, int z)
+        {
+            int d = 0;
+            for (int yy = y; yy >= 0 && d < 10 && w.Get(x, yy, z) == Block.Water; yy--) d++;
+            return d;
+        }
+
         static void AddWater(VoxelWorld w, int x, int y, int z, int lx, int lz)
         {
             bool surface = w.Get(x, y + 1, z) != Block.Water;
+            // Profondeur de la colonne d'eau (pour la couleur physique de l'eau, sans texture de profondeur)
+            byte depthB = (byte)Mathf.Clamp(ColumnDepth(w, x, y, z) * 25, 0, 255);
             for (int f = 0; f < 6; f++)
             {
                 var d = Dirs[f];
@@ -194,7 +203,15 @@ namespace BlockForge.Voxel
                                 if (Blocks.Solid(w.Get(wx + ox, y, wz + oz)) || Blocks.Solid(w.Get(wx + ox, y + 1, wz + oz))) { shore = 255; break; }
                     }
                     else if (f != 2 && f != 3) shore = 90;
-                    WC.Add(new Color32(shore, (byte)(top ? 255 : 0), 0, 255));
+                    byte vd = depthB;
+                    if (top)
+                    {   // moyenne des 4 colonnes autour du coin : la profondeur tombe à 0 contre les rives (dégradé doux)
+                        int wx = x + (c[i].x > 0.5f ? 0 : -1), wz = z + (c[i].z > 0.5f ? 0 : -1);
+                        float sum = 0f;
+                        for (int ox = 0; ox < 2; ox++) for (int oz = 0; oz < 2; oz++) sum += ColumnDepth(w, wx + ox, y, wz + oz);
+                        vd = (byte)Mathf.Clamp(sum * 0.25f * 25f, 0f, 255f);
+                    }
+                    WC.Add(new Color32(shore, (byte)(top ? 255 : 0), vd, 255));
                 }
                 WT.Add(start); WT.Add(start + 1); WT.Add(start + 2);
                 WT.Add(start); WT.Add(start + 2); WT.Add(start + 3);
