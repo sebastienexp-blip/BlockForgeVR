@@ -86,7 +86,7 @@ namespace BlockForge
                 var rb = b.Rb;
                 if (rb == null) { _dead.Add(kv.Key); continue; }
                 if (b.Skip || rb.isKinematic || rb.IsSleeping()) continue;
-                if (b.Npc != null && b.Npc.Alive) { b.InWater = false; continue; }
+                if (b.Npc != null && b.Npc.Alive && !b.Npc.Swimming) { b.InWater = false; continue; }
 
                 var com = rb.worldCenterOfMass;
                 float bottom = com.y - b.HalfH;

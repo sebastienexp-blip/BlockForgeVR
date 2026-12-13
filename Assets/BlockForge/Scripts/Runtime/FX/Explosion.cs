@@ -16,6 +16,7 @@ namespace BlockForge
         public static void Detonate(Vector3 pos, float radius, float power)
         {
             Stats.Explosions++;
+            Enemies.RagdollEnemy.Alarm(pos, radius * 8f + 10f, 10f);
             FX.Explosion(pos, radius);
             bool far = Player.VRRig.Instance != null && Vector3.Distance(Player.VRRig.Instance.Head.position, pos) > 35f; Sfx.Play(far ? "combat/explosion_far" : "combat/explosion", pos, 1f, Random.Range(0.9f, 1.05f));
             if (VoxelWorld.Instance != null) VoxelWorld.Instance.Blast(pos, radius * 0.75f);

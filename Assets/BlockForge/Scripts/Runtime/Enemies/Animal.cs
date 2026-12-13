@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using BlockForge.Player;
 using BlockForge.Voxel;
@@ -34,6 +35,7 @@ namespace BlockForge.Enemies
         float _nextDecision, _angryUntil, _fleeUntil, _phase, _nextSound, _lastHit, _nextBite;
         bool _dead;
         float _bodyBottom, _height, _amount;
+        float _limp, _flinchT = -1f, _nextNuzzle;   // boiterie après un coup à la patte, sursaut
         Quaternion _tailBase = Quaternion.identity;
 
         // ───────────────────────── Fabrication ─────────────────────────
@@ -434,8 +436,23 @@ namespace BlockForge.Enemies
             KeepUpright(dt);
             bool grounded = Physics.Raycast(transform.position + Vector3.up * 0.25f, Vector3.down, 0.45f, Layers.WorldMask, QueryTriggerInteraction.Ignore);
             var toPlayer = rig.Head.position - transform.position; toPlayer.y = 0f;
-            float speed = Sp.Speed;
+            float speed = Sp.Speed * (1f - 0.55f * _limp);
+            _limp = Mathf.MoveTowards(_limp, 0f, dt * 0.02f);
             bool fleeing = Time.time < _fleeUntil && !Aggressive;
+            // Nage des animaux terrestres : le dos reste à fleur d'eau, les pattes pédalent
+            if (inWater && VoxelWorld.Instance != null)
+            {
+                var wv = VoxelWorld.Instance;
+                bool backIn = wv.IsWater(transform.position + Vector3.up * (_height * 0.8f));
+                bool midIn = wv.IsWater(transform.position + Vector3.up * (_height * 0.45f));
+                if (midIn)
+                {
+                    _rb.AddForce(Vector3.up * (backIn ? 14f : 10.4f), ForceMode.Acceleration);
+                    var vv = _rb.linearVelocity; _rb.AddForce(new Vector3(0f, -vv.y * 2.5f, 0f), ForceMode.Acceleration);
+                    _phase += dt * 11f; _amount = 1f;
+                    if (Random.value < dt * 0.6f) FX.Splash(transform.position + Vector3.up * _height * 0.7f + transform.forward * Sp.Body.z * 0.5f);
+                }
+            }
 
             if (Aggressive && dist < 16f)
             {
@@ -444,7 +461,7 @@ namespace BlockForge.Enemies
                 if (toPlayer.magnitude < reach && Mathf.Abs(rig.Head.position.y - transform.position.y) < _height + 1.6f) Bite(rig);
             }
             else if ((Sp.Temper == Temper.Companion || Time.time < _friendUntil) && dist > 3.5f && dist < 40f) { _dir = toPlayer.normalized; speed *= dist > 8f ? 1.6f : 1f; } // nourri : il suit le joueur
-            else if (fleeing) { _dir = -toPlayer.normalized; speed *= 2.4f; }
+            else if (fleeing) { _dir = (Quaternion.Euler(0f, Mathf.Sin(Time.time * 1.3f + GetInstanceID()) * 30f, 0f) * -toPlayer).normalized; speed *= 2.4f; }   // fuite en zigzag
             else if (Time.time > _nextDecision)
             {
                 _nextDecision = Time.time + Random.Range(2f, 7f);
@@ -637,7 +654,17 @@ namespace BlockForge.Enemies
             for (int i = 0; i < _legs.Count; i++)
             {
                 var baseRot = Sp.Legs == 6 ? Quaternion.Euler(0, 0, (i % 2 == 0 ? -1 : 1) * 50f) : Quaternion.identity;
-                _legs[i].localRotation = baseRot * Quaternion.Euler(((i / 2 + i) % 2 == 0) ? s : -s, 0, 0);
+                float a = ((i / 2 + i) % 2 == 0) ? s : -s;
+                if (_limp > 0.05f && i == 1) a = a * (1f - _limp * 0.8f) - 25f * _limp;   // patte blessée repliée
+                _legs[i].localRotation = baseRot * Quaternion.Euler(a, 0, 0);
+            }
+            // Sursaut : la tête recule d'un coup
+            if (_flinchT >= 0f && _head != null && Sp.Neck <= 0f)
+            {
+                _flinchT += Time.fixedDeltaTime;
+                float k = Mathf.Sin(Mathf.Clamp01(_flinchT / 0.35f) * Mathf.PI);
+                _head.localRotation *= Quaternion.Euler(-30f * k, Mathf.Sin(_flinchT * 40f) * 8f * k, 0f);
+                if (_flinchT > 0.35f) _flinchT = -1f;
             }
             float flap = Sp.Habitat == Habitat.Air ? Mathf.Sin(_phase) * 55f : Mathf.Sin(_phase * 0.5f) * 10f;
             for (int i = 0; i < _wings.Count; i++) _wings[i].localRotation = Quaternion.Euler(0, 0, (i == 0 ? 1 : -1) * flap);
@@ -651,6 +678,20 @@ namespace BlockForge.Enemies
         {
             if (_dead) return;
             float speed = c.relativeVelocity.magnitude;
+            // Simple poussée (main, objet tenu) : il se dégage, sursaute, et réagit selon son caractère
+            int ol = c.collider.gameObject.layer;
+            if (speed < 3.5f && speed > 0.8f && (ol == Layers.Hands || ol == Layers.Held) && Time.time > _nextNuzzle)
+            {
+                _nextNuzzle = Time.time + 1.2f;
+                Unfreeze(0.3f);
+                var away = transform.position - c.GetContact(0).point; away.y = 0f;
+                _rb.AddForce(away.normalized * Mathf.Min(speed, 3f) * 0.6f, ForceMode.VelocityChange);
+                _flinchT = 0f;
+                if (Sp.Temper == Temper.Hostile) _angryUntil = Time.time + 20f;
+                else if (Sp.Temper != Temper.Companion && Random.value < 0.5f) _fleeUntil = Time.time + 2.5f;
+                if (Random.value < 0.5f) Sfx.Play(Call(out float np), transform.position + Vector3.up * _height * 0.7f, 0.5f, np * 1.05f);
+                return;
+            }
             if (speed < 3.5f || Time.time - _lastHit < 0.25f) return;
             var dealer = c.collider.GetComponentInParent<Items.ImpactDealer>();
             if (dealer == null && Time.time - _spawnTime < 3f) return; // pas de dégâts de chute à l'apparition
@@ -674,6 +715,14 @@ namespace BlockForge.Enemies
         {
             if (_dead || dmg <= 0f) return;
             _health -= dmg;
+            _flinchT = 0f;
+            if (_rb != null) _rb.AddForce((transform.position - point).normalized * Mathf.Clamp(dmg * 0.06f, 0.3f, 3f) + Vector3.up * 0.5f, ForceMode.VelocityChange);
+            if (point.y < transform.position.y + _bodyBottom + 0.05f && dmg > 6f) _limp = Mathf.Clamp01(_limp + dmg / 40f);   // touché aux pattes : il boite
+            // Le troupeau panique avec lui
+            if (Sp.Temper != Temper.Hostile)
+                foreach (var o in All)
+                    if (o != null && o != this && !o._dead && o.Sp == Sp && (o.transform.position - transform.position).sqrMagnitude < 196f && o.Sp.Temper != Temper.Hostile)
+                        o._fleeUntil = Mathf.Max(o._fleeUntil, Time.time + Random.Range(4f, 8f));
             if (dmg > 15f && _rb != null) Unfreeze(0.8f);
             if (Sp.Temper == Temper.Neutral || Sp.Temper == Temper.Hostile) _angryUntil = Time.time + 25f;
             else _fleeUntil = Time.time + 7f;
@@ -702,10 +751,32 @@ namespace BlockForge.Enemies
             if (_health <= 0f)
             {
                 _dead = true;
-                FX.Poof(transform.position + Vector3.up * _height * 0.6f, Sp.BodyColor, Mathf.Clamp((int)(Sp.Body.magnitude * 15f), 10, 50));
                 if (Sp.Temper == Temper.Hostile) Stats.Kills++;
-                Destroy(gameObject, 0.05f);
+                StartCoroutine(DeathAnim(point));
             }
+        }
+
+        /// <summary>Mort sans gore : il s'effondre sur le flanc, les pattes s'agitent puis se figent, et le corps disparaît.</summary>
+        IEnumerator DeathAnim(Vector3 point)
+        {
+            if (_rb != null)
+            {
+                _rb.constraints = RigidbodyConstraints.None; _frozen = false;
+                _rb.useGravity = true;
+                var side = Vector3.Cross(Vector3.up, transform.position - point); if (side.sqrMagnitude < 0.01f) side = transform.forward;
+                _rb.AddTorque(side.normalized * 4f * _rb.mass, ForceMode.Impulse);
+            }
+            Sfx.Play(Call(out float dp), transform.position + Vector3.up * _height * 0.6f, 0.9f, dp * 0.8f);
+            for (float t = 0f; t < 2.6f; t += Time.deltaTime)
+            {
+                float k = 1f - t / 2.6f;
+                for (int i = 0; i < _legs.Count; i++)
+                    _legs[i].localRotation = Quaternion.Euler(Mathf.Sin(t * (14f + i * 3f)) * 30f * k * k, 0f, 0f);
+                yield return null;
+            }
+            yield return new WaitForSeconds(3f);
+            FX.Poof(transform.position + Vector3.up * _height * 0.4f, Sp.BodyColor, Mathf.Clamp((int)(Sp.Body.magnitude * 15f), 10, 50));
+            Destroy(gameObject);
         }
 
         /// <summary>

@@ -60,7 +60,7 @@ namespace BlockForge.Voxel
             _waterMesh.MarkDynamic();
             wgo.AddComponent<MeshFilter>().sharedMesh = _waterMesh;
             var wr = wgo.AddComponent<MeshRenderer>();
-            if (_waterMat == null) _waterMat = Mats.Transparent(new Color(0.13f, 0.33f, 0.47f, 0.68f)); // eau plus naturelle (vert-bleu profond)
+            if (_waterMat == null) _waterMat = Mats.Water();
             wr.sharedMaterial = _waterMat;
             wr.shadowCastingMode = ShadowCastingMode.Off;
             Dirty = true;
@@ -139,9 +139,10 @@ namespace BlockForge.Voxel
             _waterMesh.Clear();
             _waterMesh.SetVertices(WV);
             _waterMesh.SetNormals(WN);
+            _waterMesh.SetColors(WC);
             _waterMesh.SetTriangles(WT, 0);
             _waterMesh.RecalculateBounds();
-            WV.Clear(); WN.Clear(); WT.Clear();
+            WV.Clear(); WN.Clear(); WT.Clear(); WC.Clear();
         }
 
         /// <summary>Niveau d'occlusion 0 (coin très fermé) … 3 (dégagé) d'un sommet de face.</summary>
@@ -164,6 +165,7 @@ namespace BlockForge.Voxel
         static readonly List<Vector3> WV = new List<Vector3>(4000);
         static readonly List<Vector3> WN = new List<Vector3>(4000);
         static readonly List<int> WT = new List<int>(6000);
+        static readonly List<Color32> WC = new List<Color32>(4000);   // R = rive (écume), G = sommet de surface (vagues)
 
         /// <summary>Faces d'eau visibles (contre l'air) ; la surface est légèrement plus basse que le bloc.</summary>
         static void AddWater(VoxelWorld w, int x, int y, int z, int lx, int lz)
@@ -180,8 +182,19 @@ namespace BlockForge.Voxel
                 for (int i = 0; i < 4; i++)
                 {
                     var v = p + c[i];
-                    if (surface && c[i].y > 0.5f) v.y -= 0.12f;
+                    bool top = surface && c[i].y > 0.5f;
+                    if (top) v.y -= 0.12f;
                     WV.Add(v); WN.Add(d);
+                    byte shore = 0;
+                    if (top)
+                    {
+                        int wx = x + (c[i].x > 0.5f ? 0 : -1), wz = z + (c[i].z > 0.5f ? 0 : -1);
+                        for (int ox = 0; ox < 2 && shore == 0; ox++)
+                            for (int oz = 0; oz < 2; oz++)
+                                if (Blocks.Solid(w.Get(wx + ox, y, wz + oz)) || Blocks.Solid(w.Get(wx + ox, y + 1, wz + oz))) { shore = 255; break; }
+                    }
+                    else if (f != 2 && f != 3) shore = 90;
+                    WC.Add(new Color32(shore, (byte)(top ? 255 : 0), 0, 255));
                 }
                 WT.Add(start); WT.Add(start + 1); WT.Add(start + 2);
                 WT.Add(start); WT.Add(start + 2); WT.Add(start + 3);

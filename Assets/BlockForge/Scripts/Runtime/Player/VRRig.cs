@@ -23,6 +23,9 @@ namespace BlockForge.Player
         public Vector3 Velocity => _cc != null ? _cc.velocity : Vector3.zero;
         public bool InWater { get; private set; }
         float _swimTimer;
+        Vector3 _swimVel;          // élan donné par les brasses (bras)
+        float _strokeL, _strokeR;  // anti-répétition des sons de brasse
+        public Vector3 SwimVelocity => _swimVel;
         public bool HeadUnderwater { get; private set; }
         Material _waterMat;
 
@@ -256,7 +259,7 @@ namespace BlockForge.Player
             var feet = new Vector3(Head.position.x, transform.position.y + 0.5f, Head.position.z);
             InWater = world != null && world.IsWater(feet);
             HeadUnderwater = world != null && world.IsWater(Head.position + Vector3.up * 0.05f);
-            _waterMat.SetColor("_BaseColor", new Color(0.1f, 0.3f, 0.6f, HeadUnderwater ? 0.38f : 0f));
+            _waterMat.SetColor("_BaseColor", new Color(0.05f, 0.26f, 0.3f, HeadUnderwater ? 0.3f : 0f));
             if (InWater != wasIn && Mathf.Abs(_vy) > 1f) { Sfx.Play(Sfx.Splash, feet, 0.8f, Random.Range(0.8f, 1.1f)); FX.Splash(feet); }
             if (InWater && Powers.Has(Powers.WaterWalk))
             {
@@ -270,8 +273,18 @@ namespace BlockForge.Player
             {
                 move *= Powers.Has(Powers.AquaticId) ? 1.6f : 0.6f;
                 if (Powers.Has(Powers.AquaticId)) { var swim = Head.forward * L.Stick.y * 5f; _cc.Move(new Vector3(0f, swim.y, 0f) * dt); }
-                _vy = Mathf.MoveTowards(_vy, -0.8f, Gravity * 0.25f * dt);
+                // Nage avec les bras : chaque main qui pousse l'eau propulse le corps dans le sens opposé (brasse, crawl, plongée)
+                ArmStroke(L, ref _strokeL, dt);
+                ArmStroke(R, ref _strokeR, dt);
+                _swimVel *= Mathf.Exp(-1.7f * dt);                          // résistance de l'eau
+                if (_swimVel.magnitude > 5f) _swimVel = _swimVel.normalized * 5f;
+                // Flottaison : le corps remonte doucement jusqu'à avoir la tête hors de l'eau, sinon coule lentement
+                bool chestIn = world.IsWater(Head.position + Vector3.down * 0.35f);
+                float target = chestIn ? (HeadUnderwater ? 0.35f : 0.15f) : -0.6f;
+                if (Mathf.Abs(_swimVel.y) > 0.4f) target = 0f;               // on contrôle soi-même la profondeur
+                _vy = Mathf.MoveTowards(_vy, target, Gravity * 0.2f * dt);
                 if (R.Primary && !GameMenu.AnyOpen) _vy = Mathf.MoveTowards(_vy, 3.2f, 14f * dt);
+                move += _swimVel;
                 _swimTimer -= dt * (move.sqrMagnitude > 0.3f || R.Primary ? 1f : 0f);
                 if (_swimTimer <= 0f) { _swimTimer = 0.9f; Sfx.Play("world/swim", transform.position + Vector3.up * 0.8f, 0.45f, Random.Range(0.9f, 1.1f)); }
                 // Sortir de l'eau en nageant contre un bord
@@ -281,6 +294,8 @@ namespace BlockForge.Player
                 AfterMove();
                 return;
             }
+
+            if (_swimVel.sqrMagnitude > 0.01f) { _vy = Mathf.Max(_vy, _swimVel.y * 0.8f); _swimVel = Vector3.zero; }   // élan conservé en sortant de l'eau
 
             // Saut (A) et saut automatique sur une marche
             if (_cc.isGrounded)
@@ -321,6 +336,29 @@ namespace BlockForge.Player
             _cc.Move((move + _knock + Vector3.up * _vy) * dt);
             if ((_cc.collisionFlags & CollisionFlags.Above) != 0 && _vy > 0f) _vy = 0f;
             AfterMove();
+        }
+
+        /// <summary>Brasse : une main rapide sous l'eau pousse l'eau vers l'arrière → le corps avance vers l'avant.</summary>
+        void ArmStroke(XRController c, ref float cooldown, float dt)
+        {
+            cooldown -= dt;
+            if (GameMenu.AnyOpen) return;
+            var handWorld = transform.TransformPoint(c.Position);
+            var w = VoxelWorld.Instance;
+            if (w == null || !w.IsWater(handWorld)) return;                  // la main doit être dans l'eau
+            var v = transform.TransformVector(c.Velocity);
+            float sp = v.magnitude;
+            if (sp < 0.55f) return;
+            // main ouverte (pas de gâchette) = plus de surface → plus de poussée
+            float palm = c.Grip > 0.6f ? 0.55f : 1f;
+            _swimVel -= v * (2.4f * palm * Mathf.Clamp01((sp - 0.55f) / 1.2f) * dt * 6f);
+            if (cooldown <= 0f && sp > 1.3f)
+            {
+                cooldown = 0.45f;
+                c.Haptic(0.18f, 0.04f);
+                Sfx.Play("world/swim", handWorld, Mathf.Clamp01(sp * 0.25f), Random.Range(0.9f, 1.15f));
+                if (!HeadUnderwater && Random.value < 0.5f) FX.Splash(handWorld + Vector3.up * 0.1f);
+            }
         }
 
         void AfterMove()

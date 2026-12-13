@@ -91,6 +91,18 @@ namespace BlockForge
             return m;
         }
 
+        static Material _water;
+
+        /// <summary>Eau : shader de vagues réaliste si disponible, sinon transparent simple.</summary>
+        public static Material Water()
+        {
+            if (_water != null) return _water;
+            var t = Resources.Load<Material>("Materials/BF_Water");
+            if (t != null && t.shader != null && t.shader.isSupported) _water = new Material(t);
+            else _water = Transparent(new Color(0.13f, 0.33f, 0.47f, 0.68f));
+            return _water;
+        }
+
         static Material _glass;
 
         /// <summary>Verre et glace : atlas avec transparence.</summary>

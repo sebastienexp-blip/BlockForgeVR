@@ -140,6 +140,10 @@ namespace BlockForge.EditorTools
             mTer.SetColor("_BaseColor", Color.white);
             if (voxLit == null) Debug.LogWarning("[BlockForge] Shader BlockForge/VoxelLit introuvable : repli Simple Lit");
 
+            var waterSh = Shader.Find("BlockForge/Water");
+            if (waterSh != null) Mat("BF_Water", waterSh);
+            else Debug.LogWarning("[BlockForge] Shader BlockForge/Water introuvable");
+
             Mat("BF_Unlit", unlit);
 
             var tr = Mat("BF_Transparent", unlit);
@@ -172,7 +176,7 @@ namespace BlockForge.EditorTools
                 foreach (var c in prof.components) AssetDatabase.AddObjectToAsset(c, prof);
             }
 
-            foreach (var n in new[] { "BF_Lit", "BF_Voxel", "BF_VoxelAO", "BF_Unlit", "BF_Transparent", "BF_Particle", "BF_Additive", "BF_Sky" })
+            foreach (var n in new[] { "BF_Lit", "BF_Voxel", "BF_VoxelAO", "BF_Water", "BF_Unlit", "BF_Transparent", "BF_Particle", "BF_Additive", "BF_Sky" })
             {
                 var m = AssetDatabase.LoadAssetAtPath<Material>(MaterialsDir + "/" + n + ".mat");
                 if (m != null) EditorUtility.SetDirty(m);

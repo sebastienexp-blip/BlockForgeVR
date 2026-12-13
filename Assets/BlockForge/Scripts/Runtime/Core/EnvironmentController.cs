@@ -133,9 +133,9 @@ namespace BlockForge
             if (VRRig.Instance != null) VRRig.Instance.Cam.farClipPlane = Mathf.Max(Settings.FogDistance + 30f, RenderSettings.fogEndDistance + 30f);
             if (VRRig.Instance != null && VRRig.Instance.HeadUnderwater)
             {
-                RenderSettings.fogColor = new Color(0.08f, 0.22f, 0.42f) * Mathf.Lerp(0.3f, 1f, day);
+                RenderSettings.fogColor = new Color(0.04f, 0.21f, 0.26f) * Mathf.Lerp(0.3f, 1f, day);
                 RenderSettings.fogStartDistance = 0.5f;
-                RenderSettings.fogEndDistance = 16f;
+                RenderSettings.fogEndDistance = 22f;
             }
             if (_sky != null)
             {

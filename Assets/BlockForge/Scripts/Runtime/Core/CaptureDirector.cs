@@ -715,6 +715,7 @@ namespace BlockForge
         {
             if (_only == "npc") { yield return NpcScenes(rig, head, headLocal, pose); yield break; }
             if (_only == "real") { yield return RealScenes(rig, head); yield break; }
+            if (_only == "v26") { yield return V26Scenes(rig, head); yield break; }
             var w = VoxelWorld.Instance;
             var fw = rig.transform.forward; fw.y = 0f; fw.Normalize();
             var sd = Vector3.Cross(Vector3.up, fw);
@@ -1215,6 +1216,114 @@ namespace BlockForge
             Settings.TimeOfDay = 17.6f; Settings.Notify();
             yield return Hold(origin + Vector3.up * 6f, origin + fw * 30f + Vector3.up * 3f, 0.6f);
             yield return Shot("r6_coucher.png", null);
+        }
+
+        // ───────── v0.26 : eau réaliste, nage, réactions physiques ─────────
+        IEnumerator V26Scenes(VRRig rig, Transform head)
+        {
+            var w = VoxelWorld.Instance;
+            foreach (var e in RagdollEnemy.All.ToArray()) if (e != null) Destroy(e.gameObject);
+            Settings.TimeOfDay = 11f; Settings.Notify();
+            var fw = rig.transform.forward; fw.y = 0f; fw.Normalize();
+            var sd = Vector3.Cross(Vector3.up, fw);
+            var origin = rig.transform.position;
+            Action<Vector3, Vector3> look = (pos, target) => { head.position = pos; head.rotation = Quaternion.LookRotation(target - pos); };
+            IEnumerator Hold(Vector3 pos, Vector3 target, float t)
+            {
+                for (float k = 0; k < t; k += Time.deltaTime) { look(pos, target); yield return null; }
+            }
+            var c0 = VoxelWorld.ToBlock(origin);
+            int fy = w.SurfaceY(c0.x, c0.z);
+            Func<int, int, Vector3Int> at = (a, b) => new Vector3Int(c0.x + Mathf.RoundToInt(fw.x * b + sd.x * a), 0, c0.z + Mathf.RoundToInt(fw.z * b + sd.z * a));
+            for (int a = -18; a <= 18; a++)
+                for (int b = -4; b <= 30; b++)
+                {
+                    var q = at(a, b);
+                    if (!VoxelWorld.InBounds(q.x, 1, q.z)) continue;
+                    for (int yy = fy - 6; yy < fy; yy++) w.Set(new Vector3Int(q.x, yy, q.z), yy == fy - 1 ? Block.Grass : Block.Dirt);
+                    for (int yy = fy; yy < fy + 20 && yy < VoxelWorld.Height; yy++) w.Set(new Vector3Int(q.x, yy, q.z), Block.Air);
+                }
+            // Grand bassin naturel : 14×10, 4 de profondeur, fond de sable, bords de pierre et d'herbe
+            for (int a = -7; a <= 7; a++)
+                for (int b = 8; b <= 18; b++)
+                {
+                    var q = at(a, b);
+                    bool rim = Mathf.Abs(a) == 7 || b == 8 || b == 18;
+                    for (int yy = fy - 5; yy < fy; yy++)
+                        w.Set(new Vector3Int(q.x, yy, q.z), rim ? (yy == fy - 1 ? Block.Grass : Block.Stone) : yy == fy - 5 ? Block.Sand : Block.Water);
+                }
+            for (int i = 0; i < 12; i++) yield return null;
+            var pool = new Vector3(at(0, 13).x + 0.5f, fy - 0.12f, at(0, 13).z + 0.5f);
+            Debug.Log("[Capture] Eau : matériau " + Mats.Water().shader.name);
+
+            yield return Hold(pool - fw * 9f + Vector3.up * 1.6f, pool + fw * 3f, 0.8f);
+            yield return Shot("w1_eau_rasante.png", null);
+            yield return Hold(pool - fw * 4f + sd * 3f + Vector3.up * 5f, pool, 0.4f);
+            yield return Shot("w2_eau_dessus.png", null);
+            yield return Hold(pool + Vector3.down * 2f - fw * 3f, pool + fw * 3f + Vector3.down * 1.5f, 0.5f);
+            yield return Shot("w3_sous_l_eau.png", null);
+
+            // PNJ poussé dans l'eau : il nage
+            var swimmer = RagdollEnemy.SpawnCharacter(CharacterSpec.Extras[0], Ground(pool - fw * 6f + Vector3.up * 3f), Quaternion.LookRotation(fw).eulerAngles.y);
+            var cow = Animal.Spawn(Sp("Vache"), Ground(pool - fw * 6f + sd * 3f + Vector3.up * 3f));
+            yield return new WaitForSeconds(1.5f);
+            if (swimmer != null) swimmer.Push(fw * 260f + Vector3.up * 60f);
+            if (cow != null) cow.GetComponent<Rigidbody>().AddForce(fw * 7f + Vector3.up * 3f, ForceMode.VelocityChange);
+            var sc = pool - fw * 8f + sd * 5f + Vector3.up * 3.5f;
+            for (float k = 0; k < 2f; k += Time.deltaTime) { look(sc, pool - fw * 2f); yield return null; }
+            yield return Shot("w4_pnj_nage.png", null);
+            for (float k = 0; k < 3f; k += Time.deltaTime) { look(sc, pool - fw * 1f); yield return null; }
+            yield return Shot("w5_pnj_nage_2.png", null);
+            if (swimmer != null) Debug.Log("[Capture] Nage PNJ : Swimming=" + swimmer.Swimming + " tête y=" + swimmer.HeadPosition.y.ToString("F2") + " surface " + pool.y.ToString("F2"));
+            if (cow != null) Debug.Log("[Capture] Vache dans l'eau : y=" + cow.transform.position.y.ToString("F2"));
+
+            // Le joueur nage avec les bras
+            var L = XRInput.Left; var R = XRInput.Right;
+            rig.TeleportTo(pool + Vector3.down * 3.2f - fw * 3f, Quaternion.LookRotation(fw));
+            yield return new WaitForSeconds(0.3f);
+            var p0 = rig.transform.position;
+            for (float k = 0; k < 1.6f; k += Time.deltaTime)
+            {
+                float ph = Mathf.Repeat(k, 0.8f) < 0.5f ? 1f : -0.3f;   // poussée puis retour lent
+                L.Tracked = R.Tracked = true;
+                L.Position = new Vector3(-0.3f, 1.0f, 0.3f); R.Position = new Vector3(0.3f, 1.0f, 0.3f);
+                L.Velocity = R.Velocity = new Vector3(0f, -0.4f, -2.6f) * ph;
+                yield return null;
+            }
+            L.Velocity = R.Velocity = Vector3.zero;
+            var p1 = rig.transform.position;
+            Debug.Log("[Capture] Nage joueur : déplacement " + Vector3.Dot(p1 - p0, fw).ToString("F2") + " m vers l'avant, " + (p1.y - p0.y).ToString("F2") + " m en hauteur");
+            rig.TeleportTo(origin, Quaternion.LookRotation(fw));
+            yield return new WaitForSeconds(0.3f);
+
+            // Bousculade : il recule en moulinant des bras
+            var bump = RagdollEnemy.SpawnCharacter(CharacterSpec.Extras[1], Ground(origin + fw * 4f - sd * 4f), Quaternion.LookRotation(-fw).eulerAngles.y);
+            yield return new WaitForSeconds(1.8f);
+            var bc = origin + fw * 4f - sd * 4f + Vector3.up * 1.2f;
+            if (bump != null) bump.Push(fw * 140f);
+            for (float k = 0; k < 0.35f; k += Time.deltaTime) { look(bc - fw * 2.5f + sd * 3.5f, bc); yield return null; }
+            yield return Shot("n1_bouscule.png", null);
+            for (float k = 0; k < 0.4f; k += Time.deltaTime) { look(bc - fw * 2.5f + sd * 3.5f, bc + fw); yield return null; }
+            yield return Shot("n1b_bouscule.png", null);
+
+            // Panique : explosion près de civils
+            var civ = new List<RagdollEnemy>();
+            for (int i = 0; i < 3; i++) civ.Add(RagdollEnemy.SpawnCharacter(CharacterSpec.Extras[4 + i], Ground(origin + fw * 6f + sd * (2f + i * 1.3f)), Quaternion.LookRotation(-fw).eulerAngles.y));
+            yield return new WaitForSeconds(1.8f);
+            Explosion.Detonate(origin + fw * 9f + sd * 3f + Vector3.up * 0.5f, 2f, 0.5f);
+            var pc = origin + fw * 6f + sd * 3f + Vector3.up * 1f;
+            for (float k = 0; k < 1.2f; k += Time.deltaTime) { look(pc - fw * 6f + sd * 2f + Vector3.up * 1.5f, pc); yield return null; }
+            yield return Shot("n2_panique.png", null);
+            int pan = 0; foreach (var e in civ) if (e != null && e.Panicking) pan++;
+            Debug.Log("[Capture] Panique : " + pan + "/3 civils fuient");
+
+            // Mort d'un animal : il s'effondre et ses pattes s'agitent
+            var pig = Animal.Spawn(Sp("Cochon"), Ground(origin + fw * 3f + sd * 1.5f));
+            yield return new WaitForSeconds(1.5f);
+            if (pig != null) pig.Hurt(999f, pig.transform.position + sd);
+            var ac = origin + fw * 3f + sd * 1.5f + Vector3.up * 0.4f;
+            for (float k = 0; k < 0.8f; k += Time.deltaTime) { look(ac - fw * 2.5f + Vector3.up * 1f, ac); yield return null; }
+            yield return Shot("a1_mort_animal.png", null);
         }
 
         IEnumerator Shot(string name, Action pose)

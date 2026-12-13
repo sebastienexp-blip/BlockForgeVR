@@ -533,6 +533,7 @@ namespace BlockForge.Enemies
             float s = _scale;
             var rig = VRRig.Instance;
             ChooseGoal(rig, out Vector3 target, out float stopDist, out float speedMul, out bool aggressive);
+            ReactGoal(ref target, ref stopDist, ref speedMul, ref aggressive);
             var toT = target - _rootPos; toT.y = 0f;
             float dist = toT.magnitude;
             var dir = dist > 0.01f ? toT / dist : Quaternion.Euler(0, _rootYaw, 0) * Vector3.forward;
@@ -547,9 +548,10 @@ namespace BlockForge.Enemies
             bool held = IsHeldByPlayer();
             if (held != _tearArmed) SetTearable(held);
             if (!held) Separate(ref dir, ref speedMul, dt);
+            ReactSteer(ref dir, ref speedMul, ref turn);
 
             // Force des muscles
-            float want = held ? 0.3f : stunned ? _stunFloor : 1f;
+            float want = held ? 0.3f : stunned ? _stunFloor : Swimming ? 0.22f : 1f;
             _strength = _strength < want ? Mathf.MoveTowards(_strength, want, dt * 0.85f) : Mathf.MoveTowards(_strength, want, dt * 6f);
             bool resync = held || _strength < 0.35f;
             if (resync) { ResyncRoot(); _rise = 0f; }
@@ -565,10 +567,12 @@ namespace BlockForge.Enemies
                     _rootPos += shove * Mathf.Min(1f, 3f * dt);
                     // Un simple frôlement avec un autre PNJ ne le fait pas tomber
                     if (sm > 0.4f * s && Time.time > NpcContactUntil) _strength -= (sm - 0.4f * s) * 3f * dt;
+                    if (sm > 0.22f * s && Time.time > NpcContactUntil && Time.time > _staggerUntil) Stagger(shove, sm / s);
                 }
                 MoveRoot(dir, dist, stopDist, speedMul, stunned, turn, dt);
             }
             _wasResync = resync;
+            ReactPhysics(resync, dt);
             if (Crawling) { CrawlAnimate(resync, held, dt, rig, aggressive, dist); return; }
 
             // ── Animation procédurale ──
@@ -643,6 +647,7 @@ namespace BlockForge.Enemies
             _headPitch = Mathf.Lerp(_headPitch, wantPitch - lean * 0.5f, dt * 6f);
             Pose(_head, _headPitch, _headYaw, 0f);
 
+            ReactPose(rig, stunned, dt);
             TrackPose(resync, bob + offsetY, held, dt);
             ClutchStep(dt);
 
@@ -770,6 +775,8 @@ namespace BlockForge.Enemies
             _pain = Mathf.Clamp01(_pain + damage / 60f);
             ApplyDamage(damage, stun, !GoreSurvive || part.IsHead);
             if (Alive && Kind != EnemyKind.Dummy) React(part, point, damage);
+            if (Alive && Kind != EnemyKind.Dummy && stun < 0.9f && knock > 0.6f) Stagger(flat, knock);
+            if (Alive && !IsHostile && VRRig.Instance != null) Scare(VRRig.Instance.Head.position, Random.Range(6f, 10f));
             if (Alive && damage > 8f && Time.time > _nextGroan - 3f) { Sfx.Play(VoiceKey(false), _head.transform.position, Mathf.Clamp(damage / 35f, 0.35f, 1f), 1f); _nextGroan = Time.time + 2f; }
         }
 

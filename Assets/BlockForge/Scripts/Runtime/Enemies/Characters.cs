@@ -180,6 +180,7 @@ namespace BlockForge.Enemies
             if (Time.time < _nextShot || dist > Mathf.Min(gs.Range, 45f) || dist < 0.8f) return;
             var from = MuzzlePos;
             if (Physics.Linecast(from, target, Layers.WorldMask, QueryTriggerInteraction.Ignore)) return; // pas de vue
+            if (IsHostile) Alarm(from, 20f, 8f);
             // Rafales pour les armes automatiques, un coup à la fois sinon
             if (gs.Auto) { _burst++; _nextShot = Time.time + (_burst % 5 == 0 ? Random.Range(0.9f, 1.6f) : gs.Interval * 1.6f); }
             else _nextShot = Time.time + Mathf.Max(gs.Interval * 2.5f, 0.45f) + Random.Range(0.1f, 0.7f);

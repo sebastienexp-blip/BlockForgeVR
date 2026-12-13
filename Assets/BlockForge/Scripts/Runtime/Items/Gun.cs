@@ -72,6 +72,7 @@ namespace BlockForge.Items
         {
             var muzzle = transform.TransformPoint(Spec.Muzzle);
             var fwd = transform.forward;
+            Enemies.RagdollEnemy.Alarm(muzzle, 25f, 9f);
             float dmgMul = Settings.WeaponDamage;
             Vector3 lastEnd = muzzle + fwd * Spec.Range;
             for (int i = 0; i < Spec.Pellets; i++)
