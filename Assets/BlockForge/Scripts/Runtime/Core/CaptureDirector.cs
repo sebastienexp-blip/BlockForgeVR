@@ -1323,7 +1323,7 @@ namespace BlockForge
             yield return new WaitForSeconds(1.5f);
             if (model != null)
             {
-                for (float k = 0; k < 0.6f; k += Time.deltaTime) { var hp2 = model.HeadPosition; look(hp2 + fw * -1f + Vector3.up * 0.05f + sd * 0.0f - (hp2 - origin).normalized * 0f + (rig.transform.position - hp2).normalized * 0.9f, hp2 - Vector3.up * 0.25f); yield return null; }
+                for (float k = 0; k < 0.6f; k += Time.deltaTime) { var hp2 = model.HeadPosition; look(hp2 - fw * 0.75f + sd * 0.25f + Vector3.up * 0.05f, hp2 - Vector3.up * 0.1f); yield return null; }
                 yield return Shot("s1_peau.png", null);
             }
 
