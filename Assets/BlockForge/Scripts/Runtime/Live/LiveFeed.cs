@@ -140,12 +140,13 @@ namespace BlockForge.Live
             _wrist = BuildPanel("Écran live (montre)", 0.16f, 0.0145f, 9, 0.00095f);
             _hud = BuildPanel("Écran live (vue)", 0.38f, 0.031f, 8, 0.0021f);
             _alert = new GameObject("Alerte live").transform;
-            UI.VRUI.Quad(_alert, "Fond", new Vector2(0.05f, -0.03f), new Vector2(1.05f, 0.34f), new Color(0.02f, 0.025f, 0.04f, 1f), -0.2f);
-            _alertPhoto = UI.VRUI.Quad(_alert, "Photo", new Vector2(-0.33f, -0.03f), new Vector2(0.26f, 0.26f), Color.white, 0.5f);
-            _alertTxt = WristDisplay.MakeText(_alert, "Titre", 0.0095f, CGift, TextAnchor.MiddleLeft);
-            _alertTxt.transform.localPosition = new Vector3(-0.18f, 0.03f, -0.002f);
-            _alertSub = WristDisplay.MakeText(_alert, "Sous-titre", 0.0055f, Color.white, TextAnchor.MiddleLeft);
-            _alertSub.transform.localPosition = new Vector3(-0.18f, -0.08f, -0.002f);
+            UI.VRUI.Quad(_alert, "Fond", new Vector2(0.12f, -0.02f), new Vector2(1.3f, 0.4f), new Color(0.02f, 0.025f, 0.04f, 1f), -0.2f);
+            UI.VRUI.Quad(_alert, "Liseré", new Vector2(0.12f, -0.225f), new Vector2(1.3f, 0.012f), new Color(1f, 0.2f, 0.45f), -0.1f);
+            _alertPhoto = UI.VRUI.Quad(_alert, "Photo", new Vector2(-0.38f, -0.02f), new Vector2(0.32f, 0.32f), Color.white, 0.5f);
+            _alertTxt = WristDisplay.MakeText(_alert, "Titre", 0.017f, CGift, TextAnchor.MiddleLeft);
+            _alertTxt.transform.localPosition = new Vector3(-0.19f, 0.05f, -0.002f);
+            _alertSub = WristDisplay.MakeText(_alert, "Sous-titre", 0.0095f, Color.white, TextAnchor.MiddleLeft);
+            _alertSub.transform.localPosition = new Vector3(-0.19f, -0.09f, -0.002f);
             _alert.gameObject.SetActive(false);
         }
 
@@ -192,8 +193,8 @@ namespace BlockForge.Live
             if (Time.unscaledTime > _alertUntil && _alerts.Count > 0)
             {
                 var a = _alerts.Dequeue();
-                _alertTxt.text = Short(a.big, 24); _alertTxt.color = a.c;
-                _alertSub.text = Short(a.small, 44);
+                _alertTxt.text = Short(a.big, 20); _alertTxt.color = a.c;
+                _alertSub.text = Short(a.small, 38);
                 var ph = _alertPhoto;
                 ph.sharedMaterial = LiveAvatars.Get(a.v, m => { if (ph != null) ph.sharedMaterial = m; });
                 _alertUntil = Time.unscaledTime + 3.2f;
