@@ -289,6 +289,7 @@ namespace BlockForge.EditorTools
             PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.Vulkan });
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             PlayerSettings.Android.startInFullscreen = true;
+            PlayerSettings.Android.forceInternetPermission = true;   // mode Live : connexion au pont Termux par le Wi-Fi
             EditorUserBuildSettings.androidBuildSubtarget = MobileTextureSubtarget.ASTC;
             EditorUserBuildSettings.buildAppBundle = false;
             EditorUserBuildSettings.androidCreateSymbols = AndroidCreateSymbols.Disabled;

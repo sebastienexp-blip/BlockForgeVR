@@ -1,0 +1,12 @@
+{
+  "name": "blockforge-live-bridge",
+  "version": "1.0.0",
+  "description": "Pont TikTok LIVE → BlockForge VR (Termux). Relaie le live au casque Quest par le Wi-Fi. Tous les réglages se font dans le jeu.",
+  "type": "module",
+  "main": "bf-live.mjs",
+  "scripts": { "start": "node bf-live.mjs", "test": "node test/bridge.test.mjs" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "tiktok-live-connector": "^2.5.0", "ws": "^8.18.0" },
+  "license": "UNLICENSED",
+  "private": true
+}

@@ -74,6 +74,9 @@ namespace BlockForge
         public static bool Cinematic = true;         // rendu cinéma : tonemapping + étalonnage des couleurs
         public static bool Collapse = true;          // blocs non soutenus qui s'effondrent
         public static bool WaterPhysics = true;      // flottaison et freinage dans l'eau
+        public static bool LiveEnabled = true;       // mode Live TikTok (connexion au pont Termux)
+        public static string LiveHost = "";          // adresse du pont si la découverte automatique échoue
+        public static int LiveFeedMode;              // 0 montre, 1 devant les yeux, 2 masqué
 
         // ── Météo
         public static int Weather;                 // voir WeatherSystem.Names
@@ -126,6 +129,7 @@ namespace BlockForge
             ShowWrist = B("wrist", ShowWrist); ShowSign = B("sign", ShowSign);
             AmbientOcclusion = B("ao", AmbientOcclusion); HdTextures = B("hdtex", HdTextures); Cinematic = B("cine", Cinematic);
             Collapse = B("collapse", Collapse); WaterPhysics = B("wphys", WaterPhysics);
+            LiveEnabled = B("live", LiveEnabled); LiveHost = PlayerPrefs.GetString("bf_livehost", LiveHost);
             MasterVolume = F("vol", MasterVolume); SfxVolume = F("sfx", SfxVolume); AmbienceVolume = F("amb", AmbienceVolume);
             WorldType = I("wtype", WorldType); MapType = Mathf.Clamp(I("map", MapType), 0, MapNames.Length - 1); ArenaIndestructible = B("arenaprot", ArenaIndestructible); TowerCheckpoints = B("towercp", TowerCheckpoints);
             Weather = I("weather", Weather); WeatherAuto = B("wauto", WeatherAuto); WeatherIntensity = F("wint", WeatherIntensity); Clouds = B("clouds", Clouds);
@@ -143,7 +147,7 @@ namespace BlockForge
             SF("laser", LaserRange); SB("ghost", ShowGhost); SB("lbreak", LaserBreak); SF("mine", MiningPower); SB("bfx", BreakEffects);
             SF("rscale", RenderScale); SI("shadows", Shadows); SF("fog", FogDistance); SF("parts", Particles); SB("daycyc", DayCycle);
             SF("daymin", DayMinutes); SF("tod", TimeOfDay); SI("msaa", Msaa); SB("fps", ShowFps); SB("wrist", ShowWrist); SB("sign", ShowSign);
-            SB("ao", AmbientOcclusion); SB("hdtex", HdTextures); SB("cine", Cinematic); SB("collapse", Collapse); SB("wphys", WaterPhysics);
+            SB("ao", AmbientOcclusion); SB("hdtex", HdTextures); SB("cine", Cinematic); SB("collapse", Collapse); SB("wphys", WaterPhysics); SB("live", LiveEnabled); PlayerPrefs.SetString("bf_livehost", LiveHost ?? "");
             SF("vol", MasterVolume); SF("sfx", SfxVolume); SF("amb", AmbienceVolume); SI("wtype", WorldType); SI("map", MapType); SB("arenaprot", ArenaIndestructible); SB("towercp", TowerCheckpoints);
             SI("weather", Weather); SB("wauto", WeatherAuto); SF("wint", WeatherIntensity); SB("clouds", Clouds);
             PlayerPrefs.Save();

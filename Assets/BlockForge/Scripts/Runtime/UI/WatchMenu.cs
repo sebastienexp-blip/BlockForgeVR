@@ -13,7 +13,7 @@ namespace BlockForge.UI
     /// Onglets en haut, grille de grandes vignettes carrées, barre du bas (pages + « Créer »).
     /// On choisit en touchant du doigt ou au laser (gâchette). Tout ce qu'on choisit va dans la case active de la main.
     /// </summary>
-    public sealed class WatchMenu : MonoBehaviour
+    public sealed partial class WatchMenu : MonoBehaviour
     {
         public static WatchMenu Instance { get; private set; }
         public static bool IsOpen => Instance != null && Instance._root != null && Instance._root.gameObject.activeSelf;
@@ -21,7 +21,7 @@ namespace BlockForge.UI
         const float S = 0.46f;                 // côté du panneau (carré)
         const int Cols = 4, Rows = 3, Per = Cols * Rows;
         const float Tile = 0.1f, Gap = 0.008f;
-        static readonly string[] Tabs = { "Main", "Objets", "Blocs", "Créatures", "Joueur" };
+        static readonly string[] Tabs = { "Main", "Objets", "Blocs", "Créatures", "Joueur", "Live" };
         static readonly string[] ItemSubs = { "Tous", "Réalistes", "Cubiques", "Armes à feu", "Nourriture" };
         static readonly string[] CreatureSubs = { "Réalistes", "Personnages", "Extras", "Monstres", "Animaux" };
 
@@ -95,6 +95,7 @@ namespace BlockForge.UI
             if (to.magnitude > 1.1f || ang > 70f) _following = true;
             if (_following) { Place(false); if (to.magnitude < 0.6f && ang < 15f) _following = false; }
             Poke(rig.RightHand); Poke(rig.LeftHand);
+            LiveTick();
         }
 
         /// <summary>Appui direct avec le bout de l'index (une fois par contact).</summary>
@@ -136,7 +137,7 @@ namespace BlockForge.UI
                 int idx = i;
                 float x = -S / 2f + 0.01f + tw / 2f + i * (tw + Gap);
                 VRUI.Button(_root, Tabs[i], new Vector2(x, S / 2f - 0.03f), new Vector2(tw, 0.042f),
-                    () => { _tab = idx; _sub = 0; _page = 0; Rebuild(); }, i == _tab ? VRUI.Accent : TabOff, 0.0027f);
+                    () => { _tab = idx; _sub = 0; _page = 0; _editRule = -1; Rebuild(); }, i == _tab ? (idx == 5 ? new Color(0.85f, 0.2f, 0.4f) : VRUI.Accent) : TabOff, 0.0027f);
             }
             VRUI.Button(_root, "X", new Vector2(S / 2f - 0.035f, S / 2f - 0.03f), new Vector2(0.042f, 0.042f), Close, VRUI.Danger, 0.0045f);
 
@@ -147,6 +148,7 @@ namespace BlockForge.UI
                 case 2: BuildCatalog(Blocks.Categories, BlockEntries()); break;
                 case 3: BuildCatalog(CreatureSubs, CreatureEntries()); break;
                 case 4: BuildPlayer(); break;
+                case 5: BuildLive(); break;
             }
         }
 

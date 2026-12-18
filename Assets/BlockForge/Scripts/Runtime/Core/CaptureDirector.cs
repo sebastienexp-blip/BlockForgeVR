@@ -716,6 +716,7 @@ namespace BlockForge
             if (_only == "npc") { yield return NpcScenes(rig, head, headLocal, pose); yield break; }
             if (_only == "real") { yield return RealScenes(rig, head); yield break; }
             if (_only == "v26") { yield return V26Scenes(rig, head); yield break; }
+            if (_only == "live") { yield return LiveScenes(rig, head, headLocal, pose); yield break; }
             var w = VoxelWorld.Instance;
             var fw = rig.transform.forward; fw.y = 0f; fw.Normalize();
             var sd = Vector3.Cross(Vector3.up, fw);
@@ -1342,6 +1343,66 @@ namespace BlockForge
             yield return Hold(origin + Vector3.up * 1.7f - fw * 2f, origin + fw * 5f, 0.5f);
             yield return Shot("w7_pluie_sol.png", null);
             Settings.Weather = 0; Settings.Notify();
+        }
+
+        // ───────── v0.27 : mode Live TikTok ─────────
+        IEnumerator LiveScenes(VRRig rig, Transform head, Vector3 headLocal, Action pose)
+        {
+            foreach (var e in RagdollEnemy.All.ToArray()) if (e != null) Destroy(e.gameObject);
+            Settings.TimeOfDay = 11f; Settings.Weather = 0; Settings.Notify();
+            Live.LiveRules.Cfg = Live.LiveRules.Defaults(); Live.LiveRules.ApplyDisplay();
+            var names = new[] { "Lucie_88", "MaxLeGamer", "Inès", "tom.vr", "SarahB", "Nico_Fr", "Jade", "Kevin59" };
+            var comments = new[] { "salut Seb !", "!zombie", "trop stylé le jeu", "!vache", "c'est quoi ce jeu ?", "!boom", "GG", "!saut" };
+            for (int i = 0; i < 8; i++) Live.LiveLink.Inject(new Live.LiveMsg { t = "chat", n = names[i], u = names[i], m = comments[i] });
+            Live.LiveLink.Inject(new Live.LiveMsg { t = "gift", n = "SarahB", u = "sarahb", g = "Rose", c = 5, d = 1 });
+            Live.LiveLink.Inject(new Live.LiveMsg { t = "follow", n = "Jade", u = "jade" });
+            Live.LiveLink.Inject(new Live.LiveMsg { t = "like", n = "Kevin59", u = "k", c = 250, total = 250 });
+            yield return new WaitForSeconds(2.5f);
+            // Fil au-dessus de la montre
+            pose(); yield return null; yield return null;
+            var wd = WristDisplay.Instance;
+            if (wd != null && wd.Screen != null)
+            {
+                for (float t = 0; t < 0.6f; t += Time.deltaTime)
+                {
+                    pose();
+                    var sc = wd.Screen;
+                    var c = sc.position + sc.up * 0.08f;
+                    head.position = c - sc.forward * 0.32f + Vector3.up * 0.05f;
+                    head.rotation = Quaternion.LookRotation(c - head.position, Vector3.up);
+                    yield return null;
+                }
+                yield return Shot("l1_fil_montre.png", null);
+            }
+            // Pseudos au-dessus des zombies, alerte « merci »
+            head.localPosition = headLocal; head.localRotation = Quaternion.Euler(8f, 0, 0);
+            for (float t = 0; t < 1.2f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(6f, 0, 0); yield return null; }
+            yield return Shot("l2_zombies_pseudos.png", null);
+            // Fil devant les yeux
+            Live.LiveRules.Cfg.feedMode = 1; Live.LiveRules.ApplyDisplay();
+            for (float t = 0; t < 0.8f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(4f, 0, 0); yield return null; }
+            yield return Shot("l3_fil_devant_yeux.png", null);
+            Live.LiveRules.Cfg.feedMode = 0; Live.LiveRules.ApplyDisplay();
+            // Onglet Live : Fil, Règles, éditeur, Affichage, Tests
+            int[] subs = { 0, 1, -1, 2, 3 };
+            for (int k = 0; k < subs.Length; k++)
+            {
+                if (subs[k] >= 0) UI.WatchMenu.ShowTab(5, subs[k]); else UI.WatchMenu.ShowRuleEditor(0);
+                for (float t = 0; t < 0.4f; t += Time.deltaTime) { pose(); head.localPosition = headLocal; head.localRotation = Quaternion.Euler(24f, 0, 0); yield return null; }
+                yield return Shot("l4_live_" + k + ".png", null);
+            }
+            UI.WatchMenu.Close();
+            // Actions spectaculaires
+            var acts = new[] { Live.LiveAct.Meteores, Live.LiveAct.Foudre, Live.LiveAct.FeuArtifice, Live.LiveAct.Boss, Live.LiveAct.PluieArmes, Live.LiveAct.Tour };
+            for (int k = 0; k < acts.Length; k++)
+            {
+                Live.LiveActions.Test(acts[k], "", acts[k] == Live.LiveAct.Boss || acts[k] == Live.LiveAct.Tour ? 1 : 6, 1.5f);
+                float wait = acts[k] == Live.LiveAct.Meteores ? 2.6f : acts[k] == Live.LiveAct.PluieArmes ? 1.6f : 1.1f;
+                for (float t = 0; t < wait; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(k == 2 ? -25f : 2f, 0, 0); yield return null; }
+                yield return Shot("l5_action_" + k + "_" + acts[k] + ".png", null);
+            }
+            Debug.Log("[Capture] Live : actions exécutées " + Live.LiveActions.Done + ", lignes du fil " + Live.LiveFeed.Lines.Count + ", statut lien : " + Live.LiveLink.Status);
+            head.localPosition = headLocal; head.localRotation = Quaternion.identity;
         }
 
         IEnumerator Shot(string name, Action pose)

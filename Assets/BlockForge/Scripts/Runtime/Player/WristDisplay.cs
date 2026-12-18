@@ -55,6 +55,9 @@ namespace BlockForge.Player
         bool _flip;
         Quaternion _baseRot;
 
+        public static WristDisplay Instance { get; private set; }
+        public Transform Screen => _screen;
+
         public static WristDisplay Attach(PhysicsHand leftHand)
         {
             var root = new GameObject("Montre");
@@ -62,6 +65,7 @@ namespace BlockForge.Player
             root.transform.SetParent(parent, false);
             float side = leftHand.IsLeft ? -1f : 1f; // côté du dos de la main (repère du modèle)
             var w = root.AddComponent<WristDisplay>();
+            Instance = w;
             w._panel = root.transform;
             // Bracelet autour de la manche
             var band = GameObject.CreatePrimitive(PrimitiveType.Cube);

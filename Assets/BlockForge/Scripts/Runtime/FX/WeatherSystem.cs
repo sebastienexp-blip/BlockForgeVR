@@ -22,6 +22,8 @@ namespace BlockForge
         /// <summary>0 = couleurs normales, 1 = ciel gris.</summary>
         public static float Gray => Instance != null ? Instance._gray : 0f;
         public static float LightningFlash => Instance != null ? Instance._flash : 0f;
+        /// <summary>Éclair déclenché par le jeu (mode Live) : flash du ciel + tonnerre.</summary>
+        public static void Flash(Vector3 pos) { if (Instance == null) return; Instance._flash = 1f; var rig = Player.VRRig.Instance; Instance.StartCoroutineThunder(pos, rig != null ? Vector3.Distance(pos, rig.Head.position) : 20f); }
 
         ParticleSystem _rain, _snow;
         Transform _clouds;

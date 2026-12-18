@@ -16,6 +16,8 @@ namespace BlockForge.Enemies
         Vector3 _fearFrom, _staggerDir;
         float _limp;   // jambe blessée : il boite (0..1)
         public bool Swimming { get; private set; }
+        /// <summary>Mode Live : boss renforcé.</summary>
+        public void SetHealth(float h) { if (Alive) Health = Mathf.Max(1f, h); }
         public bool Panicking => Time.time < _fearUntil;
         public Vector3 HeadPosition => _head != null ? _head.transform.position : transform.position;
 

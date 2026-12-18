@@ -29,3 +29,4 @@ check/src/
 # Secrets : la licence Unity passe par les secrets GitHub
 *.ulf
 *.alf
+live-bridge/node_modules/

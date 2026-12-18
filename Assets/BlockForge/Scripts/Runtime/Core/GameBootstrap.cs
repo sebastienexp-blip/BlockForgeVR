@@ -67,6 +67,7 @@ namespace BlockForge
             EnvironmentController.Create(sun, sky, sign);
             PostFx.Create();
             WaterPhysics.Create();
+            Live.LiveLink.Create();
             CaptureDirector.TryStart();
         }
 
