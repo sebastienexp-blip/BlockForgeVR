@@ -74,8 +74,10 @@ namespace BlockForge.UI
                 var l = lines[lines.Count - n + i];
                 string txt = Short(l.Who, 14) + " : " + Short(l.Text, 40);
                 var line = l;
-                VRUI.Button(_root, txt, new Vector2(0, y - i * 0.031f), new Vector2(S - 0.03f, 0.028f), () => RuleFromLine(line),
-                    l.Gift ? new Color(0.35f, 0.27f, 0.08f) : Row, 0.0021f).Text.anchor = TextAnchor.MiddleCenter;
+                var bt = VRUI.Button(_root, txt, new Vector2(0.012f, y - i * 0.031f), new Vector2(S - 0.054f, 0.028f), () => RuleFromLine(line),
+                    l.Gift ? new Color(0.35f, 0.27f, 0.08f) : Row, 0.0021f);
+                var ph = VRUI.Quad(_root, "Photo", new Vector2(-S / 2f + 0.027f, y - i * 0.031f), new Vector2(0.027f, 0.027f), Color.white, 1f);
+                ph.sharedMaterial = LiveAvatars.Get(l.V, m => { if (ph != null) ph.sharedMaterial = m; });
             }
             float by = -S / 2f + 0.032f;
             float bw = (S - 0.02f - Gap * 2) / 3f;

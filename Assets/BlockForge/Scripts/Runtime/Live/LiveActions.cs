@@ -16,7 +16,7 @@ namespace BlockForge.Live
         public static int MaxNpc = 25;
         public static int Done;
 
-        struct Job { public LiveRule Rule; public string Who; public int Count; public string Why; }
+        struct Job { public LiveRule Rule; public Viewer Who; public int Count; public string Why; }
         static readonly Queue<Job> Jobs = new Queue<Job>();
         static readonly List<GameObject> LiveSpawned = new List<GameObject>();
         float _budget;
@@ -26,7 +26,7 @@ namespace BlockForge.Live
 
         void Awake() { Instance = this; _baseFixed = Time.fixedDeltaTime; }
 
-        public static void Enqueue(LiveRule r, string who, int count, string why)
+        public static void Enqueue(LiveRule r, Viewer who, int count, string why)
         {
             if (Paused && r.act != LiveAct.Remerciement) { LiveFeed.Add(who, "(pause) " + LiveRules.ActNames[(int)r.act], new Color(0.6f, 0.6f, 0.6f)); return; }
             if (Jobs.Count > 60) return;   // file pleine : on ignore plutôt que de ramer
@@ -37,7 +37,7 @@ namespace BlockForge.Live
         public static void Test(LiveAct a, string what = "", int count = 1, float power = 1f)
         {
             var r = new LiveRule { act = a, what = what, count = count, power = power, duration = 15f, announce = true, tag = true };
-            Jobs.Enqueue(new Job { Rule = r, Who = "Test", Count = count, Why = "(essai)" });
+            Jobs.Enqueue(new Job { Rule = r, Who = Viewer.Test, Count = count, Why = "(essai)" });
         }
 
         void Update()
@@ -52,7 +52,7 @@ namespace BlockForge.Live
                 catch (System.Exception e) { Debug.LogWarning("[Live] Action " + j.Rule.act + " : " + e.Message); }
             }
             // fins d'effets temporaires
-            if (_gravityUntil > 0f && Time.unscaledTime > _gravityUntil) { _gravityUntil = 0f; Physics.gravity = BaseGravity; LiveFeed.Add("Live", "gravité normale", new Color(0.6f, 0.8f, 1f)); }
+            if (_gravityUntil > 0f && Time.unscaledTime > _gravityUntil) { _gravityUntil = 0f; Physics.gravity = BaseGravity; LiveFeed.Add(new Viewer("Live", "live", ""), "gravité normale", new Color(0.6f, 0.8f, 1f)); }
             if (_slowUntil > 0f && Time.unscaledTime > _slowUntil) { _slowUntil = 0f; Time.timeScale = 1f; Time.fixedDeltaTime = _baseFixed; }
             LiveSpawned.RemoveAll(g => g == null);
         }
@@ -87,7 +87,7 @@ namespace BlockForge.Live
             return d.sqrMagnitude > 0.01f ? Quaternion.LookRotation(d).eulerAngles.y : 0f;
         }
 
-        static void Track(GameObject go, string who, bool tag, Color c)
+        static void Track(GameObject go, Viewer who, bool tag, Color c, string prefix = "")
         {
             if (go == null) return;
             LiveSpawned.Add(go);
@@ -99,7 +99,7 @@ namespace BlockForge.Live
                 if (g == null || (g.GetComponent<RagdollEnemy>() == null && g.GetComponent<Animal>() == null)) continue;
                 if (++npc > MaxNpc) { FX.Poof(g.transform.position + Vector3.up, Color.white, 10); Destroy(g); }
             }
-            if (tag && LiveFeed.Tags && !string.IsNullOrEmpty(who) && who != "Test") LiveTag.Attach(go, who, c);
+            if (tag && LiveFeed.Tags && !string.IsNullOrEmpty(who.Name)) LiveTag.Attach(go, who, prefix + who.Name, c);
         }
 
         static string Pick(string[] options, string what)
@@ -203,13 +203,13 @@ namespace BlockForge.Live
             if (rig == null) return;
             int n = Mathf.Clamp(j.Count, 1, 60);
             float pw = Mathf.Clamp(r.power, 0.2f, 5f);
-            string who = j.Who;
+            var who = j.Who;
             Color tc = new Color(1f, 0.85f, 0.3f);
             var ann = LiveRules.ActNames[(int)r.act] + (n > 1 && LiveRules.UsesCount(r.act) ? " x" + n : "");
             if (r.announce && r.act != LiveAct.Remerciement)
-                LiveFeed.Alert(who, ann + (string.IsNullOrEmpty(j.Why) ? "" : "  " + j.Why), new Color(1f, 0.85f, 0.3f));
+                LiveFeed.Alert(who, who.Name, ann + (string.IsNullOrEmpty(j.Why) ? "" : "  " + j.Why), new Color(1f, 0.85f, 0.3f));
             LiveFeed.Add(who, "→ " + ann, new Color(0.55f, 1f, 0.55f));
-            LiveLink.Log(who + " : " + ann);
+            LiveLink.Log(who.Name + " : " + ann);
 
             switch (r.act)
             {
@@ -220,7 +220,7 @@ namespace BlockForge.Live
                         var p = r.act == LiveAct.Horde ? Around(9f, 15f) : Around(LiveRules.Cfg.spawnMin, LiveRules.Cfg.spawnMax);
                         var z = RagdollEnemy.Spawn(EnemyKind.Zombie, p, YawToPlayer(p));
                         FX.Poof(p + Vector3.up, new Color(0.4f, 0.5f, 0.35f), 12);
-                        Track(z != null ? z.gameObject : null, who, r.tag && i == 0, tc);
+                        Track(z != null ? z.gameObject : null, who, r.tag, tc);
                     }
                     Sfx.Play(Sfx.Pop, rig.transform.position, 0.4f, 0.8f);
                     break;
@@ -229,7 +229,7 @@ namespace BlockForge.Live
                     {
                         var p = Around(8f, 12f);
                         var b = RagdollEnemy.Spawn(EnemyKind.Golem, p, YawToPlayer(p));
-                        if (b != null) { b.SetHealth(b.Health * 2.5f * pw); Track(b.gameObject, "BOSS " + who, r.tag, new Color(1f, 0.3f, 0.25f)); }
+                        if (b != null) { b.SetHealth(b.Health * 2.5f * pw); Track(b.gameObject, who, r.tag, new Color(1f, 0.3f, 0.25f), "BOSS "); }
                         Explosion.Detonate(p + Vector3.up * 0.2f, 0.01f, 0.05f);
                         WeatherSystem.Flash(p);
                     }
@@ -243,7 +243,7 @@ namespace BlockForge.Live
                         var p = Around(LiveRules.Cfg.spawnMin, LiveRules.Cfg.spawnMax);
                         var e = RagdollEnemy.SpawnCharacter(spec, p, YawToPlayer(p));
                         FX.Poof(p + Vector3.up, Color.white, 20);
-                        Track(e != null ? e.gameObject : null, who, r.tag && i == 0, r.act == LiveAct.Allie ? new Color(0.5f, 0.9f, 1f) : tc);
+                        Track(e != null ? e.gameObject : null, who, r.tag, r.act == LiveAct.Allie ? new Color(0.5f, 0.9f, 1f) : tc);
                     }
                     Sfx.Play(Sfx.Pop, rig.transform.position, 0.5f, 1f);
                     break;
@@ -254,7 +254,7 @@ namespace BlockForge.Live
                         var p = Around(LiveRules.Cfg.spawnMin, LiveRules.Cfg.spawnMax) + (sp.Habitat == Habitat.Air ? Vector3.up * 2f : Vector3.zero);
                         var a = Animal.Spawn(sp, p);
                         FX.Poof(p + Vector3.up * 0.5f, Color.white, 14);
-                        Track(a != null ? a.gameObject : null, who, r.tag && i == 0, tc);
+                        Track(a != null ? a.gameObject : null, who, r.tag, tc);
                     }
                     break;
                 case LiveAct.Arme:
@@ -338,7 +338,7 @@ namespace BlockForge.Live
                 case LiveAct.Cage: BuildCage(string.IsNullOrEmpty(r.what) ? Blocks.Find("Verre") : BlockFor(r.what)); break;
                 case LiveAct.FeuArtifice: StartCoroutine(Rain(n, Firework, 0.4f)); break;
                 case LiveAct.Remerciement:
-                    LiveFeed.Alert("Merci " + who + " !", j.Why, new Color(1f, 0.6f, 0.8f));
+                    LiveFeed.Alert(who, "Merci " + who.Name + " !", j.Why, new Color(1f, 0.6f, 0.8f));
                     break;
                 case LiveAct.ToutSupprimer:
                     foreach (var g in LiveSpawned) if (g != null) { FX.Poof(g.transform.position + Vector3.up, Color.white, 6); Destroy(g); }

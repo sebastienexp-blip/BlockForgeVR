@@ -216,8 +216,8 @@ namespace BlockForge.Live
         // ───────────── moteur ─────────────
         public static void Handle(LiveMsg m)
         {
-            string who = string.IsNullOrEmpty(m.n) ? m.u : m.n;
-            string uid = string.IsNullOrEmpty(m.u) ? who : m.u;
+            var who = Viewer.From(m);
+            string uid = who.Id;
             switch (m.t)
             {
                 case "gift":
@@ -268,7 +268,7 @@ namespace BlockForge.Live
         }
 
         /// <summary>Déclenche les règles qui correspondent ; un cadeau sans règle spécifique utilise les règles « tout cadeau ».</summary>
-        static void FireMatching(Func<LiveRule, bool> match, string who, string uid, int mult, string why, bool gift)
+        static void FireMatching(Func<LiveRule, bool> match, Viewer who, string uid, int mult, string why, bool gift)
         {
             bool specific = false;
             if (gift)
@@ -281,7 +281,7 @@ namespace BlockForge.Live
             }
         }
 
-        static void TryFire(LiveRule r, string who, string uid, int mult, string why, bool gift)
+        static void TryFire(LiveRule r, Viewer who, string uid, int mult, string why, bool gift)
         {
             float now = Time.unscaledTime;
             if (r.cooldown > 0f && now - r.lastFire < r.cooldown) return;

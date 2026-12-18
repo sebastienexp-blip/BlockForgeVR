@@ -17,6 +17,7 @@ import dgram from 'node:dgram';
 import readline from 'node:readline';
 import { WebSocketServer } from 'ws';
 import { normalizeChat, normalizeGift, normalizeLike, normalizeSimple, dedupKey } from './normalize.mjs';
+import { handlePhotoRequest, isAllowedPhotoUrl, photoStats } from './photos.mjs';
 
 export const VERSION = '1.0.0';
 export const WS_PORT = 8790;
@@ -26,6 +27,15 @@ const log = (...m) => console.log(new Date().toLocaleTimeString('fr-FR'), ...m);
 
 /** Convertit un événement normalisé en message compact pour le jeu (null = ne rien envoyer). */
 export function toGame(ev) {
+  const msg = baseGame(ev);
+  if (!msg) return null;
+  // Photo de profil : le casque la télécharge sur le pont (WebP converti en PNG), chemin relatif au pont
+  const url = ev.user?.avatarUrl || '';
+  if (isAllowedPhotoUrl(url)) msg.av = `/photo?u=${encodeURIComponent(url)}`;
+  return msg;
+}
+
+function baseGame(ev) {
   const n = ev.user?.nickname || ev.user?.uniqueId || '';
   const u = ev.user?.uniqueId || ev.user?.userId || '';
   switch (ev.type) {
@@ -83,7 +93,8 @@ async function main() {
   try { fs.writeFileSync(CONFIG_PATH, JSON.stringify(config, null, 2)); } catch { /* ignoré */ }
 
   // ── serveur pour le casque ──
-  const server = http.createServer((req, res) => {
+  const server = http.createServer(async (req, res) => {
+    if (await handlePhotoRequest(req, res)) return;
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end(`BlockForge VR — pont live v${VERSION}`);
   });
@@ -144,7 +155,7 @@ async function main() {
     let i = 0;
     setInterval(() => {
       i++;
-      const user = { userId: `t${i % 6}`, uniqueId: `test_${i % 6}`, nickname: names[i % 6], avatarUrl: '' };
+      const user = { userId: `t${i % 6}`, uniqueId: `test_${i % 6}`, nickname: names[i % 6], avatarUrl: '' };   // en test : avatar généré par le jeu
       relay({ type: 'chat', msgId: `c${i}`, user, comment: words[i % words.length] });
       if (i % 3 === 0) relay({ type: 'gift', msgId: `g${i}`, user, giftName: gifts[i % gifts.length], diamondCount: 1, repeatCount: 1 + (i % 4), repeatEnd: true, streakable: true });
       if (i % 4 === 0) relay({ type: 'like', msgId: `l${i}`, user, likeCount: 15 });
@@ -154,7 +165,7 @@ async function main() {
     await startTikTok(config, relay, status);
   }
 
-  setInterval(() => log(`📊 com. ${stats.chat} · cadeaux ${stats.gift} · likes ${stats.like} · abonnés ${stats.follow} · casques ${wss.clients.size} · TikTok : ${tiktok.s}`), 60000);
+  setInterval(() => log(`📊 com. ${stats.chat} · cadeaux ${stats.gift} · likes ${stats.like} · abonnés ${stats.follow} · casques ${wss.clients.size} · photos ${photoStats.servies}/${photoStats.echecs} échecs · TikTok : ${tiktok.s}`), 60000);
   process.on('SIGINT', () => { log('Arrêt du pont'); process.exit(0); });
 }
 

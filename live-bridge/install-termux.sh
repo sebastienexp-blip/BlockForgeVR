@@ -7,7 +7,7 @@ RAW="https://raw.githubusercontent.com/sebastienexp-blip/BlockForgeVR/main/live-
 command -v node >/dev/null 2>&1 || pkg install -y nodejs
 mkdir -p "$DEST"
 cd "$DEST"
-for f in bf-live.mjs normalize.mjs package.json; do curl -sfL "$RAW/$f" -o "$f"; done
+for f in bf-live.mjs normalize.mjs photos.mjs package.json; do curl -sfL "$RAW/$f" -o "$f"; done
 npm install --omit=dev --no-audit --no-fund
 cat > "$PREFIX/bin/bfl" <<'EOS'
 #!/data/data/com.termux/files/usr/bin/bash

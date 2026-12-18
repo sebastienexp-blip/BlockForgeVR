@@ -30,6 +30,7 @@ namespace BlockForge.Live
         public string x;      // texte libre / détail
         public string s;      // statut
         public string col;    // couleur du message (#RRGGBB)
+        public string av;     // photo de profil (chemin sur le pont)
         // configuration de l'affichage (t = cfg)
         public int feed;      // 0 montre, 1 devant les yeux, 2 masqué
         public int lines;

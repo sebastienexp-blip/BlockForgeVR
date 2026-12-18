@@ -34,6 +34,7 @@ namespace BlockForge.Enemies
         Vector3 _dir, _target;
         float _nextDecision, _angryUntil, _fleeUntil, _phase, _nextSound, _lastHit, _nextBite;
         bool _dead;
+        public bool IsDead => _dead;
         float _bodyBottom, _height, _amount;
         float _limp, _flinchT = -1f, _nextNuzzle;   // boiterie après un coup à la patte, sursaut
         Quaternion _tailBase = Quaternion.identity;
