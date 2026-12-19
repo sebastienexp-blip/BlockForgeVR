@@ -427,7 +427,7 @@ namespace BlockForge.Player
 
         public void Damage(float amount)
         {
-            if (amount <= 0f || Settings.Invincible || Powers.Has(Powers.InvincibleId)) return;
+            if (amount <= 0f || Settings.Invincible || Powers.Has(Powers.InvincibleId) || Powers.LiveInvincible) return;
             amount *= Inventory.DamageFactor * Powers.DamageTaken; // armure portée, peau d'acier
             Health -= amount;
             _lastHurt = Time.time;

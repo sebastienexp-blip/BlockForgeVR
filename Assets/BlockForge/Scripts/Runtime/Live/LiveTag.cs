@@ -30,9 +30,12 @@ namespace BlockForge.Live
             t._content = new GameObject("Plaque").transform;
             t._content.SetParent(go.transform, false);
             string txt = label.Length > 18 ? label.Substring(0, 17) + "…" : label;
+            string title = LivePantheon.TitleOf(v.Id);
+            if (!string.IsNullOrEmpty(title)) txt = title + "\n" + txt;
             // Fond arrondi (bandeau) derrière photo + pseudo
-            float w = 0.13f + txt.Length * 0.0105f;
-            UI.VRUI.Quad(t._content, "Fond", new Vector2(w / 2f - 0.07f, 0f), new Vector2(w, 0.13f), LiveAvatars.Background, 0f);
+            int longest = 0; foreach (var line in txt.Split('\n')) longest = Mathf.Max(longest, line.Length);
+            float w = 0.13f + longest * 0.0105f;
+            UI.VRUI.Quad(t._content, "Fond", new Vector2(w / 2f - 0.07f, 0f), new Vector2(w, txt.Contains("\n") ? 0.17f : 0.13f), LiveAvatars.Background, 0f);
             UI.VRUI.Quad(t._content, "Liseré", new Vector2(w / 2f - 0.07f, -0.062f), new Vector2(w, 0.008f), c, 0.5f);
             t._photo = UI.VRUI.Quad(t._content, "Photo", new Vector2(-0.005f, 0f), new Vector2(0.11f, 0.11f), Color.white, 1f);
             t._photo.sharedMaterial = LiveAvatars.Get(v, m => { if (t != null && t._photo != null) t._photo.sharedMaterial = m; });
@@ -51,7 +54,7 @@ namespace BlockForge.Live
             var d = p - rig.Head.position;
             transform.rotation = Quaternion.LookRotation(d, Vector3.up);
             float dist = d.magnitude;
-            transform.localScale = Vector3.one * Mathf.Clamp(dist / 5f, 0.6f, 3f);
+            transform.localScale = Vector3.one * Mathf.Clamp(dist / 5f, 0.6f, 3f) * Mathf.Clamp(LiveRules.Cfg.tagScale, 0.5f, 3f);
             bool alive = (_npc == null || _npc.Alive) && (_animal == null || !_animal.IsDead);
             bool show = LiveFeed.Tags && dist < 50f && alive;
             if (_content.gameObject.activeSelf != show) _content.gameObject.SetActive(show);

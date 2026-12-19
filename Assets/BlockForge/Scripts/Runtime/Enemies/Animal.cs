@@ -35,6 +35,19 @@ namespace BlockForge.Enemies
         float _nextDecision, _angryUntil, _fleeUntil, _phase, _nextSound, _lastHit, _nextBite;
         bool _dead;
         public bool IsDead => _dead;
+        /// <summary>Familier d'un spectateur : ne meurt jamais (il encaisse, sursaute et se relève).</summary>
+        public bool Immortal;
+        public float LastCheer { get; private set; }
+
+        /// <summary>Le familier se réjouit (son maître est là) : petit bond, queue qui remue, il suit le joueur un moment.</summary>
+        public void Cheer()
+        {
+            LastCheer = Time.unscaledTime;
+            _friendUntil = Time.time + 60f;
+            _flinchT = 0f;
+            if (_rb != null && !_rb.isKinematic && !_dead) _rb.AddForce(Vector3.up * 2.2f, ForceMode.VelocityChange);
+            if (Random.value < 0.7f) Sfx.Play(Call(out float p), transform.position + Vector3.up * _height * 0.7f, 0.55f, p * 1.1f);
+        }
         float _bodyBottom, _height, _amount;
         float _limp, _flinchT = -1f, _nextNuzzle;   // boiterie après un coup à la patte, sursaut
         Quaternion _tailBase = Quaternion.identity;
@@ -371,7 +384,8 @@ namespace BlockForge.Enemies
         string Call(out float pitch)
         {
             pitch = 1f;
-            switch (Sp.Name)
+            if (Sp.PetKind == "Chien") { pitch = Mathf.Lerp(1.5f, 0.8f, Mathf.Clamp01((Sp.Body.x - 0.14f) / 0.2f)); return "animals/bark"; }
+            switch (Sp.PetKind == "Chat" ? "Chat" : Sp.Name)
             {
                 case "Vache": return "animals/moo";
                 case "Cochon": return "animals/oink";
@@ -716,6 +730,7 @@ namespace BlockForge.Enemies
         {
             if (_dead || dmg <= 0f) return;
             _health -= dmg;
+            if (Immortal) _health = Mathf.Max(_health, Sp.Health);
             _flinchT = 0f;
             if (_rb != null) _rb.AddForce((transform.position - point).normalized * Mathf.Clamp(dmg * 0.06f, 0.3f, 3f) + Vector3.up * 0.5f, ForceMode.VelocityChange);
             if (point.y < transform.position.y + _bodyBottom + 0.05f && dmg > 6f) _limp = Mathf.Clamp01(_limp + dmg / 40f);   // touché aux pattes : il boite
@@ -787,6 +802,7 @@ namespace BlockForge.Enemies
         public void SliceBy(Plane world, Vector3 point, Vector3 push)
         {
             if (_rb == null) return;
+            if (Immortal) { Hurt(10f, point); _rb.AddForce(push, ForceMode.VelocityChange); return; }
             if (!_dead)
             {
                 _dead = true;

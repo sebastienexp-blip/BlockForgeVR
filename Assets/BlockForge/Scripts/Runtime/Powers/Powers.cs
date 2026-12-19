@@ -125,8 +125,11 @@ namespace BlockForge
         }
 
         // Effets des passifs, lus par le joueur
-        public static float SpeedMult => Has(SuperSpeed) ? 3f : 1f;
-        public static float JumpMult => Has(SuperJump) ? 2.2f : 1f;
+        public static float SpeedMult => (Has(SuperSpeed) ? 3f : 1f) * LiveSpeed;
+        public static float JumpMult => (Has(SuperJump) ? 2.2f : 1f) * LiveJump;
+        /// <summary>Effets temporaires du mode Live (spectateurs).</summary>
+        public static float LiveSpeed = 1f, LiveJump = 1f;
+        public static bool LiveInvincible;
         public static float GravityMult => Has(LowGravity) ? 0.18f : 1f;
         public static int AirJumps => Has(TripleJump) ? 2 : Has(DoubleJump) ? 1 : 0;
         public static float DamageTaken => Has(SteelSkin) ? 0.25f : 1f;

@@ -43,6 +43,9 @@ namespace BlockForge.Enemies
         public int Tentacles; public float TentacleLength = 0.4f;
         public bool Translucent, EyePatches, MaskFace;
         public Color EyeColor = new Color(0.06f, 0.06f, 0.06f);
+        public string PetKind;           // « Chien » / « Chat » : familiers des spectateurs (mode Live)
+
+        public static readonly List<Species> Dogs = new List<Species>(), Cats = new List<Species>();
 
         static Color C(float r, float g, float b) => new Color(r, g, b);
 
@@ -103,6 +106,48 @@ namespace BlockForge.Enemies
             l.Add(new Species { Name = "Orque", Habitat = Habitat.Water, Temper = Temper.Neutral, Biome = Biome.Water, Body = new Vector3(1f, 1.1f, 4.2f), BodyColor = C(0.08f, 0.08f, 0.1f), BellyColor = C(0.97f, 0.97f, 0.97f), Head = new Vector3(0.01f, 0.01f, 0.01f), Legs = 0, DorsalFin = true, TailFin = true, SideFins = true, Speed = 3.4f, Damage = 40f, Health = 250f, Weight = 6f });
             l.Add(new Species { Name = "Baleine", Habitat = Habitat.Water, Biome = Biome.Water, Body = new Vector3(2.4f, 2.2f, 9f), BodyColor = C(0.32f, 0.42f, 0.55f), BellyColor = C(0.75f, 0.78f, 0.82f), Head = new Vector3(0.01f, 0.01f, 0.01f), Legs = 0, DorsalFin = true, TailFin = true, SideFins = true, Speed = 1.4f, Health = 600f, Weight = 10f });
             l.Add(new Species { Name = "Raie manta", Habitat = Habitat.Water, Biome = Biome.Water, Body = new Vector3(0.5f, 0.15f, 1f), BodyColor = C(0.15f, 0.18f, 0.25f), BellyColor = C(0.9f, 0.9f, 0.9f), Head = new Vector3(0.01f, 0.01f, 0.01f), Legs = 0, Wings = 0.9f, Tail = 0.7f, Speed = 1.6f, Health = 50f, Weight = 2f });
+            // ── Familiers : chiens et chats de races et couleurs variées (mode Live : un par abonné)
+            Species Dog(string n, Vector3 body, Color c, float leg, System.Action<Species> extra = null)
+            {
+                var d = new Species { Name = "Chien " + n, PetKind = "Chien", Temper = Temper.Companion, Body = body, BodyColor = c,
+                    Head = new Vector3(body.x * 0.92f, body.x * 0.9f, body.x), HeadUp = 0.1f, Snout = true, FloppyEars = true, LegHeight = leg, LegWidth = Mathf.Max(0.05f, body.x * 0.3f),
+                    Tail = body.z * 0.4f, TailUp = true, Speed = 2.6f, Health = 60f };
+                extra?.Invoke(d); l.Add(d); Dogs.Add(d); return d;
+            }
+            Species Cat(string n, Color c, System.Action<Species> extra = null)
+            {
+                var k = new Species { Name = "Chat " + n, PetKind = "Chat", Temper = Temper.Companion, Body = new Vector3(0.22f, 0.25f, 0.5f), BodyColor = c,
+                    Head = new Vector3(0.22f, 0.2f, 0.2f), HeadUp = 0.08f, Ears = true, LegHeight = 0.22f, LegWidth = 0.07f, Tail = 0.42f, TailUp = true, Speed = 2f, Health = 30f,
+                    EyeColor = C(0.55f, 0.75f, 0.2f) };
+                extra?.Invoke(k); l.Add(k); Cats.Add(k); return k;
+            }
+            Dog("labrador sable", new Vector3(0.32f, 0.36f, 0.75f), C(0.88f, 0.72f, 0.45f), 0.34f);
+            Dog("labrador noir", new Vector3(0.32f, 0.36f, 0.75f), C(0.1f, 0.09f, 0.09f), 0.34f, d => d.EyeColor = C(0.35f, 0.2f, 0.08f));
+            Dog("labrador chocolat", new Vector3(0.32f, 0.36f, 0.75f), C(0.38f, 0.22f, 0.12f), 0.34f);
+            Dog("golden retriever", new Vector3(0.33f, 0.37f, 0.78f), C(0.9f, 0.62f, 0.3f), 0.35f, d => { d.FluffyTail = true; d.TailUp = false; });
+            Dog("berger allemand", new Vector3(0.33f, 0.38f, 0.82f), C(0.72f, 0.48f, 0.25f), 0.38f, d => { d.FloppyEars = false; d.Ears = true; d.HeadColor = C(0.55f, 0.35f, 0.18f); d.MarkColor = C(0.08f, 0.07f, 0.06f); d.Spots = 3; d.TailColor = C(0.1f, 0.08f, 0.07f); });
+            Dog("husky", new Vector3(0.32f, 0.37f, 0.78f), C(0.5f, 0.52f, 0.56f), 0.37f, d => { d.FloppyEars = false; d.Ears = true; d.BellyColor = C(0.95f, 0.95f, 0.95f); d.EyeColor = C(0.35f, 0.65f, 1f); d.FluffyTail = true; });
+            Dog("dalmatien", new Vector3(0.3f, 0.36f, 0.76f), C(0.97f, 0.97f, 0.95f), 0.4f, d => { d.Spots = 12; d.MarkColor = C(0.05f, 0.05f, 0.05f); });
+            Dog("corgi", new Vector3(0.3f, 0.28f, 0.62f), C(0.92f, 0.55f, 0.22f), 0.14f, d => { d.FloppyEars = false; d.Ears = true; d.BellyColor = C(0.97f, 0.95f, 0.9f); d.Tail = 0.08f; });
+            Dog("teckel", new Vector3(0.2f, 0.22f, 0.65f), C(0.55f, 0.28f, 0.12f), 0.1f, d => d.Speed = 2.2f);
+            Dog("carlin", new Vector3(0.24f, 0.24f, 0.4f), C(0.85f, 0.75f, 0.58f), 0.17f, d => { d.HeadColor = C(0.2f, 0.17f, 0.15f); d.Tail = 0.08f; d.Speed = 2f; });
+            Dog("chihuahua", new Vector3(0.14f, 0.15f, 0.28f), C(0.9f, 0.78f, 0.6f), 0.13f, d => { d.FloppyEars = false; d.BigEars = true; d.Speed = 2.4f; });
+            Dog("caniche blanc", new Vector3(0.24f, 0.28f, 0.5f), C(0.97f, 0.96f, 0.93f), 0.3f, d => d.FluffyTail = true);
+            Dog("border collie", new Vector3(0.28f, 0.33f, 0.7f), C(0.08f, 0.08f, 0.08f), 0.33f, d => { d.BellyColor = C(0.97f, 0.97f, 0.97f); d.FluffyTail = true; });
+            Dog("shiba", new Vector3(0.27f, 0.3f, 0.6f), C(0.88f, 0.5f, 0.2f), 0.27f, d => { d.FloppyEars = false; d.Ears = true; d.BellyColor = C(0.97f, 0.93f, 0.85f); d.FluffyTail = true; });
+            Cat("roux tigré", C(0.95f, 0.6f, 0.25f), k => { k.Stripes = 4; k.MarkColor = C(0.75f, 0.4f, 0.15f); });
+            Cat("noir", C(0.07f, 0.07f, 0.08f), k => k.EyeColor = C(0.95f, 0.8f, 0.15f));
+            Cat("blanc", C(0.97f, 0.97f, 0.96f), k => k.EyeColor = C(0.3f, 0.6f, 1f));
+            Cat("gris", C(0.52f, 0.54f, 0.58f), k => k.EyeColor = C(0.95f, 0.65f, 0.15f));
+            Cat("siamois", C(0.93f, 0.87f, 0.75f), k => { k.HeadColor = C(0.3f, 0.22f, 0.18f); k.LegColor = C(0.3f, 0.22f, 0.18f); k.TailColor = C(0.3f, 0.22f, 0.18f); k.EyeColor = C(0.3f, 0.55f, 1f); });
+            Cat("calico", C(0.97f, 0.95f, 0.92f), k => { k.Spots = 7; k.MarkColor = C(0.9f, 0.5f, 0.2f); k.TailColor = C(0.12f, 0.1f, 0.09f); });
+            Cat("tigré gris", C(0.6f, 0.58f, 0.55f), k => { k.Stripes = 5; k.MarkColor = C(0.22f, 0.2f, 0.19f); });
+            Cat("persan", C(0.95f, 0.93f, 0.9f), k => { k.Body = new Vector3(0.27f, 0.28f, 0.48f); k.FluffyTail = true; k.EyeColor = C(0.95f, 0.6f, 0.15f); });
+            Cat("bengal", C(0.88f, 0.62f, 0.3f), k => { k.Spots = 10; k.MarkColor = C(0.2f, 0.12f, 0.06f); });
+            Cat("smoking", C(0.08f, 0.08f, 0.09f), k => { k.BellyColor = C(0.97f, 0.97f, 0.97f); k.LegColor = C(0.97f, 0.97f, 0.97f); });
+            Cat("chartreux", C(0.42f, 0.47f, 0.55f), k => k.EyeColor = C(0.95f, 0.7f, 0.1f));
+            Cat("crème", C(0.96f, 0.85f, 0.65f), k => { k.Stripes = 3; k.MarkColor = C(0.88f, 0.7f, 0.45f); });
+            Cat("sphynx", C(0.88f, 0.72f, 0.68f), k => { k.BigEars = true; k.Ears = false; });
             return l;
         }
     }

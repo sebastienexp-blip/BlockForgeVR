@@ -717,6 +717,7 @@ namespace BlockForge
             if (_only == "real") { yield return RealScenes(rig, head); yield break; }
             if (_only == "v26") { yield return V26Scenes(rig, head); yield break; }
             if (_only == "live") { yield return LiveScenes(rig, head, headLocal, pose); yield break; }
+            if (_only == "v28") { yield return V28Scenes(rig, head, headLocal, pose); yield break; }
             var w = VoxelWorld.Instance;
             var fw = rig.transform.forward; fw.y = 0f; fw.Normalize();
             var sd = Vector3.Cross(Vector3.up, fw);
@@ -1403,6 +1404,90 @@ namespace BlockForge
             }
             Debug.Log("[Capture] Live : actions exécutées " + Live.LiveActions.Done + ", lignes du fil " + Live.LiveFeed.Lines.Count + ", statut lien : " + Live.LiveLink.Status);
             head.localPosition = headLocal; head.localRotation = Quaternion.identity;
+        }
+
+        // ───────── v0.28 : bac à sable Live, Panthéon, familiers, panneau, 50 interactions ─────────
+        IEnumerator V28Scenes(VRRig rig, Transform head, Vector3 headLocal, Action pose)
+        {
+            Settings.TimeOfDay = 15.5f; Settings.Weather = 0; Settings.Notify();
+            Settings.MapType = VoxelWorld.SandboxMap;
+            VoxelWorld.Instance.Regenerate(); Sandbox.Instance.ClearSpawned(); rig.Respawn(); Sandbox.Instance.RebuildStart();
+            Live.LiveRules.Cfg = Live.LiveRules.Defaults(); Live.LiveRules.ApplyDisplay();
+            yield return new WaitForSeconds(1f);
+            // donateurs fictifs (photos générées) pour remplir le Panthéon
+            var names = new[] { "Lucie_88", "MaxLeGamer", "Inès", "tom.vr", "SarahB", "Nico_Fr", "Jade", "Kevin59", "Mila", "Yanis", "Chloé", "Ethan", "Zoé", "Rayan", "Léa" };
+            for (int i = 0; i < names.Length; i++)
+            {
+                var v = new Live.Viewer(names[i], "id_" + i, "");
+                Live.LivePantheon.Credit(v, (15 - i) * (15 - i) * 40, 15 - i);
+                Live.LiveLink.Inject(new Live.LiveMsg { t = "chat", n = names[i], u = "id_" + i, m = "salut !" });
+                Live.LiveLink.Inject(new Live.LiveMsg { t = "like", n = names[i], u = "id_" + i, c = 30 * (i + 1) });
+            }
+            yield return new WaitForSeconds(1.5f);
+            var w = VoxelWorld.Instance;
+            int cx = VoxelWorld.SizeX / 2, cz = VoxelWorld.SizeZ / 2;
+            // Vue d'ensemble de la map
+            for (float t = 0; t < 1.6f; t += Time.deltaTime) { head.position = new Vector3(cx - 40f, 62f, -10f); head.rotation = Quaternion.LookRotation(new Vector3(cx, 20f, cz) - head.position); yield return null; }
+            yield return Shot("m1_bac_a_sable_vue.png", null);
+            for (float t = 0; t < 0.8f; t += Time.deltaTime) { head.position = new Vector3(cx + 50f, 48f, VoxelWorld.SizeZ + 20f); head.rotation = Quaternion.LookRotation(new Vector3(cx, 20f, cz) - head.position); yield return null; }
+            yield return Shot("m2_bac_a_sable_vue2.png", null);
+            // Panthéon
+            var temple = GameObject.Find("Temple");
+            if (temple != null)
+            {
+                var tt = temple.transform;
+                var front = tt.position - tt.forward * 17f + Vector3.up * 3.2f;
+                for (float t = 0; t < 2.5f; t += Time.deltaTime) { head.position = front; head.rotation = Quaternion.LookRotation(tt.position + Vector3.up * 3f - front); yield return null; }
+                yield return Shot("p1_pantheon_facade.png", null);
+                var inside = tt.position - tt.forward * 3.5f + Vector3.up * 2.4f;
+                for (float t = 0; t < 0.8f; t += Time.deltaTime) { head.position = inside; head.rotation = Quaternion.LookRotation(tt.position + tt.forward * 1.3f + Vector3.up * 2.6f - inside); yield return null; }
+                yield return Shot("p2_pantheon_podium.png", null);
+                var wallView = tt.position - tt.forward * 1f + Vector3.up * 3.6f;
+                for (float t = 0; t < 0.6f; t += Time.deltaTime) { head.position = wallView; head.rotation = Quaternion.LookRotation(tt.position + tt.forward * 6f + Vector3.up * 4f - wallView); yield return null; }
+                yield return Shot("p3_mur_des_legendes.png", null);
+                var side = tt.position - tt.forward * 12f - tt.right * 16f + Vector3.up * 2.5f;
+                for (float t = 0; t < 0.6f; t += Time.deltaTime) { head.position = side; head.rotation = Quaternion.LookRotation(tt.position - tt.right * 10f - tt.forward * 4f + Vector3.up * 1.6f - side); yield return null; }
+                yield return Shot("p4_allee_honneur.png", null);
+                Debug.Log("[Capture] Panthéon à " + tt.position + " ; légendes : " + Live.LivePantheon.Legends.Count + " ; statut n°1 : " + Live.LivePantheon.TitleOf("id_0"));
+            }
+            else Debug.Log("[Capture] Panthéon introuvable !");
+            // retour au point d'apparition
+            rig.Respawn();
+            yield return new WaitForSeconds(0.5f);
+            // Panneau des cadeaux
+            Live.LiveBoard.PlaceInFront();
+            for (float t = 0; t < 1.2f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.identity; yield return null; }
+            yield return Shot("b1_panneau_cadeaux.png", null);
+            // Familiers : 6 abonnés
+            for (int i = 0; i < 6; i++) Live.LiveLink.Inject(new Live.LiveMsg { t = "follow", n = names[i], u = "id_" + i });
+            Live.LiveRules.Cfg.rules.ForEach(r => { if (r.trig == Live.LiveTrigger.Abonnement) r.cooldown = 0f; });
+            yield return new WaitForSeconds(3f);
+            for (float t = 0; t < 0.6f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(30f, 0f, 0f); yield return null; }
+            yield return Shot("f1_familiers.png", null);
+            Debug.Log("[Capture] Familiers : " + Live.LivePets.All.Count + " adoptés, " + Live.LivePets.ActiveCount + " présents");
+            // Onglets de la montre
+            int[] subs = { 2, 3, 4, 1 };
+            for (int k = 0; k < subs.Length; k++)
+            {
+                UI.WatchMenu.ShowTab(5, subs[k]);
+                for (float t = 0; t < 0.4f; t += Time.deltaTime) { pose(); head.localPosition = headLocal; head.localRotation = Quaternion.Euler(24f, 0, 0); yield return null; }
+                yield return Shot("w_live_" + subs[k] + ".png", null);
+            }
+            UI.WatchMenu.ShowRuleEditor(0);
+            for (float t = 0; t < 0.4f; t += Time.deltaTime) { pose(); head.localPosition = headLocal; head.localRotation = Quaternion.Euler(24f, 0, 0); yield return null; }
+            yield return Shot("w_live_editeur.png", null);
+            UI.WatchMenu.Close();
+            // Quelques nouvelles interactions
+            var acts = new[] { Live.LiveAct.Maison, Live.LiveAct.Tornade, Live.LiveAct.TrouNoir, Live.LiveAct.BombeNucleaire, Live.LiveAct.Fete, Live.LiveAct.PhotoGeante, Live.LiveAct.Invasion, Live.LiveAct.PluieOr };
+            for (int k = 0; k < acts.Length; k++)
+            {
+                Live.LiveActions.Test(acts[k], "", acts[k] == Live.LiveAct.Invasion ? 12 : 6, 1f);
+                float wait = acts[k] == Live.LiveAct.BombeNucleaire ? 3.5f : acts[k] == Live.LiveAct.TrouNoir ? 4f : 2f;
+                for (float t = 0; t < wait; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.Euler(acts[k] == Live.LiveAct.BombeNucleaire ? -8f : 4f, 0, 0); yield return null; }
+                yield return Shot("a_" + k + "_" + acts[k] + ".png", null);
+                Live.LiveActions.Test(Live.LiveAct.ToutNormal);
+            }
+            Debug.Log("[Capture] v28 : actions " + Live.LiveActions.Done);
         }
 
         IEnumerator Shot(string name, Action pose)

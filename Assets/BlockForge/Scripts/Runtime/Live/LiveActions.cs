@@ -9,14 +9,14 @@ using UnityEngine;
 namespace BlockForge.Live
 {
     /// <summary>Exécute les actions déclenchées par le live (file d'attente avec débit limité pour ne jamais saturer le Quest).</summary>
-    public sealed class LiveActions : MonoBehaviour
+    public sealed partial class LiveActions : MonoBehaviour
     {
         public static LiveActions Instance { get; private set; }
         public static bool Paused;
         public static int MaxNpc = 25;
         public static int Done;
 
-        struct Job { public LiveRule Rule; public Viewer Who; public int Count; public string Why; }
+        struct Job { public LiveRule Rule; public Viewer Who; public int Count; public string Why; public string Text; }
         static readonly Queue<Job> Jobs = new Queue<Job>();
         static readonly List<GameObject> LiveSpawned = new List<GameObject>();
         float _budget;
@@ -29,8 +29,8 @@ namespace BlockForge.Live
         public static void Enqueue(LiveRule r, Viewer who, int count, string why)
         {
             if (Paused && r.act != LiveAct.Remerciement) { LiveFeed.Add(who, "(pause) " + LiveRules.ActNames[(int)r.act], new Color(0.6f, 0.6f, 0.6f)); return; }
-            if (Jobs.Count > 60) return;   // file pleine : on ignore plutôt que de ramer
-            Jobs.Enqueue(new Job { Rule = r, Who = who, Count = count, Why = why });
+            if (Jobs.Count >= Mathf.Clamp(LiveRules.Cfg.maxQueue, 5, 200)) return;   // file pleine : on ignore plutôt que de ramer
+            Jobs.Enqueue(new Job { Rule = r, Who = who, Count = count, Why = why, Text = LiveRules.CurrentText });
         }
 
         /// <summary>Essai depuis la montre (onglet Tests).</summary>
@@ -55,6 +55,7 @@ namespace BlockForge.Live
             if (_gravityUntil > 0f && Time.unscaledTime > _gravityUntil) { _gravityUntil = 0f; Physics.gravity = BaseGravity; LiveFeed.Add(new Viewer("Live", "live", ""), "gravité normale", new Color(0.6f, 0.8f, 1f)); }
             if (_slowUntil > 0f && Time.unscaledTime > _slowUntil) { _slowUntil = 0f; Time.timeScale = 1f; Time.fixedDeltaTime = _baseFixed; }
             LiveSpawned.RemoveAll(g => g == null);
+            TickEffects();
         }
 
         // ───────────── outils ─────────────
@@ -202,13 +203,14 @@ namespace BlockForge.Live
             var rig = Rig;
             if (rig == null) return;
             int n = Mathf.Clamp(j.Count, 1, 60);
-            float pw = Mathf.Clamp(r.power, 0.2f, 5f);
+            float pw = Mathf.Clamp(r.power, 0.2f, 5f) * (LiveRules.Cfg.calm ? 0.6f : 1f);
+            LiveStats.Action(j.Who, r.act);
             var who = j.Who;
             Color tc = new Color(1f, 0.85f, 0.3f);
             var ann = LiveRules.ActNames[(int)r.act] + (n > 1 && LiveRules.UsesCount(r.act) ? " x" + n : "");
             if (r.announce && r.act != LiveAct.Remerciement)
                 LiveFeed.Alert(who, who.Name, ann + (string.IsNullOrEmpty(j.Why) ? "" : "  " + j.Why), new Color(1f, 0.85f, 0.3f));
-            LiveFeed.Add(who, "→ " + ann, new Color(0.55f, 1f, 0.55f));
+            if (LiveRules.Cfg.showActions) LiveFeed.Add(who, "→ " + ann, new Color(0.55f, 1f, 0.55f));
             LiveLink.Log(who.Name + " : " + ann);
 
             switch (r.act)
@@ -363,6 +365,7 @@ namespace BlockForge.Live
                     FX.Poof(p + Vector3.up, new Color(0.7f, 0.4f, 1f), 30);
                     break;
                 }
+                default: RunMore(j, r, who, n, pw); break;
             }
         }
 

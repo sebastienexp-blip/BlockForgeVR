@@ -41,7 +41,21 @@ namespace BlockForge.Live
         Transform _alert;
         TextMesh _alertTxt, _alertSub;
         Renderer _alertPhoto;
-        float _alertUntil;
+        float _alertUntil, _alertLen = 3.2f;
+
+        /// <summary>Prochain objectif de likes (la règle « tous les N likes » la plus proche).</summary>
+        static string LikeGoal()
+        {
+            if (!LiveRules.Cfg.likeGoal) return "";
+            LiveRule best = null; long left = long.MaxValue;
+            foreach (var r in LiveRules.Cfg.rules)
+            {
+                if (!r.on || r.trig != LiveTrigger.Likes || r.likeEvery <= 0) continue;
+                long next = (LikeTotal / r.likeEvery + 1) * (long)r.likeEvery;
+                if (next - LikeTotal < left) { left = next - LikeTotal; best = r; }
+            }
+            return best == null ? "" : "\n♥ encore " + left + " → " + LiveRules.ActNames[(int)best.act];
+        }
         readonly Queue<(Viewer v, string big, string small, Color c)> _alerts = new Queue<(Viewer, string, string, Color)>();
 
         public static void Create()
@@ -90,14 +104,14 @@ namespace BlockForge.Live
         Panel BuildPanel(string name, float width, float rowH, int rows, float text)
         {
             var p = new Panel { Root = new GameObject(name).transform, RowH = rowH, Width = width };
-            float h = rowH * rows + rowH * 1.3f;
+            float h = rowH * rows + rowH * 1.9f;
             UI.VRUI.Quad(p.Root, "Bord", Vector2.zero, new Vector2(width + 0.004f, h + 0.004f), new Color(1f, 0.2f, 0.45f), -0.3f);
             UI.VRUI.Quad(p.Root, "Fond", Vector2.zero, new Vector2(width, h), LiveAvatars.Background, 0f);
             float top = h / 2f - rowH * 0.6f;
             p.Head = UI.VRUI.Label(p.Root, "", new Vector2(-width / 2f + rowH * 0.3f, top), text * 0.95f, new Color(1f, 0.35f, 0.55f));
             for (int i = 0; i < rows; i++)
             {
-                float y = top - rowH * (i + 1.1f);
+                float y = top - rowH * (i + 1.7f);
                 var bar = UI.VRUI.Quad(p.Root, "Ligne", new Vector2(0f, y), new Vector2(width - rowH * 0.3f, rowH * 0.92f), new Color(0.35f, 0.27f, 0.08f), 0.2f);
                 var photo = UI.VRUI.Quad(p.Root, "Photo", new Vector2(-width / 2f + rowH * 0.62f, y), new Vector2(rowH * 0.86f, rowH * 0.86f), Color.white, 1f);
                 var nm = UI.VRUI.Label(p.Root, "", new Vector2(-width / 2f + rowH * 1.2f, y + rowH * 0.2f), text * 0.85f, CName);
@@ -120,6 +134,7 @@ namespace BlockForge.Live
                 if (!on) continue;
                 var l = Lines[start + i];
                 var photo = row.photo;
+                photo.enabled = LiveRules.Cfg.showPhotos;
                 photo.sharedMaterial = LiveAvatars.Get(l.V, m => { if (photo != null) photo.sharedMaterial = m; });
                 row.name.text = Short(l.Who, 22);
                 row.name.color = l.Gift ? CGift : CName;
@@ -156,7 +171,7 @@ namespace BlockForge.Live
             if (rig == null) return;
             if (_wrist == null) Build();
             bool active = Settings.LiveEnabled && (LiveLink.Connected || Lines.Count > 0);
-            string head = (LiveLink.Connected ? "● LIVE" : "○ hors ligne") + "   ♥ " + LikeTotal + "   ★ " + GiftCount + (LiveActions.Paused ? "   ⏸ pause" : "");
+            string head = (LiveLink.Connected ? "● LIVE" : "○ hors ligne") + "   ♥ " + LikeTotal + "   ★ " + GiftCount + (LiveActions.Paused ? "   ⏸ pause" : "") + LikeGoal();
 
             var wd = WristDisplay.Instance;
             bool onWrist = active && Mode == 0 && wd != null && wd.Screen != null && Settings.ShowWrist;
@@ -165,7 +180,7 @@ namespace BlockForge.Live
             {
                 var s = wd.Screen;
                 var up = s.up;
-                float h = (_wrist.RowH * 10.3f) * Size;
+                float h = (_wrist.RowH * 10.9f) * Size;
                 var pos = s.position + up * (0.031f + h / 2f) + (rig.Head.position - s.position).normalized * 0.012f;
                 _wrist.Root.position = pos;
                 var fwd = (pos - rig.Head.position).normalized;
@@ -197,19 +212,20 @@ namespace BlockForge.Live
                 _alertSub.text = Short(a.small, 38);
                 var ph = _alertPhoto;
                 ph.sharedMaterial = LiveAvatars.Get(a.v, m => { if (ph != null) ph.sharedMaterial = m; });
-                _alertUntil = Time.unscaledTime + 3.2f;
+                _alertUntil = Time.unscaledTime + Mathf.Clamp(LiveRules.Cfg.alertSeconds, 1.5f, 10f);
+                _alertLen = Mathf.Clamp(LiveRules.Cfg.alertSeconds, 1.5f, 10f);
                 var hd = rig.Head;
                 var f = hd.forward; f.y = 0f; f = f.sqrMagnitude > 0.01f ? f.normalized : Vector3.forward;
                 _alert.position = hd.position + f * 2.2f + Vector3.up * 0.4f;
                 _alert.rotation = Quaternion.LookRotation(f, Vector3.up);
                 _alert.gameObject.SetActive(true);
-                Sfx.Play2D("ui/open", 0.5f, 1.3f);
+                if (LiveRules.Cfg.alertSound) Sfx.Play2D("ui/open", 0.5f, 1.3f);
             }
             if (_alert.gameObject.activeSelf)
             {
                 float left = _alertUntil - Time.unscaledTime;
                 if (left <= 0f) _alert.gameObject.SetActive(false);
-                else _alert.localScale = Vector3.one * Mathf.Lerp(0.4f, 1f, Mathf.Clamp01((3.2f - left) / 0.25f)) * (1f + Mathf.Sin(Time.unscaledTime * 6f) * 0.015f);
+                else _alert.localScale = Vector3.one * Mathf.Lerp(0.4f, 1f, Mathf.Clamp01((_alertLen - left) / 0.25f)) * (1f + Mathf.Sin(Time.unscaledTime * 6f) * 0.015f);
             }
         }
     }

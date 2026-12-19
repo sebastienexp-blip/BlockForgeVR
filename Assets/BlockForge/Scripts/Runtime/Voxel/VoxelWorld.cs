@@ -27,6 +27,9 @@ namespace BlockForge.Voxel
         Chunk[,] _chunks;
         /// <summary>Map chargée : 0 monde ouvert, 1 arène romaine, 2 tour du ciel.</summary>
         public int CurrentMap { get; private set; }
+        /// <summary>Cartes faites d'un modèle 3D importé (salon, Manhattan) : pas de terrain en blocs.</summary>
+        public bool IsModelMap => CurrentMap == 3 || CurrentMap == 4;
+        public const int SandboxMap = 5;
         public static event Action WorldReady;
 
         /// <summary>Bloc indestructible (arène romaine avec l'option activée).</summary>
@@ -169,7 +172,8 @@ namespace BlockForge.Voxel
             if (CurrentMap == 1) x = SizeX / 2 - 18;      // dans l'arène, près de la grande porte, face au centre
             if (CurrentMap == 2) z = SizeZ / 2 - 9;       // au pied de la tour
             if (CurrentMap == CityBuilder.Map) return CityBuilder.SpawnPoint(this);
-            if (CurrentMap >= 3) return WorldModel.SpawnPoint(this);  // dans le salon / dans la ville
+            if (CurrentMap == SandboxMap) { x = SizeX / 2; z = SizeZ / 2 - 8; }
+            else if (IsModelMap) return WorldModel.SpawnPoint(this);  // dans le salon / dans la ville
             return new Vector3(x + 0.5f, SurfaceY(x, z) + 0.05f, z + 0.5f);
         }
 
@@ -439,8 +443,195 @@ namespace BlockForge.Voxel
             HasVillage = false;
             if (CurrentMap == 1) { ArenaBuilder.Build(this, seed); ProtectAll(); return; }
             if (CurrentMap == 2) { TowerIsland(seed); return; }
-            if (CurrentMap >= 3) { for (int x = 0; x < SizeX; x++) for (int z = 0; z < SizeZ; z++) _blocks[Idx(x, 0, z)] = (byte)Block.Bedrock; return; } // ville : sol invisible sous les rues
+            if (CurrentMap == SandboxMap) { GenerateSandbox(seed); return; }
+            if (IsModelMap) { for (int x = 0; x < SizeX; x++) for (int z = 0; z < SizeZ; z++) _blocks[Idx(x, 0, z)] = (byte)Block.Bedrock; return; } // ville : sol invisible sous les rues
             GenerateOpenWorld(seed);
+        }
+
+        // ───────────────────────── Bac à sable Live ─────────────────────────
+        void Put(int x, int y, int z, Block b) { if (InBounds(x, y, z)) _blocks[Idx(x, y, z)] = (byte)b; }
+
+        /// <summary>
+        /// Grande carte pensée pour les lives : plaine centrale dégagée (apparitions, bagarres, tornades), lac et plage au nord
+        /// avec une île et son phare, village destructible à l'est, forêt dense à l'ouest, colline à falaise au sud-ouest,
+        /// arène de combat au sud, tours et pont à faire tomber au sud-est, chemins entre les zones.
+        /// </summary>
+        void GenerateSandbox(int seed)
+        {
+            var rng = new System.Random(seed);
+            const int G = 20;
+            int cx = SizeX / 2, cz = SizeZ / 2;
+            Block path = Blocks.Find("Chemin de terre"), stoneBricks = Blocks.Find("Briques de pierre"), glass = Blocks.Find("Verre");
+            Block lamp = Blocks.Find("Lampe");
+            if (path == Block.Air) path = Block.Gravel;
+            if (stoneBricks == Block.Air) stoneBricks = Block.Cobble;
+            var heights = new int[SizeX, SizeZ];
+            // 1) relief de base
+            for (int x = 0; x < SizeX; x++)
+                for (int z = 0; z < SizeZ; z++)
+                {
+                    float dc = Vector2.Distance(new Vector2(x, z), new Vector2(cx, cz));
+                    float n = Mathf.PerlinNoise(x * 0.06f + seed % 97, z * 0.06f + 13.1f);
+                    int h = G + (dc > 30f ? Mathf.RoundToInt((n - 0.5f) * 3f * Mathf.Clamp01((dc - 30f) / 12f)) : 0);
+                    // colline à falaise (sud-ouest)
+                    float dh = Vector2.Distance(new Vector2(x, z), new Vector2(26, 26));
+                    if (dh < 22f)
+                    {
+                        float k = 1f - dh / 22f;
+                        int hill = Mathf.RoundToInt(Mathf.Min(16f, k * k * 26f + k * 6f));
+                        if (x > 30 && x < 46 && z > 14 && z < 38 && dh < 16f) hill = Mathf.Max(hill, 14);   // plateau qui se termine en falaise
+                        h = Mathf.Max(h, G + hill);
+                    }
+                    heights[x, z] = h;
+                }
+            // 2) lac au nord (ellipse) avec plage
+            float lx = cx, lz = SizeZ - 20, rx = 34f, rz = 15f;
+            var water = new int[SizeX, SizeZ];
+            for (int x = 0; x < SizeX; x++)
+                for (int z = 0; z < SizeZ; z++)
+                {
+                    float d = Mathf.Sqrt(((x - lx) / rx) * ((x - lx) / rx) + ((z - lz) / rz) * ((z - lz) / rz));
+                    water[x, z] = -1;
+                    if (d < 1f)
+                    {
+                        int depth = Mathf.Clamp(Mathf.RoundToInt((1f - d) * 9f), 1, 7);
+                        heights[x, z] = G - 1 - depth;
+                        water[x, z] = G - 1;
+                    }
+                    else if (d < 1.22f) { heights[x, z] = G - (d < 1.1f ? 1 : 0); water[x, z] = -2; }   // plage
+                }
+            // 3) remplissage
+            for (int x = 0; x < SizeX; x++)
+                for (int z = 0; z < SizeZ; z++)
+                {
+                    int h = heights[x, z];
+                    for (int y = 0; y <= h; y++)
+                    {
+                        Block b = y == 0 ? Block.Bedrock : y < h - 3 ? Block.Stone : y < h ? Block.Dirt : Block.Grass;
+                        if (water[x, z] != -1 && y >= h - 2) b = Block.Sand;
+                        if (h > G + 9 && y == h && (x + z) % 7 == 0) b = Block.Stone;
+                        _blocks[Idx(x, y, z)] = (byte)b;
+                    }
+                    if (water[x, z] >= 0) for (int y = h + 1; y <= water[x, z]; y++) _blocks[Idx(x, y, z)] = (byte)Block.Water;
+                }
+            // 4) île + phare
+            int ix = (int)lx + 10, iz = (int)lz + 2;
+            for (int x = ix - 4; x <= ix + 4; x++)
+                for (int z = iz - 4; z <= iz + 4; z++)
+                {
+                    float d = Vector2.Distance(new Vector2(x, z), new Vector2(ix, iz));
+                    if (d > 4.3f) continue;
+                    int top = G + (d < 2.5f ? 1 : 0);
+                    for (int y = heights[x, z] + 1; y <= top; y++) Put(x, y, z, y >= top - 1 ? Block.Sand : Block.Stone);
+                    heights[x, z] = Mathf.Max(heights[x, z], top);
+                }
+            for (int y = G + 2; y < G + 16; y++)
+                for (int x = ix - 1; x <= ix + 1; x++) for (int z = iz - 1; z <= iz + 1; z++)
+                {
+                    bool edge = x != ix || z != iz;
+                    Put(x, y, z, y > G + 13 ? (edge ? glass : lamp) : ((y / 2) % 2 == 0 ? Block.WoolRed : Block.WoolWhite));
+                }
+            Put(ix, G + 16, iz, Block.Glow);
+            // 5) forêt à l'ouest
+            var oakLog = Blocks.Find("Bois de chêne"); var oakLeaves = Blocks.Find("Feuilles de chêne");
+            bBirchLog = Blocks.Find("Bois de bouleau"); bBirchLeaves = Blocks.Find("Feuilles de bouleau");
+            for (int i = 0; i < 70; i++)
+            {
+                int x = rng.Next(3, 34), z = rng.Next(46, 92);
+                if (water[x, z] != -1) continue;
+                int h = heights[x, z];
+                if (rng.NextDouble() < 0.6) Tree(x, h + 1, z, 4 + rng.Next(3), rng, oakLog, oakLeaves);
+                else Tree(x, h + 1, z, 5 + rng.Next(3), rng, bBirchLog, bBirchLeaves);
+            }
+            // quelques arbres sur la colline
+            for (int i = 0; i < 10; i++) { int x = rng.Next(10, 30), z = rng.Next(10, 36); Tree(x, heights[x, z] + 1, z, 4 + rng.Next(2), rng, oakLog, oakLeaves); }
+            // 6) arène de combat au sud
+            int ax = cx, az = 22;
+            for (int x = ax - 14; x <= ax + 14; x++)
+                for (int z = az - 14; z <= az + 14; z++)
+                {
+                    float d = Vector2.Distance(new Vector2(x, z), new Vector2(ax, az));
+                    if (d > 13.5f) continue;
+                    for (int y = G + 1; y < G + 8; y++) Put(x, y, z, Block.Air);
+                    Put(x, G, z, d < 12.2f ? Block.Sand : Block.Grass);
+                    if (d >= 12.2f)
+                    {
+                        bool gate = Mathf.Abs(x - ax) <= 1 || Mathf.Abs(z - az) <= 1;
+                        for (int y = G + 1; y <= G + 4; y++) if (!(gate && y <= G + 3)) Put(x, y, z, y == G + 4 ? stoneBricks : Block.Cobble);
+                    }
+                }
+            for (int k = 0; k < 4; k++) { float a = k * Mathf.PI / 2f + Mathf.PI / 4f; Put(ax + Mathf.RoundToInt(Mathf.Cos(a) * 12.8f), G + 5, az + Mathf.RoundToInt(Mathf.Sin(a) * 12.8f), lamp); }
+            // 7) tours et pont au sud-est
+            int[,] towers = { { 92, 14, 20 }, { 104, 14, 16 }, { 116, 26, 22 }, { 98, 34, 14 } };
+            for (int t = 0; t < towers.GetLength(0); t++)
+            {
+                int tx = towers[t, 0], tz = towers[t, 1], th = towers[t, 2];
+                Block wall = t % 2 == 0 ? Block.Brick : stoneBricks;
+                for (int y = G + 1; y <= G + th; y++)
+                    for (int x = tx - 2; x <= tx + 2; x++) for (int z = tz - 2; z <= tz + 2; z++)
+                    {
+                        bool edge = Mathf.Abs(x - tx) == 2 || Mathf.Abs(z - tz) == 2;
+                        bool window = y % 5 == 3 && (x == tx || z == tz);
+                        if (edge) Put(x, y, z, window ? glass : wall);
+                        else if (y % 5 == 0) Put(x, y, z, Block.Planks);
+                    }
+                for (int x = tx - 3; x <= tx + 3; x++) for (int z = tz - 3; z <= tz + 3; z++)
+                    if ((Mathf.Abs(x - tx) == 3 || Mathf.Abs(z - tz) == 3) && (x + z) % 2 == 0) Put(x, G + th + 1, z, wall);
+                    else if (Mathf.Abs(x - tx) <= 3 && Mathf.Abs(z - tz) <= 3) Put(x, G + th, z, wall);
+            }
+            // pont entre les deux premières tours (à faire tomber)
+            for (int x = 95; x <= 101; x++) for (int z = 13; z <= 15; z++) { Put(x, G + 12, z, Block.Planks); if (z != 14) Put(x, G + 13, z, Block.Log); }
+            // 8) village destructible à l'est
+            var vc = new Vector3Int(SizeX - 24, G, cz + 6);
+            for (int x = vc.x - 18; x <= Mathf.Min(SizeX - 2, vc.x + 18); x++)
+                for (int z = vc.z - 18; z <= vc.z + 18; z++)
+                {
+                    if (!InBounds(x, G, z) || water[x, z] != -1) continue;
+                    for (int y = G + 1; y < G + 4; y++) if (_blocks[Idx(x, y, z)] != (byte)Block.Log) Put(x, y, z, Block.Air);
+                    Put(x, G, z, Block.Grass); Put(x, G - 1, z, Block.Dirt);
+                }
+            VillageBuilder.Build(this, vc);
+            HasVillage = true;
+            VillageCenter = vc;
+            // 9) plaine centrale dégagée + chemins vers chaque zone
+            for (int x = cx - 26; x <= cx + 26; x++)
+                for (int z = cz - 22; z <= cz + 22; z++)
+                {
+                    if (Vector2.Distance(new Vector2(x, z), new Vector2(cx, cz)) > 25f || water[x, z] != -1) continue;
+                    for (int y = G + 1; y < G + 12; y++) Put(x, y, z, Block.Air);
+                    Put(x, G, z, Block.Grass);
+                }
+            void Path(int x0, int z0, int x1, int z1)
+            {
+                int n = Mathf.Max(Mathf.Abs(x1 - x0), Mathf.Abs(z1 - z0));
+                for (int i = 0; i <= n; i++)
+                {
+                    int x = Mathf.RoundToInt(Mathf.Lerp(x0, x1, i / (float)n)), z = Mathf.RoundToInt(Mathf.Lerp(z0, z1, i / (float)n));
+                    for (int w = -1; w <= 1; w++)
+                    {
+                        int px = x + (Mathf.Abs(x1 - x0) < Mathf.Abs(z1 - z0) ? w : 0), pz = z + (Mathf.Abs(x1 - x0) >= Mathf.Abs(z1 - z0) ? w : 0);
+                        if (!InBounds(px, G, pz) || water[px, pz] >= 0) continue;
+                        int top = SurfaceY(px, pz);
+                        if (top <= G + 1 && _blocks[Idx(px, top, pz)] == (byte)Block.Grass) Put(px, top, pz, path);
+                    }
+                }
+            }
+            Path(cx, cz, cx, az + 13);            // vers l'arène
+            Path(cx, cz, vc.x - 10, vc.z);        // vers le village
+            Path(cx, cz, 36, cz + 4);             // vers la forêt
+            Path(cx, cz, cx, (int)lz - 17);       // vers la plage
+            Path(cx + 8, cz - 8, 92, 20);         // vers les tours
+            // lampadaires autour de la plaine
+            for (int k = 0; k < 8; k++)
+            {
+                float a = k * Mathf.PI / 4f;
+                int x = cx + Mathf.RoundToInt(Mathf.Cos(a) * 24f), z = cz + Mathf.RoundToInt(Mathf.Sin(a) * 20f);
+                if (!InBounds(x, G, z) || water[x, z] != -1) continue;
+                for (int y = G + 1; y <= G + 3; y++) Put(x, y, z, Block.Log);
+                Put(x, G + 4, z, lamp);
+            }
+            _changedSinceSave = true;
+            Debug.Log("[BlockForge] Bac à sable Live généré");
         }
 
         /// <summary>Île plate et herbeuse autour de la Tour du ciel (la tour elle-même est construite à part).</summary>

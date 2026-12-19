@@ -12,6 +12,9 @@ namespace BlockForge
     /// </summary>
     public sealed class EnvironmentController : MonoBehaviour
     {
+        /// <summary>Brouillard épais temporaire (mode Live).</summary>
+        public static float FogOverrideUntil, FogOverrideEnd = 20f;
+
         public static EnvironmentController Instance { get; private set; }
         public static bool IsNight => Instance != null && Instance._night > 0.5f;
         public static float Night => Instance != null ? Instance._night : 0f;
@@ -134,6 +137,12 @@ namespace BlockForge
                 RenderSettings.ambientEquatorColor *= Mathf.Lerp(1f, 0.35f, space);
             }
             if (VRRig.Instance != null) VRRig.Instance.Cam.farClipPlane = Mathf.Max(Settings.FogDistance + 30f, RenderSettings.fogEndDistance + 30f);
+            if (Time.unscaledTime < FogOverrideUntil)
+            {   // brouillard épais déclenché par le live
+                RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, new Color(0.62f, 0.64f, 0.68f) * Mathf.Lerp(0.25f, 1f, day), 0.85f);
+                RenderSettings.fogStartDistance = 0.5f;
+                RenderSettings.fogEndDistance = Mathf.Min(RenderSettings.fogEndDistance, FogOverrideEnd);
+            }
             if (VRRig.Instance != null && VRRig.Instance.HeadUnderwater)
             {
                 RenderSettings.fogColor = new Color(0.04f, 0.21f, 0.26f) * Mathf.Lerp(0.3f, 1f, day);

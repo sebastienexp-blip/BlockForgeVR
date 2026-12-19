@@ -74,6 +74,9 @@ namespace BlockForge.Live
             go.AddComponent<LiveActions>();
             LiveFeed.Create();
             LiveRules.Load();
+            LivePets.Create();
+            LiveBoard.Create();
+            LivePantheon.Create();
             OnMessage += LiveRules.Handle;
         }
 
