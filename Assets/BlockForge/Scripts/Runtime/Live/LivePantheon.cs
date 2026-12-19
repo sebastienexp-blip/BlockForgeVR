@@ -401,7 +401,6 @@ namespace BlockForge.Live
             tm.text = s;
             tm.alignment = TextAlignment.Center;
             tm.transform.localPosition = pos;
-            tm.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);   // lisible depuis l'entrée (avant du temple = -Z local)
             return tm;
         }
 

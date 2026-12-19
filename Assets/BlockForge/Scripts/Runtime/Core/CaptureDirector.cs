@@ -1436,25 +1436,31 @@ namespace BlockForge
             if (temple != null)
             {
                 var tt = temple.transform;
-                var front = tt.position - tt.forward * 17f + Vector3.up * 3.2f;
+                // on se place devant l'entrée (le corps aussi, pour ne pas buter dans les colonnes)
+                rig.TeleportTo(tt.position - tt.forward * 13f, Quaternion.LookRotation(tt.forward));
+                yield return new WaitForSeconds(0.4f);
+                var front = tt.position - tt.forward * 18f + Vector3.up * 3.4f;
                 for (float t = 0; t < 2.5f; t += Time.deltaTime) { head.position = front; head.rotation = Quaternion.LookRotation(tt.position + Vector3.up * 3f - front); yield return null; }
                 yield return Shot("p1_pantheon_facade.png", null);
-                var inside = tt.position - tt.forward * 3.5f + Vector3.up * 2.4f;
-                for (float t = 0; t < 0.8f; t += Time.deltaTime) { head.position = inside; head.rotation = Quaternion.LookRotation(tt.position + tt.forward * 1.3f + Vector3.up * 2.6f - inside); yield return null; }
+                var door = tt.position - tt.forward * 9f + Vector3.up * 2.2f;
+                for (float t = 0; t < 0.8f; t += Time.deltaTime) { head.position = door; head.rotation = Quaternion.LookRotation(tt.position + tt.forward * 1.3f + Vector3.up * 2.4f - door); yield return null; }
                 yield return Shot("p2_pantheon_podium.png", null);
-                var wallView = tt.position - tt.forward * 1f + Vector3.up * 3.6f;
-                for (float t = 0; t < 0.6f; t += Time.deltaTime) { head.position = wallView; head.rotation = Quaternion.LookRotation(tt.position + tt.forward * 6f + Vector3.up * 4f - wallView); yield return null; }
+                var wallView = tt.position - tt.forward * 7.5f + Vector3.up * 3.4f;
+                for (float t = 0; t < 0.6f; t += Time.deltaTime) { head.position = wallView; head.rotation = Quaternion.LookRotation(tt.position + tt.forward * 6f + Vector3.up * 3.8f - wallView); yield return null; }
                 yield return Shot("p3_mur_des_legendes.png", null);
-                var side = tt.position - tt.forward * 12f - tt.right * 16f + Vector3.up * 2.5f;
-                for (float t = 0; t < 0.6f; t += Time.deltaTime) { head.position = side; head.rotation = Quaternion.LookRotation(tt.position - tt.right * 10f - tt.forward * 4f + Vector3.up * 1.6f - side); yield return null; }
+                var side = tt.position - tt.forward * 15f - tt.right * 14f + Vector3.up * 2.5f;
+                for (float t = 0; t < 0.6f; t += Time.deltaTime) { head.position = side; head.rotation = Quaternion.LookRotation(tt.position - tt.right * 11f - tt.forward * 2f + Vector3.up * 1.6f - side); yield return null; }
                 yield return Shot("p4_allee_honneur.png", null);
+                var top = tt.position - tt.forward * 30f + Vector3.up * 14f;
+                for (float t = 0; t < 0.6f; t += Time.deltaTime) { head.position = top; head.rotation = Quaternion.LookRotation(tt.position + Vector3.up * 2f - top); yield return null; }
+                yield return Shot("p5_pantheon_ensemble.png", null);
                 Debug.Log("[Capture] Panthéon à " + tt.position + " ; légendes : " + Live.LivePantheon.Legends.Count + " ; statut n°1 : " + Live.LivePantheon.TitleOf("id_0"));
             }
             else Debug.Log("[Capture] Panthéon introuvable !");
             // retour au point d'apparition
             rig.Respawn();
             yield return new WaitForSeconds(0.5f);
-            // Panneau des cadeaux
+            // Panneau des cadeaux (sur le côté, pour garder la vue dégagée ensuite)
             Live.LiveBoard.PlaceInFront();
             for (float t = 0; t < 1.2f; t += Time.deltaTime) { head.localPosition = headLocal; head.localRotation = Quaternion.identity; yield return null; }
             yield return Shot("b1_panneau_cadeaux.png", null);
@@ -1477,8 +1483,9 @@ namespace BlockForge
             for (float t = 0; t < 0.4f; t += Time.deltaTime) { pose(); head.localPosition = headLocal; head.localRotation = Quaternion.Euler(24f, 0, 0); yield return null; }
             yield return Shot("w_live_editeur.png", null);
             UI.WatchMenu.Close();
+            Live.LiveRules.Cfg.boardShow = false;
             // Quelques nouvelles interactions
-            var acts = new[] { Live.LiveAct.Maison, Live.LiveAct.Tornade, Live.LiveAct.TrouNoir, Live.LiveAct.BombeNucleaire, Live.LiveAct.Fete, Live.LiveAct.PhotoGeante, Live.LiveAct.Invasion, Live.LiveAct.PluieOr };
+            var acts = new[] { Live.LiveAct.Tornade, Live.LiveAct.TrouNoir, Live.LiveAct.BombeNucleaire, Live.LiveAct.Fete, Live.LiveAct.PhotoGeante, Live.LiveAct.Invasion, Live.LiveAct.PluieOr, Live.LiveAct.Maison };
             for (int k = 0; k < acts.Length; k++)
             {
                 Live.LiveActions.Test(acts[k], "", acts[k] == Live.LiveAct.Invasion ? 12 : 6, 1f);
