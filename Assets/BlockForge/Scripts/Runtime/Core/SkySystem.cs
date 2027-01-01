@@ -149,7 +149,7 @@ namespace BlockForge
             float sunVis = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.09f, 0.03f, elev)) * (1f - gray * 0.9f);
             sunVis = Mathf.Max(sunVis, space);
             Shader.SetGlobalVector(IdSun, new Vector4(sunDir.x, sunDir.y, sunDir.z, sunVis));
-            Shader.SetGlobalVector(IdLight, new Vector4(lightDir.x, lightDir.y, lightDir.z, 1f));
+            Shader.SetGlobalVector(IdLight, new Vector4(lightDir.x, lightDir.y, lightDir.z, p.Airless || !Settings.Clouds ? 0f : (1f - gray) * (1f - Mathf.InverseLerp(0.75f, 0.95f, _cover))));
             Shader.SetGlobalVector(IdSunCol, L(sunCol));
             var c = PlanetView.Center;
             Shader.SetGlobalVector(IdPlanet, new Vector4(c.x, c.y, c.z, PlanetView.Radius));

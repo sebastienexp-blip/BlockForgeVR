@@ -38,6 +38,8 @@ Shader "BlockForge/Water"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
+            #include "BF_Clouds.hlsl"
+
             CBUFFER_START(UnityPerMaterial)
                 half4 _ScatterColor;
                 half4 _DeepColor;
@@ -99,15 +101,14 @@ Shader "BlockForge/Water"
                 return d;
             }
 
-            float2 Ripple(float2 p, float t)
+            // Vaguelettes : deux couches de bruit en texture qui glissent l'une sur l'autre (rapide, et les mips évitent le scintillement au loin)
+            float2 Ripple(float2 p, float t, float sc)
             {
-                const float e = 0.07;
-                float2 o1 = float2(t * 0.35, t * 0.22);
-                float2 o2 = -float2(t * 0.28, -t * 0.4);
-                float h0 = Fbm(p + o1), hx = Fbm(p + o1 + float2(e, 0)), hz = Fbm(p + o1 + float2(0, e));
-                float2 q = p * 1.7 + o2;
-                float g0 = Fbm(q), gx = Fbm(q + float2(e, 0)), gz = Fbm(q + float2(0, e));
-                return (float2(hx - h0, hz - h0) + float2(gx - g0, gz - g0) * 0.7) / e;
+                float2 a = p * sc + float2(t * 0.011, t * 0.007), b = p * sc * 1.73 - float2(t * 0.009, -t * 0.013);
+                const float e = 0.006;
+                float h0 = BFC_S(a).g, hx = BFC_S(a + float2(e, 0)).g, hz = BFC_S(a + float2(0, e)).g;
+                float g0 = BFC_S(b).g, gx = BFC_S(b + float2(e, 0)).g, gz = BFC_S(b + float2(0, e)).g;
+                return float2(hx - h0, hz - h0) + float2(gx - g0, gz - g0) * 0.8;
             }
 
             float2 RainRipples(float2 p, float t)
@@ -160,10 +161,13 @@ Shader "BlockForge/Water"
                 {
                     float3 wn;
                     Waves(i.positionWS.xz, t, _WaveAmp * calm, wn);
-                    float2 rip = Ripple(i.positionWS.xz * 1.6, t) * 0.035 + Ripple(i.positionWS.zx * 5.3, t * 1.6) * 0.012;
-                    if (_BF_Rain > 0.01) rip += (RainRipples(i.positionWS.xz, t) + RainRipples(i.positionWS.zx * 1.37 + 5.1, t * 1.21)) * 0.22 * _BF_Rain;
                     float dist = length(_WorldSpaceCameraPos - i.positionWS);
-                    rip *= saturate(1.4 - dist / 40.0);
+                    float nearK = saturate(1.35 - dist / 55.0);
+                    float2 rip = Ripple(i.positionWS.xz, t, 0.0135) * 0.95;                       // clapot large, visible jusqu'à l'horizon
+                    rip += Ripple(i.positionWS.zx, t * 1.7, 0.094) * (0.62 * nearK);
+                    wn = normalize(lerp(float3(0, 1, 0), wn, saturate(1.25 - dist / 110.0)));
+                    if (_BF_Rain > 0.01) rip += (RainRipples(i.positionWS.xz, t) + RainRipples(i.positionWS.zx * 1.37 + 5.1, t * 1.21)) * 0.22 * _BF_Rain;
+                    rip *= lerp(0.35, 1.0, saturate(1.6 - dist / 420.0));
                     n = normalize(float3(wn.x - rip.x, wn.y, wn.z - rip.y));
                 }
 
@@ -202,15 +206,23 @@ Shader "BlockForge/Water"
                 // reflets
                 float3 R = reflect(-V, n); R.y = abs(R.y);
                 half3 sky = lerp(skyH, skyZ, pow(saturate(R.y), 0.3)) * half3(0.85, 0.95, 1.05);
+                // nuages reflétés
+                float2 cuv = (i.positionWS.xz + R.xz * (max(_BF_CloudH.x - i.positionWS.y, 6.0) / (R.y + 0.14))) * _BF_Cloud.y + _BF_Cloud.zw;
+                float cth = 1.0 - _BF_Cloud.x, cn = SAMPLE_TEXTURE2D_LOD(_BF_CloudTex, sampler_BF_CloudTex, cuv, 2.0).r;
+                half cloudR = smoothstep(cth - 0.03, cth + _BF_CloudH.z + 0.08, cn) * smoothstep(0.03, 0.25, R.y) * (1.0 - _BF_SpaceG);
+                sky = lerp(sky, lerp(_BF_CloudShade.rgb, _BF_CloudLit.rgb, 0.6), cloudR * 0.75);
                 half sunAlign = saturate(dot(R, sun.direction));
-                half3 sunRefl = sun.color * (pow(sunAlign, 900.0) * 18.0 + pow(sunAlign, 90.0) * 0.6) * sun.shadowAttenuation;
+                half cloudSh = BFCloudShadow(i.positionWS);
+                sunShadow *= cloudSh;
+                half3 sunRefl = sun.color * (pow(sunAlign, 900.0) * 18.0 + pow(sunAlign, 90.0) * 0.6) * (sun.shadowAttenuation * cloudSh * cloudSh);
                 half glint = step(0.985, Noise(i.positionWS.xz * 18.0 + t * 2.0)) * pow(sunAlign, 20.0) * 3.0 * calm;
                 sunRefl += sun.color * glint * sun.shadowAttenuation;
 
                 // écume
                 half shore = smoothstep(0.55, 1.0, i.color.r) * saturate(1.2 - depth * 0.9);
                 float2 fp = i.positionWS.xz;
-                half foamTex = Fbm(fp * 3.2 + float2(t * 0.25, -t * 0.18)) * 0.65 + Fbm(fp * 7.5 - float2(t * 0.4, t * 0.3)) * 0.35;
+                half foamTex = BFC_S(fp * 0.19 + float2(t * 0.015, -t * 0.011)).g * 0.62 + BFC_S(fp * 0.47 - float2(t * 0.022, t * 0.017)).g * 0.38;
+                foamTex = saturate((foamTex - 0.5) * 1.9 + 0.5);
                 half band = shore * (0.75 + 0.25 * sin(t * 1.6 + fp.x * 1.3 + fp.y * 0.9));
                 half foam = smoothstep(1.0 - band, 1.0 - band + 0.12, foamTex) * band;
                 half crestFoam = smoothstep(0.93, 1.0, i.crest) * smoothstep(0.62, 0.85, foamTex) * calm * 0.35;

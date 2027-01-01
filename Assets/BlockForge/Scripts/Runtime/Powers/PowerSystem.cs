@@ -227,7 +227,7 @@ namespace BlockForge
             if (L.StickClick) dir += Vector3.down;
             velocity = Vector3.ClampMagnitude(dir, 1f) * speed * Cosmos.SpaceTravel.SpeedFactor(head.position);
             // en altitude, la vitesse monte et descend progressivement (inertie)
-            float inert = Mathf.InverseLerp(60f, 400f, head.position.y);
+            float inert = Mathf.InverseLerp(60f, 400f, Voxel.PlanetView.TrueY(head.position));
             _flyVel = Vector3.Lerp(_flyVel, velocity, 1f - Mathf.Exp(-dt * Mathf.Lerp(6f, 2.2f, inert)));
             velocity = _flyVel;
             // Petit flottement en vol stationnaire

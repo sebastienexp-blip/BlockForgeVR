@@ -5,7 +5,7 @@ namespace BlockForge
     /// <summary>Effets visuels : éclats de blocs, poussière, étincelles, flammes/fumée d'explosion, éclats physiques.</summary>
     public sealed class FX : MonoBehaviour
     {
-        static ParticleSystem _debris, _smoke, _fire, _spark, _glow, _star;
+        static ParticleSystem _debris, _smoke, _fire, _ball, _spark, _glow, _star; static FX _self;
         static Light _flash;
         static float _flashT;
         static Mesh _cube;
@@ -14,17 +14,22 @@ namespace BlockForge
         public static void Create()
         {
             var go = new GameObject("FX");
-            go.AddComponent<FX>();
+            _self = go.AddComponent<FX>();
             _debris = MakeSystem(go.transform, "Debris", Mats.Fx(false, null, true, false, true), 1.6f, 1500);
             _smoke = MakeSystem(go.transform, "Smoke", Mats.Fx(false, Mats.Tex("Puff"), true, false, true), -0.04f, 500, true, 1.9f);
             _fire = MakeSystem(go.transform, "Fire", Mats.Fx(true, Mats.Tex("Flame"), true, false, false, 1.6f), -0.18f, 400, true, 1.5f);
             _spark = MakeSystem(go.transform, "Sparks", Mats.Fx(true, Mats.GlowTex, true, false, false, 2.6f), 0.9f, 600);
             _glow = MakeSystem(go.transform, "Glow", Mats.Fx(true, Mats.GlowTex, true, false, false, 1.5f), 0f, 80, false, 0.6f);
             _star = MakeSystem(go.transform, "Stars", Mats.Fx(true, Mats.GlowTex, false, false, false, 2.4f), 0.16f, 2200, false, 0.35f);
+            // boule de feu : opaque et texturée (bien orange même en plein jour), elle refroidit du jaune au rouge puis en fumée
+            _ball = MakeSystem(go.transform, "Boule de feu", Mats.Fx(false, Mats.Tex("Puff"), true, false, false, 1.5f), -0.10f, 220, true, 2.1f);
+            {
+                var gr = new Gradient(); gr.SetKeys(new[] { new GradientColorKey(new Color(1f, 0.93f, 0.66f), 0f), new GradientColorKey(new Color(1f, 0.62f, 0.16f), 0.18f), new GradientColorKey(new Color(0.85f, 0.26f, 0.04f), 0.42f), new GradientColorKey(new Color(0.24f, 0.09f, 0.05f), 0.68f), new GradientColorKey(new Color(0.09f, 0.085f, 0.08f), 1f) }, new[] { new GradientAlphaKey(0.95f, 0f), new GradientAlphaKey(0.95f, 0.45f), new GradientAlphaKey(0.6f, 0.75f), new GradientAlphaKey(0f, 1f) }); var cl = _ball.colorOverLifetime; cl.color = gr; _ball.GetComponent<ParticleSystemRenderer>().sortingFudge = -4f;
+            }
             foreach (var st in new[] { _spark, _star })
             {
                 var sr = st.GetComponent<ParticleSystemRenderer>();
-                sr.renderMode = ParticleSystemRenderMode.Stretch; sr.velocityScale = st == _star ? 0.055f : 0.045f; sr.lengthScale = 1f;
+                sr.renderMode = ParticleSystemRenderMode.Stretch; sr.velocityScale = st == _star ? 0.10f : 0.05f; sr.lengthScale = 1f;
             }
             var lim = _star.limitVelocityOverLifetime; lim.enabled = true; lim.limit = 1.2f; lim.dampen = 0.055f;
 
@@ -170,16 +175,24 @@ namespace BlockForge
             for (int i = 0; i < n; i++)
             {
                 Vector3 d; float sp, life; var col = c;
-                if (style == 1) { float a = i * Mathf.PI * 2f / n; d = side * Mathf.Cos(a) + up * Mathf.Sin(a); sp = 15f; life = 1.5f; }
-                else if (style == 2) { d = Random.onUnitSphere; sp = Random.Range(8f, 13f); life = Random.Range(2.2f, 3.1f); col = Color.Lerp(new Color(1f, 0.78f, 0.35f), c, 0.25f); }
-                else { d = Random.onUnitSphere; sp = Random.Range(12f, 16f); life = Random.Range(1.2f, 1.9f); if (style == 3 && i % 2 == 0) { sp *= 0.55f; col = c2; } }
-                Emit(_star, pos, d * sp * size, col, Random.Range(0.16f, 0.26f) * size, life);
+                if (style == 1) { float a = i * Mathf.PI * 2f / n; d = side * Mathf.Cos(a) + up * Mathf.Sin(a); sp = 24f; life = 1.6f; }
+                else if (style == 2) { d = Random.onUnitSphere; sp = Random.Range(13f, 20f); life = Random.Range(2.3f, 3.3f); col = Color.Lerp(new Color(1f, 0.78f, 0.35f), c, 0.25f); }
+                else { d = Random.onUnitSphere; sp = Random.Range(20f, 26f); life = Random.Range(1.3f, 2f); if (style == 3 && i % 2 == 0) { sp *= 0.55f; col = c2; } }
+                Emit(_star, pos, d * sp * size, col, Random.Range(0.42f, 0.66f) * size, life);
             }
-            for (int i = 0; i < Scale(26); i++) Emit(_star, pos, Random.insideUnitSphere * 6f * size, Color.white, 0.12f, Random.Range(0.5f, 0.9f));
-            Emit(_glow, pos, Vector3.zero, new Color(c.r, c.g, c.b, 0.8f), 9f * size, 0.28f);
-            Emit(_glow, pos, Vector3.zero, new Color(1f, 1f, 1f, 0.9f), 3.5f * size, 0.16f);
+            for (int i = 0; i < Scale(26); i++) Emit(_star, pos, Random.insideUnitSphere * 10f * size, Color.white, 0.34f, Random.Range(0.5f, 0.9f));
+            if (_self != null) _self.StartCoroutine(Crackle(pos, size, style));
+            Emit(_glow, pos, Vector3.zero, new Color(c.r, c.g, c.b, 0.9f), 22f * size, 0.32f);
+            Emit(_glow, pos, Vector3.zero, new Color(1f, 1f, 1f, 1f), 8f * size, 0.16f);
             for (int i = 0; i < Scale(7); i++) Emit(_smoke, pos + Random.insideUnitSphere, Random.insideUnitSphere * 1.5f, new Color(0.55f, 0.55f, 0.6f, 0.22f), Random.Range(2f, 3.6f), Random.Range(1.8f, 3f));
             _flash.transform.position = pos; _flash.color = c; _flash.range = 45f; _flash.enabled = true; _flash.intensity = 7f; _flashT = 0.4f;
+        }
+
+        /// <summary>Fin de gerbe : crépitement d'étincelles blanches qui scintillent.</summary>
+        static System.Collections.IEnumerator Crackle(Vector3 pos, float size, int style)
+        {
+            yield return new WaitForSeconds(0.95f); int n = Scale(style == 2 ? 24 : 70); float r = (style == 2 ? 12f : 15f) * size;
+            for (int k = 0; k < 5; k++) { for (int i = 0; i < n / 5; i++) Emit(_star, pos + Random.onUnitSphere * r * Random.Range(0.75f, 1.05f) + Vector3.down * (1.5f + k * 0.4f), Random.insideUnitSphere * 2f, new Color(1f, 0.95f, 0.8f), Random.Range(0.3f, 0.6f) * size, Random.Range(0.08f, 0.22f)); yield return new WaitForSeconds(0.11f); }
         }
 
         /// <summary>Impact sur un corps : poussière, ou gouttes rouges si l'option « Sang » est activée.</summary>
@@ -211,14 +224,16 @@ namespace BlockForge
             if (_fire == null) return;
             float r = Mathf.Max(0.4f, radius);
             Emit(_glow, pos, Vector3.zero, new Color(1f, 0.82f, 0.5f, 1f), r * 4.5f, 0.16f);
-            for (int i = 0; i < Scale(26); i++)
+            Emit(_glow, pos, Vector3.zero, new Color(1f, 0.55f, 0.18f, 0.7f), r * 8f, 0.34f);
+            for (int i = 0; i < Scale(24); i++)
             {   // boule de feu
                 var d = Random.insideUnitSphere;
-                Emit(_fire, pos + d * r * 0.35f, d * r * 1.5f + Vector3.up * 0.8f, Color.Lerp(new Color(1f, 0.72f, 0.28f), new Color(1f, 0.28f, 0.05f), Random.value), r * Random.Range(0.55f, 1.15f), Random.Range(0.28f, 0.7f));
+                Emit(_ball, pos + d * r * 0.30f, d * r * 2.1f + Vector3.up * r * 0.45f, Color.white, r * Random.Range(0.55f, 1.05f), Random.Range(0.45f, 1.15f));
             }
+            for (int i = 0; i < Scale(12); i++) { var d = Random.onUnitSphere; d.y = Mathf.Abs(d.y); Emit(_fire, pos + d * r * 0.3f, d * r * 2.4f, new Color(1f, 0.5f, 0.14f), r * Random.Range(0.4f, 0.8f), Random.Range(0.2f, 0.45f)); }
             for (int i = 0; i < Scale(50); i++)
                 Emit(_spark, pos, (Random.onUnitSphere + Vector3.up * 0.35f) * r * Random.Range(2.5f, 6f), new Color(1f, Random.Range(0.5f, 0.85f), 0.25f), Random.Range(0.04f, 0.09f), Random.Range(0.5f, 1.3f));
-            for (int i = 0; i < Scale(26); i++)
+            for (int i = 0; i < Scale(20); i++)
             {   // colonne de fumée
                 var d = Random.insideUnitSphere; float g = Random.Range(0.10f, 0.32f);
                 Emit(_smoke, pos + d * r * 0.5f, d * r * 0.65f + Vector3.up * Random.Range(0.8f, 2.4f), new Color(g, g * 0.97f, g * 0.94f, 0.72f), r * Random.Range(0.5f, 1.05f), Random.Range(1.6f, 3.4f));

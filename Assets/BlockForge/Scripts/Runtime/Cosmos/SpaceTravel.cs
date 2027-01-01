@@ -41,7 +41,7 @@ namespace BlockForge.Cosmos
             Instance.OnWorld();
         }
 
-        static float Altitude => VRRig.Instance != null ? VRRig.Instance.Head.position.y - PlanetView.Base : 0f;
+        static float Altitude => VRRig.Instance != null ? PlanetView.TrueY(VRRig.Instance.Head.position) - PlanetView.Base : 0f;
 
         /// <summary>Hors de l'atmosphère, tout le monde peut voler librement (plus de gravité).</summary>
         public static bool FreeFlight
@@ -52,16 +52,14 @@ namespace BlockForge.Cosmos
                 if (Instance._mode == Mode.Transition || Ship.Aboard) return false;
                 float alt = Altitude; if (Station.Inside(VRRig.Instance.transform.position + Vector3.up * 0.3f)) return false;
                 if (w.CurrentMap == 2) return alt > 330f;
-                return alt > 300f && Instance._mode == Mode.Libre;
+                return (alt > 300f || PlanetView.FlatOut(VRRig.Instance.Head.position) > 2300f) && Instance._mode == Mode.Libre;
             }
         }
 
         /// <summary>Plus on est loin de tout, plus on va vite (et on ralentit tout seul en approchant d'une planète).</summary>
         public static float SpeedFactor(Vector3 pos)
         {
-            float clear = Mathf.Max(0f, pos.y - PlanetView.Base - 60f);
-            var flat = new Vector2(pos.x - PlanetView.Center.x, pos.z - PlanetView.Center.z).magnitude;
-            if (flat > 1500f) clear = Mathf.Max(0f, (pos - PlanetView.Center).magnitude - PlanetView.Radius - 60f);
+            float clear = Mathf.Max(0f, PlanetView.TrueY(pos) - PlanetView.Base - 60f);
             if (PlanetView.Nearest(pos, out float d) != null) clear = Mathf.Min(clear, Mathf.Max(0f, d - 200f));
             clear = Mathf.Min(clear, Mathf.Max(0f, SpaceLife.Clear(pos) - 12f) * 1.7f);
             return Mathf.Clamp(1f + clear / 110f, 1f, 55f);
@@ -85,7 +83,7 @@ namespace BlockForge.Cosmos
         public static void GoTo(int planet) { if (Instance == null || Busy) return; var s = StarSystem.Current; Instance.StartLaunch(planet, planet >= 0 && planet < s.Planets.Count && s.Planets[planet].Home); }
         /// <summary>Pilote automatique jusqu'à l'entrée de la station orbitale.</summary>
         public static void GoStation() { if (Instance == null || Busy) return; if (!Station.Here) { Toast.Show("STATION", "Aucune station ici", "Il n'y a pas de station autour de cette planète. Essaie-en une autre !", new Color(1f, 0.7f, 0.3f), 3.5f, "✦"); return; } Instance.StartLaunch(-1, false); Instance._toStation = true; }
-        bool _toStation;
+        bool _toStation; Vector3 _cruise;
         public static void GoHome() { if (Instance != null && !Busy) Instance.StartCoroutine(Instance.Transition(null, true, 0, 0, 520f)); }
         public static void Warp(int system) { if (Instance != null && !Busy) Instance.StartCoroutine(Instance.Hyper(system)); }
         public static void Cancel() { if (Instance != null && !Busy) { Instance._mode = Mode.Libre; Status = ""; } }
@@ -94,7 +92,7 @@ namespace BlockForge.Cosmos
         {
             var rig = VRRig.Instance; if (rig == null) return;
             House.Exit(true);
-            _targetIndex = target; _goHome = home; _target = null; _toStation = false;
+            _targetIndex = target; _goHome = home; _target = null; _toStation = false; _cruise = Vector3.zero;
             _mode = Mode.Decollage; _modeT = 0f; _speed = Mathf.Max(0f, rig.VerticalSpeed);
             Status = "Décollage";
             Toast.Show("DÉCOLLAGE", target >= 0 ? "Cap sur " + StarSystem.Current.Planets[target].Name : "Direction l'espace", "Joystick : orienter  ·  Montre : annuler", new Color(0.4f, 0.75f, 1f), 3.5f, "▲", "power/charge");
@@ -137,7 +135,11 @@ namespace BlockForge.Cosmos
                     var to = _target.Pos - head.position; float d = to.magnitude - _target.R;
                     float want = Mathf.Clamp(d * 0.55f, 120f, 1500f);
                     _speed = Mathf.MoveTowards(_speed, want, (want > _speed ? 260f : 900f) * dt);
-                    vel = to.normalized * _speed;
+                    // la planète de départ est sur le chemin : on la contourne
+                    var dir = to.normalized; var oc = head.position - PlanetView.Center; float tc = -Vector3.Dot(oc, dir), safe = PlanetView.Radius + 1100f;
+                    if (tc > 0f && tc < to.magnitude) { var cp = oc + dir * tc; float cl = cp.magnitude; if (cl < safe) { var outw = cl > 50f ? cp / cl : oc.normalized; outw = (outw + oc.normalized * 0.6f).normalized; dir = (dir + outw * Mathf.Lerp(0.2f, 2.4f, (safe - cl) / 1400f)).normalized; } }
+                    _cruise = _cruise.sqrMagnitude < 0.1f ? dir : Vector3.Slerp(_cruise, dir, 1f - Mathf.Exp(-dt * 1.8f)).normalized;
+                    vel = _cruise * _speed;
                     return true;
                 }
                 case Mode.Descente:
@@ -197,11 +199,12 @@ namespace BlockForge.Cosmos
             float heat = 0f;
             if (!here.Airless && alt > 60f && w.CurrentMap != 2) heat = Mathf.Clamp01((speed - 75f) / 160f) * Mathf.Clamp01(1f - Mathf.InverseLerp(700f, 1500f, alt)) * Mathf.Clamp01((alt - 60f) / 120f);
             float near = float.MaxValue; PlanetView.Body nb = null;
-            if (_mode != Mode.Transition && alt > 250f)
+            if (_mode != Mode.Transition && (alt > 250f || PlanetView.FlatOut(rig.Head.position) > 2500f))
             {
                 nb = PlanetView.Nearest(rig.Head.position, out near);
                 if (nb != null && nb.Def.AtmoK > 0.1f) heat = Mathf.Max(heat, Mathf.Clamp01(Mathf.InverseLerp(1000f, 330f, near)) * 0.95f);
                 if (nb != null && near < 330f) { StartEntry(nb, rig); }
+                else if (PlanetView.Ours != null && PlanetView.FlatOut(rig.Head.position) > 2500f) { float a2 = alt; if (!here.Airless) heat = Mathf.Max(heat, Mathf.InverseLerp(900f, 320f, a2) * 0.9f); if (a2 < 320f) StartEntry(PlanetView.Ours, rig); }   // un autre endroit de la même planète
             }
             _heat = Mathf.MoveTowards(_heat, heat, dt * 1.2f);
             if (_heat > 0.05f && Time.time > _nextHaptic) { _nextHaptic = Time.time + 0.06f; XRInput.Left.Haptic(_heat * 0.35f, 0.05f); XRInput.Right.Haptic(_heat * 0.35f, 0.05f); }
@@ -491,10 +494,10 @@ namespace BlockForge.Cosmos
             {
                 if (t == null || b.T == null) continue;
                 var to = b.Pos - h; float dist = to.magnitude;
-                var up = Vector3.Cross(Vector3.Cross(to, Vector3.up), to).normalized;
+                var up = Vector3.Cross(Vector3.Cross(to, rig.Head.up), to).normalized;
                 var dir = (to + up * b.R * 1.18f).normalized;
                 t.transform.position = h + dir * 12f;
-                t.transform.rotation = Quaternion.LookRotation(dir, Vector3.up);
+                t.transform.rotation = Quaternion.LookRotation(dir, rig.Head.up);
                 if (txt)
                 {
                     float d = dist - b.R; bool known = b.Def.Home || Discovered(StarSystem.Current.Id, b.Def.Index);

@@ -339,7 +339,7 @@ namespace BlockForge.Cosmos
 
         void Screens(VRRig rig)
         {
-            float v = _vel.magnitude, alt = rig.Head.position.y - PlanetView.Base; var here = StarSystem.Here; float clear = Clearance(out _);
+            float v = _vel.magnitude, alt = PlanetView.TrueY(rig.Head.position) - PlanetView.Base; var here = StarSystem.Here; float clear = Clearance(out _);
             _scrL.text = "VITESSE\n<size=100>" + (v > 1000f ? (v / 1000f).ToString("0.00") + " km/s" : Mathf.RoundToInt(v) + " m/s") + "</size>\nPoussée " + Mathf.RoundToInt(_thr * 70f) + " %\n" + (XRInput.Left.GripHeld ? "TURBO" : "Croisière");
             _scrC.text = SpaceTravel.DisplayName(here).ToUpper() + "\n<size=100>" + (alt > 3000f ? (alt / 1000f).ToString("0.0") + " km" : Mathf.RoundToInt(alt) + " m") + "</size>\nSol : " + (clear > 2000f ? "—" : Mathf.Max(0, Mathf.RoundToInt(clear)) + " m") + "  ·  " + here.Gravity.ToString("0.00") + " g\n" + (_landed ? "Posé  ·  A : sortir" : EnvironmentController.Space > 0.8f ? "Espace" : "Atmosphère");
             var b = PlanetView.Nearest(rig.Head.position, out float d);

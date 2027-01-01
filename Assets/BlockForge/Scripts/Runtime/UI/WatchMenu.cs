@@ -20,7 +20,8 @@ namespace BlockForge.UI
 
         const float S = 0.46f;                 // côté du panneau (carré)
         const int Cols = 4, Rows = 3, Per = Cols * Rows;
-        const float Tile = 0.1f, Gap = 0.008f;
+        const float Tile = 0.096f, Gap = 0.006f;
+        static readonly string[] TabIcons = { "◆", "⚔", "■", "♥", "♚", "▶", "★", "✦" };
         static readonly string[] Tabs = { "Main", "Objets", "Blocs", "Êtres", "Joueur", "Live", "Succès", "Espace" };
         static readonly string[] ItemSubs = { "Tous", "Réalistes", "Cubiques", "Armes à feu", "Nourriture", "Gadgets" };
         static readonly string[] CreatureSubs = { "Réalistes", "Personnages", "Extras", "Monstres", "Animaux" };
@@ -136,7 +137,7 @@ namespace BlockForge.UI
             {
                 int idx = i;
                 float x = -S / 2f + 0.01f + tw / 2f + i * (tw + Gap);
-                VRUI.Button(_root, Tabs[i], new Vector2(x, S / 2f - 0.03f), new Vector2(tw, 0.042f),
+                VRUI.Button(_root, "<size=84>" + TabIcons[i] + "</size>\n" + Tabs[i], new Vector2(x, S / 2f - 0.03f), new Vector2(tw, 0.042f),
                     () => { _tab = idx; _sub = 0; _page = 0; _editRule = -1; _sysPick = -1; Rebuild(); }, i == _tab ? (idx == 5 ? new Color(0.85f, 0.2f, 0.4f) : idx == 7 ? new Color(0.42f, 0.34f, 0.85f) : idx == 6 ? new Color(0.75f, 0.55f, 0.12f) : VRUI.Accent) : TabOff, 0.0023f);
             }
             VRUI.Button(_root, "X", new Vector2(S / 2f - 0.035f, S / 2f - 0.03f), new Vector2(0.042f, 0.042f), Close, VRUI.Danger, 0.0045f);
@@ -158,7 +159,7 @@ namespace BlockForge.UI
         {
             int cx = k % Cols, cy = k / Cols;
             float x0 = -(Cols * Tile + (Cols - 1) * Gap) / 2f + Tile / 2f;
-            return new Vector2(x0 + cx * (Tile + Gap), 0.098f - cy * (Tile + Gap));
+            return new Vector2(x0 + cx * (Tile + Gap), 0.085f - cy * (Tile + Gap));
         }
 
         // ── Onglet Main : les 9 cases de la main, en grand ──
@@ -192,15 +193,15 @@ namespace BlockForge.UI
                 for (int i = 0; i < subs.Length; i++)
                 {
                     int idx = i;
-                    VRUI.Button(_root, subs[i], new Vector2(-S / 2f + 0.01f + w / 2f + i * (w + Gap), S / 2f - 0.082f), new Vector2(w, 0.03f),
+                    VRUI.Button(_root, subs[i], new Vector2(-S / 2f + 0.01f + w / 2f + i * (w + Gap), S / 2f - 0.078f), new Vector2(w, 0.03f),
                         () => { _sub = idx; _page = 0; Rebuild(); }, i == _sub ? new Color(0.2f, 0.42f, 0.7f) : TabOff, 0.0026f);
                 }
             }
             else
             {
-                VRUI.Button(_root, "<", new Vector2(-S / 2f + 0.035f, S / 2f - 0.082f), new Vector2(0.05f, 0.03f), () => { _sub = (_sub - 1 + subs.Length) % subs.Length; _page = 0; Rebuild(); }, TabOff, 0.004f);
-                VRUI.Label(_root, subs[_sub] + "   (" + (_sub + 1) + "/" + subs.Length + ")", new Vector2(0, S / 2f - 0.082f), 0.0032f, VRUI.Text, TextAnchor.MiddleCenter);
-                VRUI.Button(_root, ">", new Vector2(S / 2f - 0.035f, S / 2f - 0.082f), new Vector2(0.05f, 0.03f), () => { _sub = (_sub + 1) % subs.Length; _page = 0; Rebuild(); }, TabOff, 0.004f);
+                VRUI.Button(_root, "<", new Vector2(-S / 2f + 0.035f, S / 2f - 0.078f), new Vector2(0.05f, 0.03f), () => { _sub = (_sub - 1 + subs.Length) % subs.Length; _page = 0; Rebuild(); }, TabOff, 0.004f);
+                VRUI.Label(_root, subs[_sub] + "   (" + (_sub + 1) + "/" + subs.Length + ")", new Vector2(0, S / 2f - 0.078f), 0.0032f, VRUI.Text, TextAnchor.MiddleCenter);
+                VRUI.Button(_root, ">", new Vector2(S / 2f - 0.035f, S / 2f - 0.078f), new Vector2(0.05f, 0.03f), () => { _sub = (_sub + 1) % subs.Length; _page = 0; Rebuild(); }, TabOff, 0.004f);
             }
             int per = _tab == 3 ? Cols * 2 : Per;
             int pages = Mathf.Max(1, Mathf.CeilToInt(entries.Count / (float)per));
@@ -245,7 +246,7 @@ namespace BlockForge.UI
             }
             var cur = Inventory.Current;
             string nm = cur.Type == EntryType.None ? "(case vide)" : Short(cur.Name, pages > 1 ? 15 : 24);
-            VRUI.Label(_root, "Main : " + nm, new Vector2(pages > 1 ? -0.04f : -S / 2f + 0.025f, y), 0.0024f, Gold);
+            VRUI.Label(_root, "Main : " + nm, new Vector2(pages > 1 ? -0.04f : -S / 2f + 0.025f, y), 0.0024f, Gold, TextAnchor.MiddleLeft, 2f, pages > 1 ? 0.14f : 0.3f);
             bool canSpawn = cur.Type == EntryType.Item || cur.Type == EntryType.Character || cur.Type == EntryType.Animal;
             VRUI.Button(_root, canSpawn ? "Créer" : "Gâchette : poser", new Vector2(S / 2f - 0.065f, y), new Vector2(0.11f, 0.04f),
                 canSpawn ? (System.Action)SpawnCurrent : () => { }, canSpawn ? VRUI.On : TabOff, canSpawn ? 0.0034f : 0.0024f);
@@ -263,7 +264,7 @@ namespace BlockForge.UI
             else
             {
                 b.Text.text = Wrap(e.Name, 13);
-                b.Text.characterSize = 0.0023f;
+                b.Text.characterSize = 0.0023f; VRUI.Fit(b.Text, size.x * 0.94f);
                 b.Text.transform.localPosition = new Vector3(0, -size.y * 0.3f, -2f * VRUI.Z);
                 if (e.Type == EntryType.Block) BlockPreview(b.transform, Blocks.Palette[Mathf.Clamp(e.Index, 0, Blocks.Palette.Length - 1)], new Vector3(0, size.y * 0.1f, -0.02f), size.x * 0.36f);
                 else if (e.Type == EntryType.Item)
@@ -304,31 +305,34 @@ namespace BlockForge.UI
         void BuildPlayer()
         {
             var rig = VRRig.Instance;
-            float y = S / 2f - 0.085f;
-            VRUI.Label(_root, "Apparence", new Vector2(-S / 2f + 0.02f, y), 0.0034f, Gold);
+            float y = S / 2f - 0.070f;
+            VRUI.Label(_root, "APPARENCE", new Vector2(-S / 2f + 0.014f, y), 0.0022f, Gold);
             for (int i = 0; i < Settings.LookNames.Length; i++)
             {
                 int idx = i;
-                var pos = new Vector2(-S / 2f + 0.01f + 0.07f + (i % 3) * 0.147f, y - 0.045f - (i / 3) * 0.052f);
-                VRUI.Button(_root, Settings.LookNames[i], pos, new Vector2(0.14f, 0.046f),
+                var pos = new Vector2(-S / 2f + 0.01f + 0.0715f + (i % 3) * 0.1485f, y - 0.034f - (i / 3) * 0.040f);
+                VRUI.Button(_root, Settings.LookNames[i], pos, new Vector2(0.143f, 0.036f),
                     () => { Settings.PlayerLook = idx; Settings.Save(); Settings.Notify(); Rebuild(); }, i == Settings.PlayerLook ? VRUI.Accent : TabOff, 0.0026f);
             }
-            y -= 0.17f;
-            VRUI.Label(_root, "État", new Vector2(-S / 2f + 0.02f, y), 0.0034f, Gold);
-            var sb = Sandbox.Instance;
-            VRUI.Label(_root, "Vie " + Mathf.CeilToInt(rig.Health) + " / 100      Armure " + Mathf.RoundToInt(Inventory.ArmorPoints) + "      Vaincus " + (sb != null ? sb.Kills : 0),
-                new Vector2(-S / 2f + 0.02f, y - 0.035f), 0.003f, VRUI.Text);
-            y -= 0.085f;
+            y -= 0.034f + ((Settings.LookNames.Length - 1) / 3) * 0.040f + 0.034f;
+            var sb = Sandbox.Instance; float w3 = (S - 0.02f - Gap * 2) / 3f, hp = Mathf.Clamp01(rig.Health / 100f);
+            // jauges
+            void Stat(int k, string t, float f, Color c) { float x = -S / 2f + 0.01f + w3 / 2f + k * (w3 + Gap); VRUI.Quad(_root, "Fiche", new Vector2(x, y), new Vector2(w3, 0.034f), new Color(0.1f, 0.11f, 0.15f), 0.2f); VRUI.Label(_root, t, new Vector2(x, y + 0.005f), 0.0026f, VRUI.Text, TextAnchor.MiddleCenter, 2f, w3 * 0.9f); if (f >= 0f) { VRUI.Quad(_root, "Barre", new Vector2(x, y - 0.0115f), new Vector2(w3 * 0.86f, 0.005f), new Color(0.05f, 0.05f, 0.07f), 0.4f); if (f > 0.02f) VRUI.Quad(_root, "Plein", new Vector2(x - w3 * 0.43f * (1f - f), y - 0.0115f), new Vector2(w3 * 0.86f * f, 0.005f), c, 0.6f); } }
+            Stat(0, "Vie " + Mathf.CeilToInt(rig.Health) + " / 100", hp, Color.Lerp(new Color(0.9f, 0.2f, 0.15f), new Color(0.3f, 0.85f, 0.4f), hp)); Stat(1, "Armure " + Mathf.RoundToInt(Inventory.ArmorPoints), Mathf.Clamp01(Inventory.ArmorPoints / 20f), new Color(0.45f, 0.7f, 1f)); Stat(2, "Vaincus " + (sb != null ? sb.Kills : 0), -1f, Color.white);
+            y -= 0.040f;
             float bw = (S - 0.02f - Gap * 2) / 3f;
-            VRUI.Button(_root, "Soigner", new Vector2(-S / 2f + 0.01f + bw / 2f, y), new Vector2(bw, 0.05f), () => { rig.Heal(); Rebuild(); }, VRUI.On, 0.0032f);
-            VRUI.Button(_root, "Tout supprimer", new Vector2(0, y), new Vector2(bw, 0.05f), () => sb?.ClearSpawned(), VRUI.Danger, 0.0032f);
-            VRUI.Button(_root, "Menu du jeu", new Vector2(S / 2f - 0.01f - bw / 2f, y), new Vector2(bw, 0.05f), () => { Close(); GameMenu.Instance?.Toggle(); }, TabOff, 0.0032f);
-            y -= 0.06f;
-            VRUI.Label(_root, "Mode survie", new Vector2(-S / 2f + 0.02f, y), 0.0034f, Gold);
-            VRUI.Label(_root, "record : vague " + SurvivalMode.BestWave + "  ·  " + SurvivalMode.BestScore + " pts", new Vector2(S / 2f - 0.02f, y), 0.0024f, VRUI.TextDim, TextAnchor.MiddleRight);
-            y -= 0.048f;
+            VRUI.Button(_root, "Soigner", new Vector2(-S / 2f + 0.01f + bw / 2f, y), new Vector2(bw, 0.038f), () => { rig.Heal(); Rebuild(); }, VRUI.On, 0.003f);
+            VRUI.Button(_root, "Tout supprimer", new Vector2(0, y), new Vector2(bw, 0.038f), () => sb?.ClearSpawned(), VRUI.Danger, 0.003f);
+            VRUI.Button(_root, "Menu du jeu", new Vector2(S / 2f - 0.01f - bw / 2f, y), new Vector2(bw, 0.038f), () => { Close(); GameMenu.Instance?.Toggle(); }, TabOff, 0.003f);
+            y -= 0.041f;
+            VRUI.Button(_root, PowerSystem.Flying ? "▼ Se poser" : "▲ Voler (double A)", new Vector2(-S / 4f + 0.0035f, y), new Vector2(S / 2f - 0.013f, 0.038f), () => { bool on = !PowerSystem.Flying; if (on) Settings.FreeFly = true; Close(); PowerSystem.SetFlying(on); }, new Color(0.16f, 0.45f, 0.72f), 0.003f);
+            VRUI.Button(_root, (Settings.Drone ? "✓ " : "") + "Drone compagnon", new Vector2(S / 4f - 0.0035f, y), new Vector2(S / 2f - 0.013f, 0.038f), () => { if (PlayerPrefs.GetInt("bf_up_drone", 0) == 0) Toast.Show("DRONE COMPAGNON", "À acheter à la station", "Montre → Espace → Station   (300 ◆)", new Color(1f, 0.75f, 0.35f), 3.5f, "◆"); else { Settings.Drone = !Settings.Drone; Settings.Save(); Rebuild(); } }, Settings.Drone ? VRUI.On : TabOff, 0.003f);
+            y -= 0.030f;
+            VRUI.Label(_root, "MODE SURVIE", new Vector2(-S / 2f + 0.014f, y), 0.0022f, Gold);
+            VRUI.Label(_root, "record : vague " + SurvivalMode.BestWave + "  ·  " + SurvivalMode.BestScore + " pts", new Vector2(S / 2f - 0.014f, y), 0.0021f, VRUI.TextDim, TextAnchor.MiddleRight);
+            y -= 0.028f;
             bool surv = SurvivalMode.Running;
-            VRUI.Button(_root, surv ? "■ Arrêter la survie (vague " + SurvivalMode.Wave + ")" : "▶ Lancer le mode survie (vagues d'ennemis)", new Vector2(0, y), new Vector2(S - 0.02f, 0.05f),
+            VRUI.Button(_root, surv ? "■ Arrêter la survie (vague " + SurvivalMode.Wave + ")" : "▶ Lancer le mode survie (vagues d'ennemis)", new Vector2(0, y), new Vector2(S - 0.02f, 0.038f),
                 () => { SurvivalMode.Toggle(); Close(); }, surv ? VRUI.Danger : VRUI.On, 0.003f);
             Footer(null, 0, 0);
         }

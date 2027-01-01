@@ -159,14 +159,15 @@ namespace BlockForge
             Debug.Log("[Test] grappin : direction du canon " + go.transform.forward.ToString("0.00"));
             float d0 = Vector3.Distance(rig.transform.position, VoxelWorld.Center(wall));
             gh.DebugPull = true; gh.FireAt(rig.RightHand, (new Vector3(wall.x + 0.5f, gy + 9f, wall.z) - go.transform.position).normalized);
-            yield return new WaitForSeconds(0.25f); yield return Shot("g3_grappin.png", null);
+            UnityEngine.Debug.Log("[Test] grappin juste après le tir : " + gh.Debug()); yield return new WaitForSeconds(0.25f); UnityEngine.Debug.Log("[Test] grappin +0,25 s : " + gh.Debug()); yield return Shot("g3_grappin.png", null);
             yield return new WaitForSeconds(1.2f);
             Check("Grappin : tire le joueur", rig.transform.position.y > gy + 3f, "hauteur " + (rig.transform.position.y - gy).ToString("0.0") + " m");
             gh.DebugPull = false; yield return new WaitForSeconds(0.3f); rig.RightHand.ReleaseAll(); Destroy(go);
             yield return new WaitForSeconds(1.2f);
+            for (int y = 0; y < 16; y++) for (int x = -2; x <= 2; x++) w.Set(new Vector3Int(wall.x + x, gy + y, wall.z), Block.Air);
 
             // Boomerang : lancé devant, il doit revenir
-            rig.TeleportTo(w.SpawnPoint(), Quaternion.Euler(0, 180f, 0)); yield return new WaitForSeconds(0.3f);
+            rig.TeleportTo(w.SpawnPoint(), Quaternion.Euler(0, 100f, 0)); yield return new WaitForSeconds(0.3f);
             go = ItemFactory.Spawn(ItemKind.Boomerang, rig.Head.position + rig.Head.forward * 0.5f, Quaternion.identity);
             var bm = go.GetComponent<Boomerang>(); var brb = go.GetComponent<Rigidbody>(); bm.DebugThrow(rig.transform.forward * 14f + Vector3.up * 0.6f);
             float far = 0f, back = 99f;

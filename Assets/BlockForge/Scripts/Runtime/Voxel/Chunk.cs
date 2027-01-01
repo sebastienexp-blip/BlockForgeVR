@@ -170,6 +170,7 @@ namespace BlockForge.Voxel
         /// <summary>Faces d'eau visibles (contre l'air) ; la surface est légèrement plus basse que le bloc.</summary>
         static int ColumnDepth(VoxelWorld w, int x, int y, int z)
         {
+            x = Mathf.Clamp(x, 0, VoxelWorld.SizeX - 1); z = Mathf.Clamp(z, 0, VoxelWorld.SizeZ - 1);   // au-delà du bord, l'eau continue
             int d = 0;
             for (int yy = y; yy >= 0 && d < 10 && w.Get(x, yy, z) == Block.Water; yy--) d++;
             return d;
@@ -183,6 +184,7 @@ namespace BlockForge.Voxel
             for (int f = 0; f < 6; f++)
             {
                 var d = Dirs[f];
+                if (x + d.x < 0 || z + d.z < 0 || x + d.x >= VoxelWorld.SizeX || z + d.z >= VoxelWorld.SizeZ) continue;
                 var nb = w.Get(x + d.x, y + d.y, z + d.z);
                 if (nb != Block.Air) continue;
                 int start = WV.Count;
@@ -200,7 +202,7 @@ namespace BlockForge.Voxel
                         int wx = x + (c[i].x > 0.5f ? 0 : -1), wz = z + (c[i].z > 0.5f ? 0 : -1);
                         for (int ox = 0; ox < 2 && shore == 0; ox++)
                             for (int oz = 0; oz < 2; oz++)
-                                if (Blocks.Solid(w.Get(wx + ox, y, wz + oz)) || Blocks.Solid(w.Get(wx + ox, y + 1, wz + oz))) { shore = 255; break; }
+                                { int sx = wx + ox, sz = wz + oz; if (sx < 0 || sz < 0 || sx >= VoxelWorld.SizeX || sz >= VoxelWorld.SizeZ) continue; if (Blocks.Solid(w.Get(sx, y, sz)) || Blocks.Solid(w.Get(sx, y + 1, sz))) { shore = 255; break; } }
                     }
                     else if (f != 2 && f != 3) shore = 90;
                     byte vd = depthB;

@@ -207,7 +207,11 @@ namespace BlockForge.Live
             p.x = Mathf.Clamp(p.x, Wd / 2f + 2f, VoxelWorld.SizeX - Wd / 2f - 2f);
             p.z = Mathf.Clamp(p.z, Dp / 2f + 2f, VoxelWorld.SizeZ - Dp / 2f - 2f);
             if (w.IsModelMap) { p = sp - fwd * 12f; p.y = sp.y; }
-            else p.y = w.SurfaceY(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.z)) + 1f;
+            else
+            {   // on pose le temple au niveau du sol devant son entrée (côté joueur) : on y entre de plain-pied
+                var ts = sp - p; ts.y = 0f; var fp = p + ts.normalized * (Dp / 2f + 7f);
+                p.y = w.GroundNear(Mathf.Clamp(Mathf.FloorToInt(fp.x), 1, VoxelWorld.SizeX - 2), Mathf.Clamp(Mathf.FloorToInt(fp.z), 1, VoxelWorld.SizeZ - 2), sp.y, 3);
+            }
             var away = p - sp; away.y = 0f; if (away.sqrMagnitude < 0.01f) away = -fwd;
             yaw = Quaternion.LookRotation(away.normalized).eulerAngles.y;   // l'entrée (côté -Z du temple) regarde le point d'apparition
             return p;
@@ -234,7 +238,7 @@ namespace BlockForge.Live
         {
             if (_dirty && Time.unscaledTime > _nextSave) { _dirty = false; _nextSave = Time.unscaledTime + 8f; Save(); }
             var w = VoxelWorld.Instance;
-            bool show = Show && House.PantheonVisible && Settings.LiveEnabled && w != null && VRRig.Instance != null && Time.timeSinceLevelLoad > 2f;
+            bool show = Show && !(w != null && w.IsPlanet) && House.PantheonVisible && Settings.LiveEnabled && w != null && VRRig.Instance != null && Time.timeSinceLevelLoad > 2f;
             if (!show) { if (_root != null) _root.gameObject.SetActive(false); return; }
             if (_builtMap != w.CurrentMap || _root == null) BuildTemple(w);
             if (!_root.gameObject.activeSelf) _root.gameObject.SetActive(true);
@@ -247,17 +251,18 @@ namespace BlockForge.Live
         }
 
         // ───────── construction du temple ─────────
-        static Material Marble, MarbleDark, Gold, Silver, Bronze, Carpet, FloorMat, Wood;
+        static Material Marble, MarbleDark, Gold, Silver, Bronze, Carpet, FloorMat, Wood, Plaque;
 
         static void InitMats()
         {
             if (Marble != null) return;
-            Marble = Mats.Lit(new Color(0.93f, 0.91f, 0.87f), 0.72f);
-            MarbleDark = Mats.Lit(new Color(0.78f, 0.75f, 0.7f), 0.6f);
+            Marble = MarbleMat(new Color(0.95f, 0.935f, 0.90f), new Color(0.66f, 0.63f, 0.60f), 0.72f, 3);
+            MarbleDark = MarbleMat(new Color(0.80f, 0.765f, 0.71f), new Color(0.52f, 0.46f, 0.40f), 0.6f, 8);
             Gold = Mats.Lit(new Color(1f, 0.76f, 0.28f), 0.85f, 0.95f);
             Silver = Mats.Lit(new Color(0.82f, 0.84f, 0.88f), 0.85f, 0.95f);
             Bronze = Mats.Lit(new Color(0.8f, 0.5f, 0.28f), 0.8f, 0.9f);
             Carpet = Mats.Lit(new Color(0.55f, 0.04f, 0.08f), 0.15f);
+            Plaque = Mats.Lit(new Color(0.10f, 0.075f, 0.055f), 0.75f, 0.35f);
             Wood = Mats.Lit(new Color(0.3f, 0.18f, 0.1f), 0.4f);
             // sol en damier de marbre (texture 2 tons, veinée)
             const int N = 128;
@@ -280,6 +285,19 @@ namespace BlockForge.Live
             FloorMat.mainTexture = t;
             FloorMat.mainTextureScale = new Vector2(Wd / 2f, Dp / 2f);
             if (FloorMat.HasProperty("_BaseMap")) FloorMat.SetTextureScale("_BaseMap", new Vector2(Wd / 2f, Dp / 2f));
+        }
+
+        /// <summary>Marbre veiné : fond nuancé et veines fines qui serpentent.</summary>
+        static Material MarbleMat(Color c, Color vein, float smooth, int seed)
+        {
+            const int N = 256; var t = new Texture2D(N, N, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Mirror, filterMode = FilterMode.Trilinear, anisoLevel = 4 }; var px = new Color[N * N];
+            for (int y = 0; y < N; y++) for (int x = 0; x < N; x++)
+            {
+                float u = x / (float)N, v = y / (float)N, w = (Mathf.PerlinNoise(u * 3f + seed, v * 3f) - 0.5f) * 1.5f + (Mathf.PerlinNoise(u * 9f + seed, v * 9f + 4f) - 0.5f) * 0.45f;
+                float a = Mathf.Pow(1f - Mathf.Abs(Mathf.Sin((u * 2.1f + v * 1.3f + w) * 3.1f)), 14f), b = Mathf.Pow(1f - Mathf.Abs(Mathf.Sin((u * 1.2f - v * 2.6f + w * 1.4f + 1.7f) * 2.7f)), 26f), k = Mathf.Clamp01(a * 0.55f + b * 0.65f) * (0.45f + 0.75f * Mathf.PerlinNoise(u * 5f + 9f, v * 5f + seed));
+                var col = Color.Lerp(c * (0.95f + 0.08f * Mathf.PerlinNoise(u * 6f, v * 6f + seed)), vein, k); col.a = 1f; px[y * N + x] = col;
+            }
+            t.SetPixels(px); t.Apply(true, true); var m = new Material(Mats.Lit(Color.white, smooth)) { name = "Marbre" + seed }; m.mainTexture = t; if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", t); return m;
         }
 
         static GameObject Box(Transform parent, string name, Vector3 pos, Vector3 size, Material m, bool collide = true)
@@ -461,6 +479,13 @@ namespace BlockForge.Live
             }
             // mur du fond (cella) et murs latéraux bas
             Box(R, "Mur des légendes", new Vector3(0, cy + ColH / 2f, Dp / 2f - 0.6f), new Vector3(Wd - 1.6f, ColH, 0.5f), MarbleDark);
+            // plinthe, pilastres et corniche dorée du mur du fond, plafond à caissons, tentures, lumière chaude
+            Box(R, "Plinthe", new Vector3(0, cy + 0.25f, Dp / 2f - 0.9f), new Vector3(Wd - 1.6f, 0.5f, 0.14f), Marble, false); Box(R, "Corniche intérieure", new Vector3(0, cy + ColH - 0.06f, Dp / 2f - 0.92f), new Vector3(Wd - 1.6f, 0.12f, 0.2f), Gold, false);
+            for (int i = 0; i < 7; i++) Box(R, "Pilastre", new Vector3(Mathf.Lerp(-Wd / 2f + 1.0f, Wd / 2f - 1.0f, i / 6f), cy + ColH / 2f, Dp / 2f - 0.88f), new Vector3(0.16f, ColH, 0.1f), Marble, false);
+            for (int i = 0; i <= 6; i++) Box(R, "Caisson", new Vector3(Mathf.Lerp(-Wd / 2f + 0.5f, Wd / 2f - 0.5f, i / 6f), cy + ColH - 0.10f, 0), new Vector3(0.22f, 0.24f, Dp - 0.6f), Marble, false);
+            for (int i = 0; i <= 5; i++) Box(R, "Caisson", new Vector3(0, cy + ColH - 0.12f, Mathf.Lerp(-Dp / 2f + 0.5f, Dp / 2f - 0.6f, i / 5f)), new Vector3(Wd - 0.6f, 0.20f, 0.22f), Marble, false);
+            foreach (float s in new[] { -1f, 1f }) for (int i = 0; i < 2; i++) { var bp = new Vector3(s * (Wd / 2f - 0.9f), cy + ColH * 0.58f, Mathf.Lerp(-Dp / 2f + 0.9f, Dp / 2f - 0.9f, (i * 2 + 1.5f) / 4f - 0.125f + i * 0.0f)); Box(R, "Tenture", bp, new Vector3(0.05f, ColH * 0.66f, 1.15f), Carpet, false); Box(R, "Tringle", bp + Vector3.up * ColH * 0.34f, new Vector3(0.09f, 0.09f, 1.35f), Gold, false); Box(R, "Frange", bp - Vector3.up * ColH * 0.335f, new Vector3(0.07f, 0.10f, 1.15f), Gold, false); }
+            foreach (var lp in new[] { new Vector3(-Wd / 4f, cy + ColH - 1.1f, 1.2f), new Vector3(Wd / 4f, cy + ColH - 1.1f, 1.2f) }) { var li = new GameObject("Lustre").AddComponent<Light>(); li.transform.SetParent(R, false); li.transform.localPosition = lp; li.type = LightType.Point; li.range = 11f; li.intensity = 2.1f; li.color = new Color(1f, 0.84f, 0.62f); li.shadows = LightShadows.None; var bu = GameObject.CreatePrimitive(PrimitiveType.Sphere); Destroy(bu.GetComponent<Collider>()); bu.transform.SetParent(li.transform, false); bu.transform.localScale = Vector3.one * 0.34f; bu.GetComponent<Renderer>().sharedMaterial = Mats.Unlit(new Color(1f, 0.90f, 0.70f)); Box(li.transform, "Chaîne", new Vector3(0, 0.6f, 0), new Vector3(0.03f, 1.0f, 0.03f), Gold, false); Box(li.transform, "Cercle", new Vector3(0, -0.02f, 0), new Vector3(0.44f, 0.05f, 0.44f), Gold, false); }
             // entablement + corniche
             float ey = cy + ColH;
             Box(R, "Architrave", new Vector3(0, ey + 0.3f, 0), new Vector3(Wd + 0.4f, 0.6f, Dp + 0.4f), Marble);
@@ -480,12 +505,13 @@ namespace BlockForge.Live
                 float pz = 1.2f;
                 Box(R, "Socle " + (i + 1), new Vector3(p.x, cy + p.h / 2f, pz), new Vector3(1.6f, p.h, 1.2f), Marble);
                 Box(R, "Liseré " + (i + 1), new Vector3(p.x, cy + p.h - 0.05f, pz - 0.61f), new Vector3(1.62f, 0.08f, 0.02f), p.m, false);
-                Text(R, (i + 1).ToString(), new Vector3(p.x, cy + p.h * 0.5f, pz - 0.62f), 0.06f, p.c);
+                Text(R, (i + 1).ToString(), new Vector3(p.x, cy + (p.h - 0.45f) * 0.5f, pz - 0.62f), 0.045f, p.c);
                 // grand portrait encadré
                 var frame = Box(R, "Cadre " + (i + 1), new Vector3(p.x, cy + p.h + 1.15f, pz + 0.1f), new Vector3(1.75f, 1.75f, 0.12f), p.m, false);
                 var photo = Plane(R, "Portrait " + (i + 1), new Vector3(p.x, cy + p.h + 1.15f, pz + 0.02f), new Vector2(1.5f, 1.5f), LiveAvatars.Generated(new Viewer("?", "vide" + i, "")));
-                var name = Text(R, "", new Vector3(p.x, cy + p.h + 0.12f, pz - 0.05f), 0.022f, p.c);
-                var info = Text(R, "", new Vector3(p.x, cy + p.h - 0.15f, pz - 0.62f), 0.014f, new Color(0.25f, 0.2f, 0.15f));
+                Box(R, "Plaque", new Vector3(p.x, cy + p.h - 0.24f, pz - 0.61f), new Vector3(1.5f, 0.38f, 0.03f), Plaque, false);
+                var name = Text(R, "", new Vector3(p.x, cy + p.h - 0.17f, pz - 0.635f), 0.022f, new Color(1f, 0.88f, 0.58f));
+                var info = Text(R, "", new Vector3(p.x, cy + p.h - 0.34f, pz - 0.635f), 0.012f, new Color(0.94f, 0.90f, 0.82f));
                 _podium.Add((photo, name, info));
                 // projecteur
                 var lg = new GameObject("Projecteur " + (i + 1)).AddComponent<Light>();
@@ -516,8 +542,9 @@ namespace BlockForge.Live
                 float z = Dp / 2f - 0.86f;
                 var frame = Box(R, "Cadre légende", new Vector3(x, y, z + 0.02f), new Vector3(1.12f, 1.42f, 0.06f), Gold, false);
                 var photo = Plane(R, "Légende", new Vector3(x, y + 0.13f, z - 0.02f), new Vector2(0.9f, 0.9f), LiveAvatars.Generated(new Viewer("?", "w" + i, "")));
-                var name = Text(R, "", new Vector3(x, y - 0.44f, z - 0.03f), 0.0115f, new Color(0.25f, 0.18f, 0.05f));
-                var info = Text(R, "", new Vector3(x, y - 0.58f, z - 0.03f), 0.0085f, new Color(0.3f, 0.25f, 0.15f));
+                Box(R, "Plaque", new Vector3(x, y - 0.51f, z - 0.02f), new Vector3(1.04f, 0.33f, 0.04f), Plaque, false);
+                var name = Text(R, "", new Vector3(x, y - 0.435f, z - 0.05f), 0.0135f, new Color(1f, 0.86f, 0.52f));
+                var info = Text(R, "", new Vector3(x, y - 0.585f, z - 0.05f), 0.0092f, new Color(0.92f, 0.88f, 0.80f));
                 _wall.Add((photo, name, info, frame));
             }
             Text(R, "MUR DES LÉGENDES", new Vector3(0, cy + ColH - 0.25f, Dp / 2f - 0.88f), 0.03f, new Color(0.55f, 0.4f, 0.1f));

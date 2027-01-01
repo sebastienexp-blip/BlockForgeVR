@@ -25,7 +25,7 @@ namespace BlockForge.UI
             VRUI.Label(_root, _sysView.Name, new Vector2(0, y + 0.006f), 0.0034f, Color.Lerp(_sysView.Sun, Color.white, 0.3f), TextAnchor.MiddleCenter);
             VRUI.Label(_root, (current ? "Tu es ici" : "Système n° " + _sysPick) + "  ·  " + _sysView.Planets.Count + " planètes  ·  " + SpaceTravel.DiscoveredCount + " découvertes en tout", new Vector2(0, y - 0.011f), 0.0018f, VRUI.TextDim, TextAnchor.MiddleCenter);
             y -= 0.041f;
-            const float rowH = 0.0295f;
+            float rowH = Mathf.Min(0.030f, 0.2285f / Mathf.Max(1, _sysView.Planets.Count)); y = S / 2f - 0.1065f - rowH / 2f;
             for (int i = 0; i < _sysView.Planets.Count; i++)
             {
                 int idx = i; var p = _sysView.Planets[i];
@@ -35,10 +35,10 @@ namespace BlockForge.UI
                 VRUI.Quad(_root, "Ligne", c, new Vector2(w, rowH - 0.003f), isHere ? new Color(0.10f, 0.20f, 0.30f) : new Color(0.09f, 0.10f, 0.14f), 0.2f);
                 var dot = p.Home ? new Color(0.25f, 0.55f, 1f) : p.Type == PlanetType.Volcan ? new Color(0.95f, 0.35f, 0.1f) : Color.Lerp(p.ColB == default ? new Color(0.6f, 0.6f, 0.6f) : p.ColB, Color.white, 0.15f); dot.a = 1f;
                 VRUI.Label(_root, "●", new Vector2(-w / 2f + 0.014f, c.y), 0.0038f, dot, TextAnchor.MiddleCenter);
-                VRUI.Label(_root, Short(current ? SpaceTravel.DisplayName(p) : p.Name, 27), new Vector2(-w / 2f + 0.028f, c.y + 0.0055f), 0.0024f, known ? VRUI.Text : new Color(0.8f, 0.84f, 0.95f));
-                VRUI.Label(_root, (known ? p.TypeName : "Inexplorée") + "  ·  " + (known ? p.Climate : "climat inconnu") + (p.Airless ? "  ·  sans air" : ""), new Vector2(-w / 2f + 0.028f, c.y - 0.0075f), 0.0016f, VRUI.TextDim);
+                VRUI.Label(_root, Short(current ? SpaceTravel.DisplayName(p) : p.Name, 27), new Vector2(-w / 2f + 0.028f, c.y + rowH * 0.19f), 0.0022f, known ? VRUI.Text : new Color(0.8f, 0.84f, 0.95f));
+                VRUI.Label(_root, (known ? p.TypeName : "Inexplorée") + "  ·  " + (known ? p.Climate : "climat inconnu") + (p.Airless ? "  ·  sans air" : ""), new Vector2(-w / 2f + 0.028f, c.y - rowH * 0.25f), 0.0015f, VRUI.TextDim);
                 if (isHere) VRUI.Label(_root, "Tu es ici", new Vector2(w / 2f - 0.045f, c.y), 0.0023f, VRUI.Accent, TextAnchor.MiddleCenter);
-                else if (current) VRUI.Button(_root, "Y aller", new Vector2(w / 2f - 0.045f, c.y), new Vector2(0.08f, rowH - 0.006f), () => SpaceTravel.GoTo(idx), VRUI.On, 0.0024f);
+                else if (current) VRUI.Button(_root, "Y aller", new Vector2(w / 2f - 0.045f, c.y), new Vector2(0.08f, rowH - 0.005f), () => SpaceTravel.GoTo(idx), VRUI.On, 0.0024f);
             }
             float by = -S / 2f + 0.063f, bw = (w - Gap * 2) / 3f;
             if (!current) VRUI.Button(_root, "✦ Hyperespace vers " + Short(_sysView.Name, 22), new Vector2(0, by), new Vector2(w, 0.038f), () => { int s = _sysPick; Close(); SpaceTravel.Warp(s); }, new Color(0.38f, 0.30f, 0.75f), 0.0031f);
@@ -52,7 +52,7 @@ namespace BlockForge.UI
                 VRUI.Button(_root, "✦ Station", new Vector2(w / 2f - bw / 2f, by), new Vector2(bw, 0.038f), () => { Close(); SpaceTravel.GoStation(); }, Station.Here ? new Color(0.16f, 0.50f, 0.62f) : TabOff, 0.003f);
             }
             var rig = VRRig.Instance;
-            float alt = rig != null ? rig.Head.position.y - PlanetView.Base : 0f;
+            float alt = rig != null ? PlanetView.TrueY(rig.Head.position) - PlanetView.Base : 0f;
             VRUI.Label(_root, (SpaceTravel.Status != "" ? SpaceTravel.Status + "  ·  " : "") + "Altitude " + Mathf.RoundToInt(alt) + " m  ·  " + (here.Gravity * Settings.Gravity).ToString("0.00") + " g  ·  " + Credits.Value + " ◆", new Vector2(0, -S / 2f + 0.03f), 0.0023f, Gold, TextAnchor.MiddleCenter);
         }
     }

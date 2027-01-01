@@ -64,7 +64,8 @@ namespace BlockForge.Items
         Vector3 Muzzle => transform.TransformPoint(new Vector3(0, 0.03f, 0.3f));
 
         /// <summary>Essais automatiques : tire comme si la gâchette restait appuyée.</summary>
-        public bool DebugPull;
+        public bool DebugPull; string _dbg = "";
+        public string Debug() => "tenu=" + (GadgetUtil.Holder(_rb) != null) + " accroché=" + _hooked + " tir=" + _dbg;
         public void FireAt(PhysicsHand hand, Vector3 dir) => Fire(hand, dir);
         public void Use(PhysicsHand hand) => Fire(hand, transform.forward);
 
@@ -73,7 +74,7 @@ namespace BlockForge.Items
             Release();
             if (Physics.Raycast(Muzzle, dir, out var hit, Range, GadgetUtil.HitMask, QueryTriggerInteraction.Ignore))
             {
-                _shotAt = Time.time;
+                _dbg = hit.collider.name + " à " + hit.distance.ToString("0.0") + " m"; _shotAt = Time.time;
                 if (hit.rigidbody != null && !hit.rigidbody.isKinematic)
                 {
                     _pulled = hit.rigidbody; _anchor = hit.point;
@@ -85,7 +86,7 @@ namespace BlockForge.Items
                 FX.Sparks(hit.point, 6);
                 hand.Ctrl.Haptic(0.7f, 0.08f);
             }
-            else { Sfx.Play("combat/swish_light", Muzzle, 0.6f, 0.7f); hand.Ctrl.Haptic(0.2f, 0.04f); }
+            else { _dbg = "rien touché"; Sfx.Play("combat/swish_light", Muzzle, 0.6f, 0.7f); hand.Ctrl.Haptic(0.2f, 0.04f); }
             Sfx.Play("combat/bow_release", Muzzle, 0.7f, 0.6f);
             _rb.AddForce(-dir * 1.2f, ForceMode.Impulse);
         }

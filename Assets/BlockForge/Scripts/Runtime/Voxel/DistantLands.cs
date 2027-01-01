@@ -16,8 +16,8 @@ namespace BlockForge.Voxel
     {
         static DistantLands _inst;
         const float Reach = 3000f;
-        const int Rings = 46;
-        const float Sea = 17.85f;
+        const int Rings = 66;
+        const float Sea = VoxelWorld.SeaLevel + 0.88f;      // même niveau que l'eau en blocs
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Hook() { VoxelWorld.WorldReady -= Build; VoxelWorld.WorldReady += Build; }
@@ -53,68 +53,68 @@ namespace BlockForge.Voxel
                 for (int j = 0; j < nz; j++)
                     hgt[i, j] = Height(w, xs[i], zs[j], map, seed);
 
-            // Palette de couleurs (texture 8×8) : chaque triangle prend une case → relief à facettes, éclairé normalement
-            var pal = new Texture2D(8, 8, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = "PaletteTerres" };
-            var cols = new Color[64];
-            var rng = new System.Random(seed);
-            Color[] bases =
+            // Lissage là où la grille est large : pas de pics pointus au loin
+            for (int pass = 0; pass < 2; pass++)
             {
-                new Color(0.36f, 0.58f, 0.22f), new Color(0.3f, 0.52f, 0.2f),   // herbe
-                new Color(0.17f, 0.36f, 0.14f), new Color(0.13f, 0.3f, 0.12f),  // forêt
-                new Color(0.5f, 0.48f, 0.45f), new Color(0.42f, 0.41f, 0.4f),   // roche
-                new Color(0.93f, 0.94f, 0.97f), new Color(0.82f, 0.78f, 0.6f),  // neige, sable
-            };
-            if (planet)
-                bases = new[] { pd.FarGround, pd.FarGround * 0.9f, pd.FarForest, pd.FarForest * 0.85f, pd.FarRock, pd.FarRock * 0.85f, pd.FarPeak, Blocks.Get(Blocks.Find(pd.Beach)).Debris * 0.95f };
-            for (int r = 0; r < 8; r++)
-                for (int c = 0; c < 8; c++)
-                {
-                    float v = 0.9f + (float)rng.NextDouble() * 0.2f;
-                    var b = bases[r]; b.r *= v; b.g *= v; b.b *= v; b.a = 1f;
-                    cols[r * 8 + c] = b;
-                }
-            pal.SetPixels(cols); pal.Apply(false, false);
+                var src = (float[,])hgt.Clone();
+                for (int i = 1; i < nx - 1; i++)
+                    for (int j = 1; j < nz - 1; j++)
+                    {
+                        float ex = Mathf.Max(-xs[i], xs[i] - VoxelWorld.SizeX, 0f), ez = Mathf.Max(-zs[j], zs[j] - VoxelWorld.SizeZ, 0f), k = Mathf.Clamp01((Mathf.Max(ex, ez) - 60f) / 240f) * 0.75f;
+                        if (k <= 0f) continue;
+                        float m = (src[i - 1, j] + src[i + 1, j] + src[i, j - 1] + src[i, j + 1]) * 0.17f + (src[i - 1, j - 1] + src[i + 1, j + 1] + src[i - 1, j + 1] + src[i + 1, j - 1]) * 0.08f;
+                        hgt[i, j] = Mathf.Lerp(src[i, j], m, k);
+                    }
+            }
+            bool sea = map == 0 || map == VoxelWorld.IslandMap || map == VoxelWorld.HouseMap || (planet && pd.Liquid != Liquid.Aucun);
 
-            var verts = new List<Vector3>(); var uvs = new List<Vector2>(); var tris = new List<int>();
-            var wv = new List<Vector3>(); var wt = new List<int>();
+            // Maillage lisse partagé : position enroulée sur la planète, normale du relief, coordonnées d'origine pour le shader
+            var verts = new Vector3[nx * nz]; var norms = new Vector3[nx * nz]; var uv0 = new Vector2[nx * nz]; var uv1 = new Vector2[nx * nz]; var ok = new bool[nx * nz]; var tris = new List<int>((nx - 1) * (nz - 1) * 6);
+            var wv = new List<Vector3>(); var wt = new List<int>(); var wc = new List<Color32>(); var wn = new List<Vector3>();
+            for (int i = 0; i < nx; i++)
+                for (int j = 0; j < nz; j++)
+                {
+                    int k = i * nz + j; var q = new Vector3(xs[i], hgt[i, j], zs[j]); uv0[k] = new Vector2(q.x, q.z); uv1[k] = new Vector2(q.y, 0f);
+                    int i0 = Mathf.Max(0, i - 1), i1 = Mathf.Min(nx - 1, i + 1), j0 = Mathf.Max(0, j - 1), j1 = Mathf.Min(nz - 1, j + 1);
+                    var n = new Vector3(-(hgt[i1, j] - hgt[i0, j]) / (xs[i1] - xs[i0]), 1f, -(hgt[i, j1] - hgt[i, j0]) / (zs[j1] - zs[j0])).normalized;
+                    ok[k] = Wrap(ref q); verts[k] = q;
+                    norms[k] = Quaternion.FromToRotation(Vector3.up, UpAt(xs[i], zs[j])) * n;
+                }
             for (int i = 0; i < nx - 1; i++)
                 for (int j = 0; j < nz - 1; j++)
                 {
                     // Les cases qui sont dans le monde en cubes sont laissées vides
-                    bool inside = xs[i] >= 0 && xs[i + 1] <= VoxelWorld.SizeX && zs[j] >= 0 && zs[j + 1] <= VoxelWorld.SizeZ;
-                    if (inside) continue;
-                    var a = new Vector3(xs[i], hgt[i, j], zs[j]);
-                    var b = new Vector3(xs[i + 1], hgt[i + 1, j], zs[j]);
-                    var c = new Vector3(xs[i + 1], hgt[i + 1, j + 1], zs[j + 1]);
-                    var d = new Vector3(xs[i], hgt[i, j + 1], zs[j + 1]);
-                    Vector3 a0 = a, b0 = b, c0 = c, d0 = d; // couleurs choisies d'après le relief d'origine
-                    bool deepSea = minSea(a, b, c, d) < Sea && (map == 0 || map == VoxelWorld.IslandMap || (planet && pd.Liquid != Liquid.Aucun));
-                    {
-                        // Map de la Tour du ciel : le paysage épouse la courbure de la planète, puis laisse place
-                        // à la surface de la planète (océans, continents) vue de l'espace
-                        if (!Wrap(ref a) || !Wrap(ref b) || !Wrap(ref c) || !Wrap(ref d)) continue;
-                    }
-                    Tri(a, d, c, a0, d0, c0, verts, uvs, tris, rng, seed);
-                    Tri(a, c, b, a0, c0, b0, verts, uvs, tris, rng, seed);
-                    if (deepSea)
+                    if (xs[i] >= 0 && xs[i + 1] <= VoxelWorld.SizeX && zs[j] >= 0 && zs[j + 1] <= VoxelWorld.SizeZ) continue;
+                    int a = i * nz + j, b = a + nz, c = b + 1, d = a + 1;
+                    if (!ok[a] || !ok[b] || !ok[c] || !ok[d]) continue;
+                    // diagonale la plus courte en hauteur : crêtes propres
+                    if (Mathf.Abs(hgt[i, j] - hgt[i + 1, j + 1]) < Mathf.Abs(hgt[i + 1, j] - hgt[i, j + 1])) { tris.Add(a); tris.Add(d); tris.Add(c); tris.Add(a); tris.Add(c); tris.Add(b); }
+                    else { tris.Add(a); tris.Add(d); tris.Add(b); tris.Add(b); tris.Add(d); tris.Add(c); }
+                    float low = Mathf.Min(Mathf.Min(hgt[i, j], hgt[i + 1, j]), Mathf.Min(hgt[i, j + 1], hgt[i + 1, j + 1]));
+                    if (sea && low < Sea)
                     {
                         int k = wv.Count;
-                        var s0 = new Vector3(xs[i], Sea, zs[j]); var s1 = new Vector3(xs[i], Sea, zs[j + 1]); var s2 = new Vector3(xs[i + 1], Sea, zs[j + 1]); var s3 = new Vector3(xs[i + 1], Sea, zs[j]);
-                        Wrap(ref s0); Wrap(ref s1); Wrap(ref s2); Wrap(ref s3);
-                        wv.Add(s0); wv.Add(s1); wv.Add(s2); wv.Add(s3);
+                        for (int q = 0; q < 4; q++)
+                        {
+                            int ii = q == 2 || q == 3 ? i + 1 : i, jj = q == 1 || q == 2 ? j + 1 : j; var s0 = new Vector3(xs[ii], Sea, zs[jj]); Wrap(ref s0); wv.Add(s0); wn.Add(UpAt(xs[ii], zs[jj]));
+                            float dep = Mathf.Clamp(Sea - hgt[ii, jj], 0f, 10f); wc.Add(new Color32((byte)(dep < 0.35f ? 200 : 0), 255, (byte)Mathf.Clamp(dep * 25f, 0f, 250f), 255));
+                        }
                         wt.Add(k); wt.Add(k + 1); wt.Add(k + 2); wt.Add(k); wt.Add(k + 2); wt.Add(k + 3);
                     }
                 }
             var mesh = new Mesh { name = "Terres", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
-            mesh.SetVertices(verts); mesh.SetUVs(0, uvs); mesh.SetTriangles(tris, 0);
-            mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            mesh.vertices = verts; mesh.normals = norms; mesh.uv = uv0; mesh.uv2 = uv1; mesh.SetTriangles(tris, 0); mesh.RecalculateBounds();
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             go.layer = Layers.World;
             go.AddComponent<MeshCollider>().sharedMesh = mesh;   // on peut y marcher et s'y poser
             var mr = go.AddComponent<MeshRenderer>();
-            var mat = new Material(Mats.Lit(Color.white, 0.05f)) { name = "Terres" };
-            if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", pal);
-            mat.mainTexture = pal;
+            var mat = Mats.Own("BF_Land") ?? new Material(Mats.Lit(new Color(0.36f, 0.46f, 0.22f), 0.05f));
+            if (planet)
+            {
+                mat.SetColor("_ColGrass", pd.FarGround); mat.SetColor("_ColGrass2", Color.Lerp(pd.FarGround, pd.FarRock, 0.3f)); mat.SetColor("_ColForest", pd.FarForest); mat.SetColor("_ColRock", pd.FarRock); mat.SetColor("_ColPeak", pd.FarPeak);
+                mat.SetColor("_ColBeach", Blocks.Get(Blocks.Find(pd.Beach)).Debris * 0.95f); mat.SetVector("_L", new Vector4(pd.Liquid == Liquid.Aucun ? -50f : Sea, 72f, 96f, pd.PlantCount > 0 ? 1f : 0f));
+            }
+            else mat.SetVector("_L", new Vector4(Sea, map == VoxelWorld.IslandMap ? 60f : 72f, 98f, 1f));
             mr.sharedMaterial = mat;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;
@@ -124,18 +124,25 @@ namespace BlockForge.Voxel
                 var water = new GameObject("MerLointaine");
                 water.transform.SetParent(go.transform, false);
                 var wm = new Mesh { name = "Mer", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
-                wm.SetVertices(wv); wm.SetTriangles(wt, 0); wm.RecalculateNormals(); wm.RecalculateBounds();
+                wm.SetVertices(wv); wm.SetNormals(wn); wm.SetColors(wc); wm.SetTriangles(wt, 0); wm.RecalculateBounds();
                 water.AddComponent<MeshFilter>().sharedMesh = wm;
                 var wr = water.AddComponent<MeshRenderer>();
-                wr.sharedMaterial = SeaMat(planet ? pd : null);
+                // la même eau que tout près : mêmes vagues, mêmes reflets, aucune ligne de séparation
+                wr.sharedMaterial = !planet || pd.Liquid == Liquid.Eau || pd.Liquid == Liquid.Acide ? Mats.Water() : SeaMat(pd);
                 wr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
+        }
+
+        /// <summary>Verticale locale d'un point du paysage (il épouse la courbure de la planète).</summary>
+        static Vector3 UpAt(float x, float z)
+        {
+            var off = new Vector3(x - Mathf.Clamp(x, 0f, VoxelWorld.SizeX), 0f, z - Mathf.Clamp(z, 0f, VoxelWorld.SizeZ)); float e = off.magnitude; if (e < 0.001f) return Vector3.up;
+            float th = e / PlanetView.Radius; return off / e * Mathf.Sin(th) + Vector3.up * Mathf.Cos(th);
         }
 
         /// <summary>Cache ou montre le paysage lointain (quand on est dans la maison).</summary>
         public static void Show(bool on) { if (_inst != null) foreach (var r in _inst.GetComponentsInChildren<Renderer>(true)) r.enabled = on; }
         static PlanetDef _planet;
-        static float minSea(Vector3 a, Vector3 b, Vector3 c, Vector3 d) => Mathf.Min(Mathf.Min(a.y, b.y), Mathf.Min(c.y, d.y));
 
         /// <summary>Surface des mers lointaines : reflets du soleil et du ciel (ou lave, glace, acide selon la planète).</summary>
         static Material SeaMat(PlanetDef p)
@@ -163,24 +170,12 @@ namespace BlockForge.Voxel
             return true;
         }
 
-        static void Tri(Vector3 a, Vector3 b, Vector3 c, Vector3 a0, Vector3 b0, Vector3 c0, List<Vector3> v, List<Vector2> uv, List<int> t, System.Random rng, int seed)
+        /// <summary>Hauteur du vrai sol au bord de la map (sans les arbres).</summary>
+        static int Edge(VoxelWorld w, int x, int z)
         {
-            var n = Vector3.Cross(b0 - a0, c0 - a0).normalized;
-            float h = (a0.y + b0.y + c0.y) / 3f;
-            var mid = (a0 + b0 + c0) / 3f;
-            float forest = Mathf.PerlinNoise(mid.x * 0.012f + seed % 97, mid.z * 0.012f);
-            int row;
-            if (h < 18.4f) row = 7;                                   // plage, fond de lac
-            else if (h > 92f + forest * 12f) row = 6;                 // neiges
-            else if (n.y < 0.72f || h > 72f) row = 4 + (n.y < 0.55f ? 1 : 0); // roche
-            else if (forest > 0.56f) row = 2 + (forest > 0.66f ? 1 : 0);      // forêts
-            else row = forest > 0.45f ? 1 : 0;                        // prairies
-            int col = rng.Next(8);
-            var p = new Vector2((col + 0.5f) / 8f, (row + 0.5f) / 8f);
-            int k = v.Count;
-            v.Add(a); v.Add(b); v.Add(c);
-            uv.Add(p); uv.Add(p); uv.Add(p);
-            t.Add(k); t.Add(k + 1); t.Add(k + 2);
+            int y = w.SurfaceY(x, z);
+            while (y > 2) { var b = w.Get(x, y - 1, z); if (b != Block.Air && !Blocks.IsLeaves(b) && !Blocks.Get(b).Name.StartsWith("Bois") && b != Block.Log) break; y--; }
+            return y;
         }
 
         static float Fbm(float x, float z, int seed)
@@ -207,7 +202,7 @@ namespace BlockForge.Voxel
             float ex = Mathf.Max(-x, x - VoxelWorld.SizeX, 0f), ez = Mathf.Max(-z, z - VoxelWorld.SizeZ, 0f);
             float e = Mathf.Max(ex, ez);
             int cx = Mathf.Clamp(Mathf.FloorToInt(x), 0, VoxelWorld.SizeX - 1), cz = Mathf.Clamp(Mathf.FloorToInt(z), 0, VoxelWorld.SizeZ - 1);
-            float edge = w.SurfaceY(cx, cz);
+            float edge = Edge(w, cx, cz);
             if (_planet != null)
             {
                 float ph = PlanetTerrain.Height(_planet, x + Settings.SiteX, z + Settings.SiteZ, e);

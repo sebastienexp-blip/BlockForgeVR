@@ -85,13 +85,28 @@ namespace BlockForge.UI
             return m;
         }
 
-        public static TextMesh Label(Transform parent, string text, Vector2 pos, float size, Color c, TextAnchor anchor = TextAnchor.MiddleLeft, float layer = 2f)
+        static readonly System.Text.RegularExpressions.Regex Tags = new System.Text.RegularExpressions.Regex("<.*?>");
+
+        /// <summary>Largeur réelle d'un texte (ligne la plus longue), dans les unités du panneau.</summary>
+        public static float Width(TextMesh t)
+        {
+            if (t == null || t.font == null || string.IsNullOrEmpty(t.text)) return 0f;
+            string s = t.text.IndexOf('<') >= 0 ? Tags.Replace(t.text, "") : t.text; t.font.RequestCharactersInTexture(s, t.fontSize, t.fontStyle); float w = 0f, best = 0f;
+            foreach (char ch in s) { if (ch == '\n') { best = Mathf.Max(best, w); w = 0f; continue; } if (t.font.GetCharacterInfo(ch, out var ci, t.fontSize, t.fontStyle)) w += ci.advance; }
+            return Mathf.Max(best, w) * t.characterSize * 0.1f;
+        }
+
+        /// <summary>Réduit le texte s'il déborde de la largeur donnée.</summary>
+        public static TextMesh Fit(TextMesh t, float maxW) { float w = Width(t); if (w > maxW && w > 0f) t.characterSize *= Mathf.Max(0.5f, maxW / w); return t; }
+
+        public static TextMesh Label(Transform parent, string text, Vector2 pos, float size, Color c, TextAnchor anchor = TextAnchor.MiddleLeft, float layer = 2f, float fit = 0f)
         {
             var t = WristDisplay.MakeText(parent, "Txt", size, c, anchor);
             t.gameObject.layer = Layers.UI;
             t.alignment = anchor == TextAnchor.MiddleCenter || anchor == TextAnchor.UpperCenter ? TextAlignment.Center : TextAlignment.Left;
             t.transform.localPosition = new Vector3(pos.x, pos.y, -layer * Z);
             t.text = text;
+            if (fit > 0f) Fit(t, fit);
             return t;
         }
 
@@ -106,7 +121,7 @@ namespace BlockForge.UI
             var b = go.AddComponent<UIButton>();
             b.BaseColor = color ?? Btn;
             b.Bg = Quad(go.transform, "Bg", Vector2.zero, size, b.BaseColor);
-            b.Text = Label(go.transform, label, Vector2.zero, textSize, Text, TextAnchor.MiddleCenter);
+            b.Text = Label(go.transform, label, Vector2.zero, textSize, Text, TextAnchor.MiddleCenter, 2f, size.x * 0.92f);
             b.OnClick = onClick;
             return b;
         }

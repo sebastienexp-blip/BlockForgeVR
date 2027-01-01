@@ -62,8 +62,13 @@ Shader "BlockForge/Sky"
                     // voie lactée
                     float bd = dot(d, float3(0.5026, 0.4222, -0.7539));
                     float band = exp(-bd * bd * 9.0);
-                    float g1 = SAMPLE_TEXTURE2D_LOD(_BF_CloudTex, sampler_BF_CloudTex, float2(d.x * 0.55 + d.y * 0.3, d.z * 0.55 - d.y * 0.2), 0).r;
-                    float g2 = SAMPLE_TEXTURE2D_LOD(_BF_CloudTex, sampler_BF_CloudTex, float2(d.x * 1.7, d.z * 1.7 + d.y), 1).g;
+                    // coordonnées le long de la bande (longitude galactique) : aucune déformation près de l'horizon
+                    const float3 e1 = float3(0.7539, 0.0, 0.5026) / 0.9061, e2 = cross(float3(0.5026, 0.4222, -0.7539), e1);
+                    float gl = atan2(dot(d, e1), dot(d, e2)) * 0.159155;
+                    float g1 = SAMPLE_TEXTURE2D_LOD(_BF_CloudTex, sampler_BF_CloudTex, float2(gl * 2.0, bd * 0.36 + 0.21), 0).r;
+                    float g2 = SAMPLE_TEXTURE2D_LOD(_BF_CloudTex, sampler_BF_CloudTex, float2(gl * 6.0, bd * 1.05), 1).g;
+                    float g3 = SAMPLE_TEXTURE2D_LOD(_BF_CloudTex, sampler_BF_CloudTex, float2(gl * 17.0, bd * 2.9 + 0.4), 0).g;
+                    g2 = g2 * 0.72 + g3 * 0.28;
                     float mw = band * saturate(g1 * 1.5 - 0.35) * (0.55 + 0.9 * g2) * (1.0 - 0.75 * exp(-bd * bd * 160.0) * saturate(g2 * 2.2 - 0.4));
                     float3 mwc = lerp(float3(0.20, 0.215, 0.42), float3(0.42, 0.25, 0.30), saturate(g2 * 1.6 - 0.5) * band);
                     c += mwc * (mw * 0.40 * stars * lerp(saturate(y * 4.0 + 0.2), 1.0, _BF_SpaceG));

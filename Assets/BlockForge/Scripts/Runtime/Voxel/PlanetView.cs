@@ -32,6 +32,20 @@ namespace BlockForge.Voxel
             return Center + Quaternion.FromToRotation(inward, Vector3.up) * (sysPos - here.Pos);
         }
 
+        /// <summary>
+        /// Hauteur « comme au-dessus de la map » d'un point quelconque : distance réelle à la surface de la planète, même de
+        /// l'autre côté du globe (même courbure que les terres lointaines).
+        /// </summary>
+        public static float TrueY(Vector3 p)
+        {
+            var c = new Vector3(Mathf.Clamp(p.x, 0f, VoxelWorld.SizeX), Base - Radius, Mathf.Clamp(p.z, 0f, VoxelWorld.SizeZ));
+            return Base + (p - c).magnitude - Radius;
+        }
+        /// <summary>Distance horizontale à la zone en blocs.</summary>
+        public static float FlatOut(Vector3 p) { float x = p.x - Mathf.Clamp(p.x, 0f, VoxelWorld.SizeX), z = p.z - Mathf.Clamp(p.z, 0f, VoxelWorld.SizeZ); return Mathf.Sqrt(x * x + z * z); }
+        /// <summary>La planète sous les pieds du joueur.</summary>
+        public static Body Ours => _inst != null ? _inst._home : null;
+
         static void Build()
         {
             if (_inst != null) Destroy(_inst.gameObject);
@@ -138,15 +152,18 @@ namespace BlockForge.Voxel
             return r;
         }
 
+        static readonly int IdSink = Shader.PropertyToID("_BF_LandSink");
         void Update()
         {
             float space = EnvironmentController.Space;
+            var rg = Player.VRRig.Instance; float ty = rg != null ? TrueY(rg.Head.position) : 0f; var m0 = VoxelWorld.Instance != null ? VoxelWorld.Instance.CurrentMap : 0;
+            Shader.SetGlobalFloat(IdSink, m0 == 2 ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(260f, 620f, ty)) : Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(750f, 1900f, ty)));
             bool alien = !StarSystem.Here.Home;
             // depuis une planète, les autres se voient déjà dans le ciel ; depuis la Terre, seulement en altitude
             bool others = space > 0.01f || alien;
             foreach (var b in Bodies) if (b.T.gameObject.activeSelf != others) b.T.gameObject.SetActive(others);
             var rig = Player.VRRig.Instance;
-            bool home = space > 0.004f || (rig != null && rig.Head.position.y > Base + 90f);
+            bool home = space > 0.004f || (rig != null && TrueY(rig.Head.position) > Base + 90f);
             if (_home != null && _home.T.gameObject.activeSelf != home) _home.T.gameObject.SetActive(home);
         }
 

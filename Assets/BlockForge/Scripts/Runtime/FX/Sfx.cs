@@ -239,7 +239,7 @@ namespace BlockForge
             float amb = Settings.AmbienceVolume;
             float dt = Time.unscaledDeltaTime;
             float space = EnvironmentController.Space;
-            float headY = rig.Head.position.y;
+            float headY = PlanetView.TrueY(rig.Head.position);
             var w = VoxelWorld.Instance;
             float ground = w != null ? w.SurfaceY(Mathf.Clamp(Mathf.FloorToInt(rig.Head.position.x), 0, VoxelWorld.SizeX - 1), Mathf.Clamp(Mathf.FloorToInt(rig.Head.position.z), 0, VoxelWorld.SizeZ - 1)) : 0f;
             float height = Mathf.Clamp01((headY - Mathf.Max(ground, 30f) - 8f) / 60f); // hauteur au-dessus du sol

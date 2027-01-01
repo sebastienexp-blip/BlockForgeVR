@@ -511,6 +511,7 @@ namespace BlockForge.UI
 
         void TabGraphics()
         {
+            Toggle("Herbe en 3D", () => Settings.Grass, v => Settings.Grass = v, "Brins d'herbe et fleurs autour de toi");
             Toggle("Fluidité automatique", () => Settings.AutoPerf, v => Settings.AutoPerf = v, "Allège un peu l'image si le casque ralentit");
             Toggle("Rendu fovéal", () => Settings.Foveated, v => Settings.Foveated = v, "Bords de l'image allégés : plus fluide");
             Slider("Résolution de rendu", 0.7f, 1.5f, 0.05f, () => Settings.RenderScale, v => Settings.RenderScale = v, Pct, "Plus haut = plus net, moins fluide");

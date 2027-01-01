@@ -42,7 +42,7 @@ namespace BlockForge.Cosmos
         void Update()
         {
             var rig = VRRig.Instance; var w = VoxelWorld.Instance; if (rig == null || w == null) return;
-            float space = EnvironmentController.Space, y = rig.Head.position.y; bool want = y > Top * 0.45f;
+            float space = EnvironmentController.Space, y = PlanetView.TrueY(rig.Head.position); bool want = y > Top * 0.45f;
             if (want && !_built) Build(w);
             if (_root != null && _root.gameObject.activeSelf != want) _root.gameObject.SetActive(want);
             if (_built && want) foreach (var r in _rocks) if (r.T != null && r.Spin != Vector3.zero) r.T.Rotate(r.Spin * Time.deltaTime, Space.Self);

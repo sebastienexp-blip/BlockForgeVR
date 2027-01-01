@@ -102,7 +102,7 @@ namespace BlockForge
             if (SkySystem.Active && SkySystem.Instance != null)
             {
                 var rig = VRRig.Instance;
-                SkySystem.Instance.Apply(_sun, rig != null ? rig.Head.position.y : 20f, rig != null && rig.HeadUnderwater, out _night, out float sp);
+                SkySystem.Instance.Apply(_sun, rig != null ? Voxel.PlanetView.TrueY(rig.Head.position) : 20f, rig != null && rig.HeadUnderwater, out _night, out float sp);
                 Space = sp;
                 return;
             }
