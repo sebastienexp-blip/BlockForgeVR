@@ -147,6 +147,11 @@ namespace BlockForge.Player
             ApplyHead();
         }
 
+        /// <summary>Une invite « A : … » est affichée tout près : A sert à cette action, pas à sauter.</summary>
+        public static bool ActionNear => Time.frameCount - _actionFrame <= 2;
+        static int _actionFrame = -10;
+        public static void OfferAction() => _actionFrame = Time.frameCount;
+
         void ApplyHead()
         {
             if (!XRInput.HeadTracked) return;
@@ -286,7 +291,7 @@ namespace BlockForge.Player
                 InWater = false;
                 if (_vy < 0f) _vy = 0f;
                 if (world != null && world.IsWater(transform.position + Vector3.up * 0.05f)) _cc.Move(Vector3.up * 4f * dt);
-                if (R.PrimaryDown && !GameMenu.AnyOpen) _vy = JumpSpeed * Powers.JumpMult;
+                if (R.PrimaryDown && !GameMenu.AnyOpen && !ActionNear) _vy = JumpSpeed * Powers.JumpMult;
             }
             if (InWater)
             {
@@ -334,7 +339,7 @@ namespace BlockForge.Player
                 if (_airTime > 0.25f) PowerSystem.Instance?.OnLand(this, _landSpeed);
                 if (_airTime > 0.45f && _landSpeed > 5f) Sfx.Play("world/land", transform.position, Mathf.Clamp01(_landSpeed / 14f), Random.Range(0.9f, 1.1f));
                 _airTime = 0f; _airJumps = 0;
-                if (R.PrimaryDown && !GameMenu.AnyOpen) _vy = jump;
+                if (R.PrimaryDown && !GameMenu.AnyOpen && !ActionNear) _vy = jump;
                 else if (Settings.AutoJump && move.sqrMagnitude > 0.5f && StepAhead(move)) _vy = Mathf.Max(jump * 0.82f, JumpSpeed * 0.82f * Mathf.Sqrt(Settings.Gravity));
                 if (move.sqrMagnitude > 0.5f)
                 {
@@ -346,7 +351,7 @@ namespace BlockForge.Player
             {
                 // En l'air : double saut, planeur
                 _airTime += dt; _landSpeed = Mathf.Max(_landSpeed * 0.98f, -_vy);
-                if (R.PrimaryDown && !GameMenu.AnyOpen && _airJumps < Powers.AirJumps) { _airJumps++; _vy = JumpSpeed * Powers.JumpMult; FX.Poof(transform.position, new Color(0.8f, 0.9f, 1f), 10); Sfx.Play("power/whoosh", transform.position, 0.5f, 1.3f); }
+                if (R.PrimaryDown && !GameMenu.AnyOpen && !ActionNear && _airJumps < Powers.AirJumps) { _airJumps++; _vy = JumpSpeed * Powers.JumpMult; FX.Poof(transform.position, new Color(0.8f, 0.9f, 1f), 10); Sfx.Play("power/whoosh", transform.position, 0.5f, 1.3f); }
                 if (Powers.Has(Powers.Glide) && R.Primary && _vy < -2.2f) _vy = Mathf.Lerp(_vy, -2.2f, 0.25f);
             }
             if (_cc.isGrounded) _landSpeed = 0f;

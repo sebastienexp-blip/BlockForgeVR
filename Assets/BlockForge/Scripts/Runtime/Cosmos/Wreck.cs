@@ -78,7 +78,7 @@ namespace BlockForge.Cosmos
             if (!_seen && d < 20f) { _seen = true; if (!_looted) Toast.Show("SIGNAL DE DÉTRESSE", "Un vaisseau s'est écrasé ici", "Fouille la caisse tombée à côté de l'épave.", new Color(1f, 0.5f, 0.35f), 4.5f, "!", "ui/open"); }
             if (_looted) { if (_prompt != null) _prompt.gameObject.SetActive(false); return; }
             bool near = (hp - _hatch).magnitude < 2.3f && !GameMenu.AnyOpen; if (near && _prompt == null) { _prompt = WristDisplay.MakeText(_root, "Invite", 0.013f, new Color(1f, 0.82f, 0.6f), TextAnchor.MiddleCenter); _prompt.text = "A ou touche la caisse : fouiller"; }
-            if (_prompt != null) { _prompt.gameObject.SetActive(near); _prompt.transform.position = _hatch + Vector3.up * 0.75f; _prompt.transform.rotation = Quaternion.LookRotation(_prompt.transform.position - hp); }
+            if (near) VRRig.OfferAction(); if (_prompt != null) { _prompt.gameObject.SetActive(near); _prompt.transform.position = _hatch + Vector3.up * 0.75f; _prompt.transform.rotation = Quaternion.LookRotation(_prompt.transform.position - hp); }
             float hd = Mathf.Min((rig.LeftHand.transform.position - _hatch).magnitude, (rig.RightHand.transform.position - _hatch).magnitude); if (near && (hd < 0.6f || XRInput.Right.PrimaryDown)) Loot();
         }
 

@@ -165,6 +165,7 @@ namespace BlockForge.Cosmos
             if (tm > _nextBoard) { _nextBoard = tm + 1f; var h = StarSystem.Here; _board.text = "<size=130>" + StationName.ToUpper() + "</size>\nen orbite autour de " + SpaceTravel.DisplayName(h) + "\n\n" + h.TypeName + "  ·  " + h.Gravity.ToString("0.00") + " g\nTes crédits : " + Credits.Value + " ◆"; foreach (var s in _stands) Refresh(s); }
             Stand near = null; float nd = 1.35f; if (inside && !Ship.Aboard) foreach (var s in _stands) { var q = _hall.TransformPoint(s.P) - rig.Head.position; q.y = 0; if (q.magnitude < nd) { nd = q.magnitude; near = s; } }
             foreach (var s in _stands) { s.Icon.localRotation = Quaternion.Euler(0, tm * 40f, 0); s.Icon.localScale = Vector3.one * Mathf.Lerp(s.Icon.localScale.x, s == near ? 1.35f : 1f, Time.deltaTime * 8f); var v = s.Label.transform.position - hp; v.y *= 0.5f; if (v.sqrMagnitude > 0.05f) s.Label.transform.rotation = Quaternion.LookRotation(v); }
+            if (near != null) VRRig.OfferAction();
             if (near != null && XRInput.Right.PrimaryDown && !GameMenu.AnyOpen)
             {
                 int pr = near.Price(); if (pr < 0) { Sfx.Play2D("ui/close", 0.5f, 0.8f); return; }

@@ -79,7 +79,7 @@ namespace BlockForge.Cosmos
             // repère local : b = profondeur, a = côté
             var rel = Quaternion.Inverse(_s.Rot) * (hp - C); bool below = rel.y < 0.6f && rel.z > -1f && rel.z < 28.5f && Mathf.Abs(rel.x) < 9.5f && rel.y > -12.5f; bool hall = below && rel.z > 10.2f; _in = below; bool around = (hp - C).sqrMagnitude < 46f * 46f;
             _dark = Mathf.MoveTowards(_dark, below ? 1f : Mathf.Abs(rel.x) < 3.5f && Mathf.Abs(rel.z) < 7f && rel.y > 0f && rel.y < 5f ? 0.45f : 0f, dt * 1.1f); SkySystem.Indoor = _dark;
-            foreach (var l in _lights) { l.enabled = around; if (around) l.intensity = Mathf.Max(0.2f, l.intensity + (1.5f + 2.1f * Mathf.Clamp01(_dark) + Mathf.PerlinNoise(t * 3.1f, l.transform.position.x) * 0.5f - l.intensity) * Mathf.Min(1f, dt * 4f)); }
+            foreach (var l in _lights) { l.enabled = around; if (around) l.intensity = Mathf.Max(0.2f, l.intensity + (1.1f + 1.3f * Mathf.Clamp01(_dark) + Mathf.PerlinNoise(t * 3.1f, l.transform.position.x) * 0.5f - l.intensity) * Mathf.Min(1f, dt * 4f)); }
             _beam.enabled = _st != St.Looted && (hp - C).magnitude > 16f;
             if (!_seen && around && (hp - C).magnitude < 24f) { _seen = true; if (_st != St.Looted) { Toast.Show("TEMPLE ANCIEN", "Quelque chose dort en dessous…", "Entre par le portail et descends l'escalier. Prépare une arme.", new Color(0.78f, 0.55f, 1f), 6f, "▲", "power/summon"); Credits.Add(20); } }
             if (below && t > _nextMote) { _nextMote = t + 0.16f; FX.Glow(hp + Random.insideUnitSphere * 5f, _col * 0.55f, Random.Range(0.03f, 0.08f), Random.Range(0.8f, 1.8f)); }
@@ -95,7 +95,7 @@ namespace BlockForge.Cosmos
             if (_st == St.Won)
             {
                 var ce = _chest + Vector3.up * 0.55f; bool near = (hp - ce).magnitude < 2.6f; if (near && _prompt == null) { _prompt = WristDisplay.MakeText(_root, "Invite", 0.013f, new Color(1f, 0.88f, 0.55f), TextAnchor.MiddleCenter); _prompt.text = "A ou touche le coffre : ouvrir"; }
-                if (_prompt != null) { _prompt.gameObject.SetActive(near); _prompt.transform.position = ce + Vector3.up * 0.75f; _prompt.transform.rotation = Quaternion.LookRotation(_prompt.transform.position - hp); }
+                if (near) VRRig.OfferAction(); if (_prompt != null) { _prompt.gameObject.SetActive(near); _prompt.transform.position = ce + Vector3.up * 0.75f; _prompt.transform.rotation = Quaternion.LookRotation(_prompt.transform.position - hp); }
                 float hd = Mathf.Min((rig.LeftHand.transform.position - ce).magnitude, (rig.RightHand.transform.position - ce).magnitude); if (near && (hd < 0.55f || XRInput.Right.PrimaryDown && !GameMenu.AnyOpen)) Loot(ce);
             }
             if (_st == St.Looted && _open < 1f) _open = Mathf.MoveTowards(_open, 1f, dt * 0.9f);

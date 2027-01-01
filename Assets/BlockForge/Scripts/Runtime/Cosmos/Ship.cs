@@ -320,6 +320,7 @@ namespace BlockForge.Cosmos
                 if (_prompt.gameObject.activeSelf != near) _prompt.gameObject.SetActive(near);
                 if (near)
                 {
+                    VRRig.OfferAction();
                     _prompt.transform.position = transform.position + Quaternion.Euler(0, _yaw, 0) * new Vector3(0, 2.5f, 0.4f); _prompt.transform.rotation = Quaternion.LookRotation(_prompt.transform.position - rig.Head.position);
                     if (XRInput.Right.PrimaryDown) { _prompt.gameObject.SetActive(false); Board(rig); _anchor = rig.Head.localPosition; }
                 }

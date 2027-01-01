@@ -193,7 +193,7 @@ namespace BlockForge.Voxel
             if (rig.Head.position.y < _b.max.y && _b.Contains(hp)) { Set(false); return; }        // retour au point d'apparition
             bool near = (rig.transform.position - _door).sqrMagnitude < 2.4f * 2.4f && !UI.GameMenu.AnyOpen;
             if (_prompt.gameObject.activeSelf != near) _prompt.gameObject.SetActive(near);
-            if (near && XRInput.Right.PrimaryDown) { Enter(); return; }
+            if (near) VRRig.OfferAction(); if (near && XRInput.Right.PrimaryDown) { Enter(); return; }
             float n = EnvironmentController.Night; _pane.SetColor("_EmissionColor", new Color(1f, 0.66f, 0.30f) * Mathf.Clamp01(n * 1.4f - 0.2f) * 1.25f); _bulb.SetColor("_EmissionColor", new Color(1f, 0.80f, 0.48f) * Mathf.Clamp01(n * 1.4f - 0.1f) * 1.6f); _lamp.intensity = Mathf.Clamp01(n * 1.5f - 0.2f) * 2.2f;
             if (Time.time > _nextSmoke && (hp - _smoke).sqrMagnitude < 4900f) { _nextSmoke = Time.time + 0.45f; FX.Poof(_smoke, new Color(0.8f, 0.8f, 0.82f), 1); }
         }

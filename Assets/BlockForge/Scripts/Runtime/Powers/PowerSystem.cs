@@ -127,7 +127,7 @@ namespace BlockForge
 
             // Vol : double appui sur A
             bool canFly = CanFly && !Cosmos.Ship.Aboard;
-            if (!menu && canFly && R.PrimaryDown && !rig.InWater)
+            if (!menu && canFly && R.PrimaryDown && !rig.InWater && !VRRig.ActionNear)
             {
                 // (avec le double saut mais sans pouvoir de vol, il faut trois appuis pour ne pas se gêner)
                 int need = Powers.AirJumps > 0 && !FlyPower ? 3 : 2;

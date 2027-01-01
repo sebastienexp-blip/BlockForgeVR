@@ -168,9 +168,9 @@ Shader "BlockForge/VoxelLit"
                 half fres = pow(1.0h - saturate(dot(n, V)), 5.0h) * wet * 0.5h;
                 half3 lit = ambient * ao + direct * lerp(1.0h, ao, 0.45h);
                 // Lumière des blocs : forte dans le noir, discrète en plein jour (l'œil s'adapte)
-                half3 glow = i.glow.rgb * (lerp(1.0h, ao, 0.6h) * 1.75h / (1.0h + 2.6h * dot(lit, half3(0.3h, 0.5h, 0.2h))));
+                half3 glow = i.glow.rgb * (lerp(1.0h, ao, 0.6h) * 1.55h / (1.0h + 2.6h * dot(lit, half3(0.3h, 0.5h, 0.2h)))); glow /= 1.0h + 0.55h * max(glow.r, max(glow.g, glow.b));   // pas de blanc brûlé
                 half3 col = albedo.rgb * (lit + glow) + specular * ao + BFAMB(reflect(-V, n)) * (fres * sky);
-                col += albedo.rgb * lerp(half3(1, 1, 1), i.glow.rgb, 0.35h) * i.glow.a * 0.95h;
+                col += albedo.rgb * lerp(half3(1, 1, 1), i.glow.rgb, 0.35h) * i.glow.a * 0.62h;
                 col = MixFog(col, i.fog);
                 return half4(col, 1.0h);
             }

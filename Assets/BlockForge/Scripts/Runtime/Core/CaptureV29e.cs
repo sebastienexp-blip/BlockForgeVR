@@ -26,8 +26,8 @@ namespace BlockForge
                 Debug.Log("[Test] temple sur " + p.Name + " (" + p.TypeName + ") : " + VoxelWorld.Temple.Ok + " existe=" + AncientTemple.Exists + " | " + VoxelWorld.Temple.C); 
                 if (Wreck.Exists && wrecks < 3)
                 {
-                    wrecks++; Settings.TimeOfDay = 10.5f; var wp = Wreck.Position; var out_ = (Wreck.Hatch - wp); out_.y = 0; out_ = out_.normalized; yield return Snap("t" + i + "w_epave.png", wp + out_ * 7.5f + Vector3.up * 2.6f + Vector3.Cross(out_, Vector3.up) * 4f, wp + Vector3.up * 0.8f, 2.2f);
-                    if (wrecks == 1) { int c0 = Credits.Value; _rig.TeleportTo(Wreck.Hatch + out_ * 1.2f + Vector3.up * 0.2f); Look(-out_ + Vector3.down * 0.3f); yield return new WaitForSeconds(0.6f); yield return Press(R); yield return new WaitForSeconds(0.9f); Check("Épave fouillée", Wreck.Looted && Credits.Value > c0, "+" + (Credits.Value - c0)); yield return Shot("t" + i + "w2_journal.png", null); }
+                    wrecks++; Settings.TimeOfDay = 10.5f; var wp = Wreck.Position; var out_ = (Wreck.Hatch - wp); out_.y = 0; out_ = out_.normalized; yield return Snap("t" + i + "w_epave.png", wp + out_ * 8f + Vector3.up * 5f + Vector3.Cross(out_, Vector3.up) * 4f, wp + Vector3.up * 0.8f, 2.2f);
+                    if (wrecks == 1) { int c0 = Credits.Value; _rig.TeleportTo(Wreck.Hatch + out_ * 1.2f + Vector3.up * 0.2f); Look(-out_ + Vector3.down * 0.3f); yield return new WaitForSeconds(1.2f); yield return Press(R); yield return new WaitForSeconds(0.9f); Check("Épave fouillée", Wreck.Looted && Credits.Value > c0, "+" + (Credits.Value - c0)); yield return Shot("t" + i + "w2_journal.png", null); }
                 }
                 if (!AncientTemple.Exists) continue;
                 Settings.TimeOfDay = 10.5f; var s = VoxelWorld.Temple; Vector3 P(float a, float y, float b) => s.Pos(a, s.C.y + y, b);
