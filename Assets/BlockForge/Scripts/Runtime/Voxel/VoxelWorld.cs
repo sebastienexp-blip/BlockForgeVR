@@ -162,6 +162,8 @@ namespace BlockForge.Voxel
         /// <summary>Position des pieds au sol, au centre de la colonne qui contient p.</summary>
         public Vector3 FeetAt(Vector3 p, float refY, int headroom = 2)
         {
+            // hors de la zone en blocs (paysage lointain, station, autre endroit de la planète) : on cherche le vrai sol sous le point
+            if (PlanetView.FlatOut(p) > 0.5f || refY > Height + 8f) { if (Physics.Raycast(new Vector3(p.x, refY + 2.2f, p.z), Vector3.down, out var gh, 14f, Layers.WorldMask, QueryTriggerInteraction.Ignore) || Physics.Raycast(new Vector3(p.x, refY + 30f, p.z), Vector3.down, out gh, 120f, Layers.WorldMask, QueryTriggerInteraction.Ignore)) return gh.point + Vector3.up * 0.02f; if (PlanetView.FlatOut(p) > 0.5f) return new Vector3(p.x, refY, p.z); }
             int x = Mathf.Clamp(Mathf.FloorToInt(p.x), 1, SizeX - 2), z = Mathf.Clamp(Mathf.FloorToInt(p.z), 1, SizeZ - 2);
             return new Vector3(x + 0.5f, GroundNear(x, z, refY, headroom) + 0.02f, z + 0.5f);
         }

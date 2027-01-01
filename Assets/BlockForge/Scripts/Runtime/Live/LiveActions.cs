@@ -216,6 +216,10 @@ namespace BlockForge.Live
             if (LiveRules.Cfg.showActions) LiveFeed.Add(who, "→ " + ann, new Color(0.55f, 1f, 0.55f));
             LiveLink.Log(who.Name + " : " + ann);
 
+            // Dans l'espace il n'y a pas de sol : les créatures envoyées deviennent des vaisseaux à leur nom
+            if (EnvironmentController.Space > 0.6f && !Cosmos.Station.Inside(rig.transform.position + Vector3.up * 0.4f) && !Cosmos.StarSystem.Here.Airless && LiveRules.CatOf(r.act) == LiveCat.Creatures && r.act != LiveAct.Familier && r.act != LiveAct.RaidPirates && PlanetView.TrueY(rig.transform.position) > PlanetView.Base + 200f)
+            { Cosmos.Pirate.Raid(Mathf.Clamp(1 + n / 5, 1, 4), who.Name); return; }
+
             switch (r.act)
             {
                 case LiveAct.Zombie:
