@@ -25,7 +25,7 @@ namespace BlockForge.UI
             const int per = 7;
             int pages = Mathf.Max(1, (list.Count + per - 1) / per);
             _page = Mathf.Clamp(_page, 0, pages - 1);
-            float rowH = 0.043f, w = S - 0.03f;
+            float rowH = 0.0395f, w = S - 0.03f;
             for (int k = 0; k < per; k++)
             {
                 int i = _page * per + k; if (i >= list.Count) break;

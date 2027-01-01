@@ -100,10 +100,11 @@ namespace BlockForge.UI
 
             // Onglets
             VRUI.Quad(_root, "Colonne", new Vector2(-W / 2f + 0.105f, -0.035f), new Vector2(0.21f, H - 0.07f), VRUI.Panel, 0.5f);
+            float tabStep = Mathf.Min(0.0475f, (0.272f + H / 2f - 0.030f) / Mathf.Max(1, Tabs.Length - 1));      // tous les onglets tiennent dans la colonne
             for (int i = 0; i < Tabs.Length; i++)
             {
                 int idx = i;
-                var b = VRUI.Button(_root, Tabs[i], new Vector2(-W / 2f + 0.105f, 0.272f - i * 0.0475f), new Vector2(0.19f, 0.042f), () => ShowTab(idx), null, 0.0038f);
+                var b = VRUI.Button(_root, Tabs[i], new Vector2(-W / 2f + 0.105f, 0.272f - i * tabStep), new Vector2(0.19f, tabStep - 0.0055f), () => ShowTab(idx), null, 0.0038f);
                 _tabButtons.Add(b);
             }
 

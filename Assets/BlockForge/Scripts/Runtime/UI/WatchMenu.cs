@@ -254,7 +254,7 @@ namespace BlockForge.UI
 
         void MakeTile(Vector2 pos, Vector2 size, Entry e, bool selected, System.Action click, string corner)
         {
-            var b = VRUI.Button(_root, "", pos, size, click, e.Type == EntryType.None ? new Color(0.1f, 0.11f, 0.14f) : Darken(e.Tint), 0.0024f);
+            var b = VRUI.Button(_root, "", pos, size, click, e.Type == EntryType.None ? new Color(0.1f, 0.11f, 0.14f) : e.Type == EntryType.Item ? new Color(0.17f, 0.22f, 0.31f) : Darken(e.Tint), 0.0024f);
             if (selected)
             {
                 // Contour doré bien visible
@@ -270,8 +270,8 @@ namespace BlockForge.UI
                 else if (e.Type == EntryType.Item)
                 {
                     // Miniature 3D de l'objet lui-même
-                    var pv = ItemFactory.Preview((ItemKind)e.Index, b.transform, size.x * 0.62f, Layers.UI);
-                    pv.transform.localPosition = new Vector3(0, size.y * 0.12f, -0.03f);
+                    var pv = ItemFactory.Preview((ItemKind)e.Index, b.transform, size.x * 0.56f, Layers.UI);
+                    pv.transform.localPosition = new Vector3(0, size.y * 0.11f, -0.03f);
                     if (ItemFactory.IsReal((ItemKind)e.Index)) VRUI.Label(b.transform, "réaliste", new Vector2(size.x / 2f - 0.006f, size.y / 2f - 0.008f), 0.0018f, Gold, TextAnchor.MiddleRight, 3f);
                 }
                 else
@@ -314,7 +314,7 @@ namespace BlockForge.UI
                 VRUI.Button(_root, Settings.LookNames[i], pos, new Vector2(0.143f, 0.036f),
                     () => { Settings.PlayerLook = idx; Settings.Save(); Settings.Notify(); Rebuild(); }, i == Settings.PlayerLook ? VRUI.Accent : TabOff, 0.0026f);
             }
-            y -= 0.034f + ((Settings.LookNames.Length - 1) / 3) * 0.040f + 0.034f;
+            y -= 0.034f + ((Settings.LookNames.Length - 1) / 3) * 0.040f + 0.041f;
             var sb = Sandbox.Instance; float w3 = (S - 0.02f - Gap * 2) / 3f, hp = Mathf.Clamp01(rig.Health / VRRig.MaxHealth);
             // jauges
             void Stat(int k, string t, float f, Color c) { float x = -S / 2f + 0.01f + w3 / 2f + k * (w3 + Gap); VRUI.Quad(_root, "Fiche", new Vector2(x, y), new Vector2(w3, 0.034f), new Color(0.1f, 0.11f, 0.15f), 0.2f); VRUI.Label(_root, t, new Vector2(x, y + 0.005f), 0.0026f, VRUI.Text, TextAnchor.MiddleCenter, 2f, w3 * 0.9f); if (f >= 0f) { VRUI.Quad(_root, "Barre", new Vector2(x, y - 0.0115f), new Vector2(w3 * 0.86f, 0.005f), new Color(0.05f, 0.05f, 0.07f), 0.4f); if (f > 0.02f) VRUI.Quad(_root, "Plein", new Vector2(x - w3 * 0.43f * (1f - f), y - 0.0115f), new Vector2(w3 * 0.86f * f, 0.005f), c, 0.6f); } }
