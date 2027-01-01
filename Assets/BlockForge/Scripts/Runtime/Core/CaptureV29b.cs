@@ -203,7 +203,7 @@ XRInput.Left.SimStick = Vector2.up; for (float t = 0; t < 9f && Vector3.Dot(_rig
             for (float t = 0; t < 1.2f; t += Time.deltaTime) { _head.localPosition = _hl; _head.localRotation = Quaternion.Euler(-12f, 0, 0); yield return null; }
             yield return Shot("u0_banniere.png", null);
             UI.Toast.Clear();
-            var pages = new (int tab, int sub, string n)[] { (0, 0, "main"), (1, 0, "objets"), (4, 0, "joueur"), (5, 1, "regles"), (5, 8, "votes"), (5, 4, "pantheon"), (6, 0, "missions"), (6, 4, "succes"), (7, 0, "espace") };
+            var pages = new (int tab, int sub, string n)[] { (0, 0, "main"), (1, 0, "objets"), (3, 1, "persos"), (3, 3, "ennemis"), (3, 4, "animaux"), (4, 0, "joueur"), (5, 1, "regles"), (5, 8, "votes"), (5, 4, "pantheon"), (6, 0, "missions"), (6, 4, "succes"), (7, 0, "espace") };
             foreach (var p in pages)
             {
                 UI.WatchMenu.ShowTab(p.tab, p.sub);

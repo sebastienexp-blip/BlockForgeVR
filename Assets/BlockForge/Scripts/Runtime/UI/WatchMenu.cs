@@ -276,9 +276,8 @@ namespace BlockForge.UI
                 }
                 else
                 {
-                    // Pastille : famille + bande de couleur
-                    VRUI.Quad(b.transform, "Bande", new Vector2(0, size.y * 0.1f), new Vector2(size.x * 0.5f, size.y * 0.42f), e.Tint, 1f);
-                    VRUI.Label(b.transform, Kind(e), new Vector2(0, size.y * 0.1f), 0.003f, Color.white, TextAnchor.MiddleCenter, 3f);
+                    // Portrait dessiné d'après la fiche du personnage ou de l'animal
+                    float ps = Mathf.Min(size.x * 0.62f, size.y * 0.62f); VRUI.Quad(b.transform, "Fond", new Vector2(0, size.y * 0.115f), new Vector2(ps * 1.16f, ps * 1.08f), Color.Lerp(e.Tint, new Color(0.62f, 0.72f, 0.85f), 0.28f), 1f); Portraits.Make(b.transform, e.Type, e.Index, new Vector3(0, size.y * 0.115f, -3f * VRUI.Z), ps);
                 }
             }
             if (corner != null) VRUI.Label(b.transform, corner, new Vector2(-size.x / 2f + 0.009f, size.y / 2f - 0.01f), 0.0028f, selected ? Gold : VRUI.TextDim, TextAnchor.MiddleCenter, 3f);
