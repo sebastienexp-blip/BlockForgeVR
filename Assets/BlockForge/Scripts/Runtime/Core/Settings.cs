@@ -59,7 +59,7 @@ namespace BlockForge
 
         // ── Graphismes
         public static float RenderScale = 1f;
-        public static int Shadows = 1;             // 0 non, 1 oui
+        public static int Shadows = 2;             // 0 non, 1 oui
         public static float FogDistance = 120f;
         public static float Particles = 1f;
         public static bool DayCycle;
@@ -135,7 +135,7 @@ namespace BlockForge
             Dismember = B("dism", Dismember); Blood = B("blood", Blood); Gore = B("gore", Gore); HandStyle = I("hstyle", HandStyle); ShowBody = B("body", ShowBody); PlayerLook = Mathf.Clamp(I("plook", PlayerLook), 0, LookNames.Length - 1); GrabRadius = F("grab", GrabRadius);
             LaserRange = F("laser", LaserRange); ShowGhost = B("ghost", ShowGhost); LaserBreak = B("lbreak", LaserBreak);
             MiningPower = F("mine", MiningPower); BreakEffects = B("bfx", BreakEffects);
-            RenderScale = F("rscale", RenderScale); Shadows = I("shadows", Shadows); FogDistance = F("fog", FogDistance);
+            RenderScale = F("rscale", RenderScale); Shadows = I("shadows", Shadows); if (PlayerPrefs.GetInt("bf_mig29", 0) == 0) { PlayerPrefs.SetInt("bf_mig29", 1); if (Shadows == 1) Shadows = 2; } FogDistance = F("fog", FogDistance);
             Particles = F("parts", Particles); DayCycle = B("daycyc", DayCycle); DayMinutes = F("daymin", DayMinutes);
             TimeOfDay = F("tod", TimeOfDay); Msaa = I("msaa", Msaa); ShowFps = B("fps", ShowFps);
             ShowWrist = B("wrist", ShowWrist); ShowSign = B("sign", ShowSign);
@@ -180,7 +180,7 @@ namespace BlockForge
             Vignette = 1; HeightOffset = 0f; Seated = false; HeadRelativeMove = true; Footsteps = true;
             HandStrength = 1f; HeavyFeel = true; ThrowPower = 1.25f; Haptics = 1f; Climbing = true; WeaponDamage = 1f; Dismember = true; Blood = false; Gore = false; HandStyle = 0; ShowBody = true; GrabRadius = 0.11f;
             LaserRange = 9f; ShowGhost = true; LaserBreak = true; MiningPower = 1f; BreakEffects = true;
-            RenderScale = 1f; Shadows = 1; FogDistance = 120f; Particles = 1f; DayCycle = false; DayMinutes = 12f; TimeOfDay = 11f; Msaa = 4;
+            RenderScale = 1f; Shadows = 2; FogDistance = 120f; Particles = 1f; DayCycle = false; DayMinutes = 12f; TimeOfDay = 11f; Msaa = 4;
             ShowFps = false; ShowWrist = true; ShowSign = true;
             AmbientOcclusion = true; HdTextures = true; Cinematic = true; Collapse = true; WaterPhysics = true;
             MasterVolume = 1f; SfxVolume = 1f; AmbienceVolume = 0.5f; WorldType = 0;

@@ -43,10 +43,11 @@ Shader "BlockForge/VoxelLit"
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
-            #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #define BFC_S(uv) SAMPLE_TEXTURE2D_LOD(_BF_CloudTex, sampler_BF_CloudTex, uv, 1.5)
             #include "BF_Clouds.hlsl"
 
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
@@ -68,6 +69,7 @@ Shader "BlockForge/VoxelLit"
                 half3  normalWS   : TEXCOORD2;
                 half4  color      : TEXCOORD3;
                 half   fog        : TEXCOORD4;
+                half4  land       : TEXCOORD5;   // teinte de l'herbe à cet endroit, ombre des nuages (calculées par sommet : très léger)
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -85,6 +87,7 @@ Shader "BlockForge/VoxelLit"
                 o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
                 o.color = v.color;
                 o.fog = ComputeFogFactor(p.positionCS.z);
+                o.land = half4(BFGrass(p.positionWS.xz + p.positionWS.y * 0.7), BFCloudShadow(p.positionWS));
                 return o;
             }
 
@@ -97,7 +100,7 @@ Shader "BlockForge/VoxelLit"
                 half veg0 = saturate((albedo.g - max(albedo.r, albedo.b)) * 14.0h), veg = veg0 * _BF_Flora.a;
                 half lumV = dot(albedo.rgb, half3(0.25, 0.6, 0.15));
                 // sur Terre : vert naturel, varié à grande échelle, au lieu du vert uniforme des textures
-                float3 natural = BFGrass(i.positionWS.xz + i.positionWS.y * 0.7) * clamp(lumV * 4.1, 0.25, 1.9);
+                float3 natural = i.land.rgb * clamp(lumV * 4.1, 0.25, 1.9);
                 albedo.rgb = lerp(albedo.rgb, natural, veg0 * (1.0 - _BF_Flora.a) * 0.88);
                 albedo.rgb = lerp(albedo.rgb, _BF_Flora.rgb * (lumV * 4.2h + 0.12h), veg);
                 float3 n = normalize(i.normalWS);
@@ -126,7 +129,7 @@ Shader "BlockForge/VoxelLit"
 
                 float4 sc = TransformWorldToShadowCoord(i.positionWS);
                 Light sun = GetMainLight(sc);
-                sun.color *= BFCloudShadow(i.positionWS);
+                sun.color *= i.land.a;
                 half ndl = saturate((dot(n, sun.direction) + _Wrap) / (1.0h + _Wrap));
                 half3 direct = sun.color * (ndl * sun.shadowAttenuation * sun.distanceAttenuation);
                 // Reflet spéculaire (Blinn-Phong normalisé) : léger à sec, marqué sous la pluie

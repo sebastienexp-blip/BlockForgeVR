@@ -69,7 +69,7 @@ namespace BlockForge
             Physics.gravity = new Vector3(0, -9.81f * Settings.Gravity * Cosmos.StarSystem.Here.Gravity, 0);
             AudioListener.volume = Settings.MasterVolume;
             XRSettings.eyeTextureResolutionScale = Mathf.Clamp(Settings.RenderScale * (PerfGuard.Level >= 3 ? 0.86f : 1f), 0.5f, 2f);
-            if (_sun != null) _sun.shadows = Settings.Shadows > 0 && PerfGuard.Level < 3 ? LightShadows.Hard : LightShadows.None;
+            if (_sun != null) _sun.shadows = Settings.Shadows > 0 && PerfGuard.Level < 3 ? (Settings.Shadows > 1 && PerfGuard.Level == 0 ? LightShadows.Soft : LightShadows.Hard) : LightShadows.None;
             var urp = GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
             if (urp != null) { urp.msaaSampleCount = Settings.Msaa; urp.shadowDistance = PerfGuard.Level == 0 ? 28f : PerfGuard.Level == 1 ? 20f : 14f; }
             if (VRRig.Instance != null && !SkySystem.Active) VRRig.Instance.Cam.farClipPlane = Settings.FogDistance + 30f;

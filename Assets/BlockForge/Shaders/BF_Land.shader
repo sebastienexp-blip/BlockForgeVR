@@ -33,7 +33,7 @@ Shader "BlockForge/Land"
             CBUFFER_END
             float _BF_LandSink;       // en montant vers l'espace, le relief s'enfonce sous la surface de la planète
             struct A { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 xz : TEXCOORD0; float2 h : TEXCOORD1; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct V { float4 positionCS : SV_POSITION; float3 ws : TEXCOORD0; float3 n : TEXCOORD1; float4 d : TEXCOORD2; UNITY_VERTEX_OUTPUT_STEREO };
+            struct V { float4 positionCS : SV_POSITION; float3 ws : TEXCOORD0; float3 n : TEXCOORD1; float4 d : TEXCOORD2; float cs : TEXCOORD3; UNITY_VERTEX_OUTPUT_STEREO };
             V vert (A v)
             {
                 V o = (V)0;
@@ -45,6 +45,8 @@ Shader "BlockForge/Land"
                 o.ws = ws; o.n = TransformObjectToWorldNormal(v.normalOS);
                 o.positionCS = TransformWorldToHClip(ws);
                 o.d = float4(v.xz, v.h.x, ComputeFogFactor(o.positionCS.z));
+                float2 cuv = (ws.xz + _BF_LightDirG.xz / max(_BF_LightDirG.y, 0.25) * max(_BF_CloudH.x - ws.y, 0.0)) * _BF_Cloud.y + _BF_Cloud.zw; float th = 1.0 - _BF_Cloud.x;
+                o.cs = 1.0 - 0.55 * saturate((_BF_CloudH.x - ws.y) * 0.02) * _BF_LightDirG.w * (1.0 - _BF_SpaceG) * smoothstep(th - 0.02, th + _BF_CloudH.z + 0.10, SAMPLE_TEXTURE2D_LOD(_BF_CloudTex, sampler_BF_CloudTex, cuv, 1.0).r);
                 return o;
             }
             float4 frag (V i) : SV_Target
@@ -78,7 +80,7 @@ Shader "BlockForge/Land"
                 // lumière
                 Light sun = GetMainLight();
                 float ndl = saturate((dot(Nb, sun.direction) + 0.10) / 1.10) * saturate(dot(up, sun.direction) * 6.0 + 0.6);
-                float3 c = alb * (SampleSH(Nb) + sun.color * (ndl * BFCloudShadow(i.ws)));
+                float3 c = alb * (SampleSH(Nb) + sun.color * (ndl * i.cs));
                 c = MixFog(c, i.d.w);
                 return float4(c, 1.0);
             }

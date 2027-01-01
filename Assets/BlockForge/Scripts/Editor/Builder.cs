@@ -112,6 +112,11 @@ namespace BlockForge.EditorTools
             pipe.shadowCascadeCount = 1;
             pipe.supportsCameraDepthTexture = false;
             pipe.supportsCameraOpaqueTexture = false;
+            // ombres douces (4 échantillons, qualité « basse » : adaptée au casque)
+            var so = new SerializedObject(pipe);
+            void P(string n, int v) { var sp = so.FindProperty(n); if (sp == null) { Debug.LogWarning("[Builder] réglage URP absent : " + n); return; } if (sp.propertyType == SerializedPropertyType.Boolean) sp.boolValue = v != 0; else sp.intValue = v; }
+            P("m_SoftShadowsSupported", 1); P("m_SoftShadowQuality", 1); P("m_MainLightShadowmapResolution", 2048);
+            so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(pipe);
             return pipe;
         }
