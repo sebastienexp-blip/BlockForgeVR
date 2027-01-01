@@ -17,7 +17,7 @@ namespace BlockForge
     /// Place la caméra comme un joueur, simule les manettes, fait apparaître des ennemis et photographie
     /// plusieurs scènes du vrai rendu Unity, puis quitte.
     /// </summary>
-    public sealed class CaptureDirector : MonoBehaviour
+    public sealed partial class CaptureDirector : MonoBehaviour
     {
         string _out;
         bool _quick;
@@ -718,6 +718,7 @@ namespace BlockForge
             if (_only == "v26") { yield return V26Scenes(rig, head); yield break; }
             if (_only == "live") { yield return LiveScenes(rig, head, headLocal, pose); yield break; }
             if (_only == "v28") { yield return V28Scenes(rig, head, headLocal, pose); yield break; }
+            if (_only == "v29") { yield return V29Scenes(rig, head, headLocal, pose); yield break; }
             var w = VoxelWorld.Instance;
             var fw = rig.transform.forward; fw.y = 0f; fw.Normalize();
             var sd = Vector3.Cross(Vector3.up, fw);

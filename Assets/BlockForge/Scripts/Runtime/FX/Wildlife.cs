@@ -57,6 +57,13 @@ namespace BlockForge
 
         static bool Enabled => Settings.Wildlife;
 
+        /// <summary>Fait passer une nuée d'oiseaux à un endroit précis (captures d'écran).</summary>
+        public static void ForceFlock(Vector3 pos, Vector3 dir)
+        {
+            if (Instance == null) return;
+            Instance._flockPos = pos; Instance._flockAlt = pos.y; Instance._flockDir = dir.normalized; Instance._nextFlock = Time.time + 60f;
+        }
+
         void Update()
         {
             var rig = VRRig.Instance;
