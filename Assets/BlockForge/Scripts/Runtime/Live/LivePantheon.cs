@@ -514,7 +514,7 @@ namespace BlockForge.Live
             // toiture : deux pans de tuiles romaines, faîtage et acrotères dorés
             {
                 float hw = (Wd + 1f) / 2f, len = Mathf.Sqrt(hw * hw + 2.2f * 2.2f) + 0.35f, an = Mathf.Atan2(2.2f, hw) * Mathf.Rad2Deg; var tiles = RoofTiles(len, Dp + 1.5f);
-                foreach (float s in new[] { -1f, 1f }) { var rot = Quaternion.Euler(0, 0, -s * an); var c = new Vector3(s * hw * 0.5f, ey + 0.94f + 1.1f, 0) + rot * new Vector3(s * 0.17f, 0.07f, 0); var g = Box(R, "Toiture", c, new Vector3(len, 0.13f, Dp + 1.5f), tiles); g.transform.localRotation = rot; Box(R, "Acrotère", new Vector3(s * (hw + 0.1f), ey + 1.28f, -Dp / 2f - 0.55f), new Vector3(0.34f, 0.5f, 0.34f), Gold, false); }
+                foreach (float s in new[] { -1f, 1f }) { var rot = Quaternion.Euler(0, 0, -s * an); var mid = new Vector3(s * hw * 0.5f, ey + 0.94f + 1.1f, 0) + rot * new Vector3(s * 0.17f, 0.07f, 0); var g = Box(R, "Toiture", mid, new Vector3(len, 0.13f, Dp + 1.5f), tiles); g.transform.localRotation = rot; Box(R, "Acrotère", new Vector3(s * (hw + 0.1f), ey + 1.28f, -Dp / 2f - 0.55f), new Vector3(0.34f, 0.5f, 0.34f), Gold, false); }
                 Box(R, "Faîtage", new Vector3(0, ey + 0.94f + 2.28f, 0), new Vector3(0.34f, 0.16f, Dp + 1.6f), MarbleDark, false); Box(R, "Acrotère", new Vector3(0, ey + 0.94f + 2.62f, -Dp / 2f - 0.6f), new Vector3(0.42f, 0.66f, 0.42f), Gold, false);
             }
             Text(R, "PANTHÉON DES LÉGENDES", new Vector3(0, ey + 0.32f, -Dp / 2f - 0.22f), 0.05f, new Color(0.55f, 0.4f, 0.1f));
