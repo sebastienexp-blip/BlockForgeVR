@@ -24,7 +24,7 @@ namespace BlockForge
             // boule de feu : opaque et texturée (bien orange même en plein jour), elle refroidit du jaune au rouge puis en fumée
             _ball = MakeSystem(go.transform, "Boule de feu", Mats.Fx(false, Mats.Tex("Puff"), true, false, false, 1.5f), -0.10f, 220, true, 2.1f);
             {
-                var gr = new Gradient(); gr.SetKeys(new[] { new GradientColorKey(new Color(1f, 0.93f, 0.66f), 0f), new GradientColorKey(new Color(1f, 0.62f, 0.16f), 0.18f), new GradientColorKey(new Color(0.85f, 0.26f, 0.04f), 0.42f), new GradientColorKey(new Color(0.24f, 0.09f, 0.05f), 0.68f), new GradientColorKey(new Color(0.09f, 0.085f, 0.08f), 1f) }, new[] { new GradientAlphaKey(0.95f, 0f), new GradientAlphaKey(0.95f, 0.45f), new GradientAlphaKey(0.6f, 0.75f), new GradientAlphaKey(0f, 1f) }); var cl = _ball.colorOverLifetime; cl.color = gr; _ball.GetComponent<ParticleSystemRenderer>().sortingFudge = -4f;
+                var gr = new Gradient(); gr.SetKeys(new[] { new GradientColorKey(new Color(1f, 0.93f, 0.66f), 0f), new GradientColorKey(new Color(1f, 0.62f, 0.16f), 0.18f), new GradientColorKey(new Color(0.98f, 0.43f, 0.08f), 0.40f), new GradientColorKey(new Color(0.34f, 0.17f, 0.10f), 0.62f), new GradientColorKey(new Color(0.09f, 0.085f, 0.08f), 1f) }, new[] { new GradientAlphaKey(0.95f, 0f), new GradientAlphaKey(0.95f, 0.45f), new GradientAlphaKey(0.6f, 0.75f), new GradientAlphaKey(0f, 1f) }); var cl = _ball.colorOverLifetime; cl.color = gr; _ball.GetComponent<ParticleSystemRenderer>().sortingFudge = -4f;
             }
             foreach (var st in new[] { _spark, _star })
             {

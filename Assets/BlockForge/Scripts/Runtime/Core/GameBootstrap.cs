@@ -98,34 +98,30 @@ namespace BlockForge
             root.transform.position = pos;
             root.transform.rotation = Quaternion.Euler(0, -45f, 0);
 
-            var post = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            post.transform.SetParent(root.transform, false);
-            post.transform.localPosition = new Vector3(0, 0.6f, 0);
-            post.transform.localScale = new Vector3(0.1f, 1.2f, 0.1f);
-            post.GetComponent<Renderer>().sharedMaterial = Mats.Lit(new Color(0.45f, 0.3f, 0.16f));
-
-            var board = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            board.transform.SetParent(root.transform, false);
-            board.transform.localPosition = new Vector3(0, 1.55f, 0);
-            board.transform.localScale = new Vector3(1.5f, 1.05f, 0.06f);
-            board.GetComponent<Renderer>().sharedMaterial = Mats.Lit(new Color(0.72f, 0.56f, 0.33f));
-
-            var t = WristDisplay.MakeText(root.transform, "Aide", 0.0085f, new Color(0.15f, 0.1f, 0.05f), TextAnchor.MiddleCenter);
-            t.alignment = TextAlignment.Center;
-            t.transform.localPosition = new Vector3(0, 1.55f, -0.035f);
-            t.transform.localRotation = Quaternion.identity;
+            void Wood(string n, Vector3 p, Vector3 s, Color c, bool solid = false)
+            {
+                var g = GameObject.CreatePrimitive(PrimitiveType.Cube); g.name = n; g.transform.SetParent(root.transform, false); g.transform.localPosition = p; g.transform.localScale = s;
+                g.GetComponent<Renderer>().sharedMaterial = Mats.Lit(c, 0.25f); if (!solid) Object.Destroy(g.GetComponent<Collider>());
+            }
+            var frame = new Color(0.44f, 0.29f, 0.16f); const float cy = 1.52f, W = 1.66f, H = 1.34f;
+            Wood("Poteau", new Vector3(-0.62f, 0.95f, 0.07f), new Vector3(0.1f, 1.9f, 0.1f), frame * 0.8f, true); Wood("Poteau", new Vector3(0.62f, 0.95f, 0.07f), new Vector3(0.1f, 1.9f, 0.1f), frame * 0.8f, true);
+            Wood("Ardoise", new Vector3(0, cy, 0), new Vector3(W, H, 0.04f), new Color(0.055f, 0.075f, 0.085f), true);
+            foreach (float k in new[] { -1f, 1f }) { Wood("Cadre", new Vector3(k * W / 2f, cy, -0.01f), new Vector3(0.08f, H + 0.08f, 0.09f), frame); Wood("Cadre", new Vector3(0, cy + k * H / 2f, -0.01f), new Vector3(W + 0.08f, 0.08f, 0.09f), frame); }
+            Wood("Toit", new Vector3(0, cy + H / 2f + 0.12f, 0.0f), new Vector3(W + 0.34f, 0.06f, 0.36f), frame * 0.7f);
+            TextMesh Line(string s, float y, float size, Color c) { var m = WristDisplay.MakeText(root.transform, "Aide", size, c, TextAnchor.UpperCenter); m.alignment = TextAlignment.Center; m.transform.localPosition = new Vector3(0, y, -0.03f); m.transform.localRotation = Quaternion.identity; m.text = s; return m; }
+            Line("BLOCKFORGE VR", cy + 0.61f, 0.013f, new Color(1f, 0.82f, 0.4f));
+            Line("Double A : voler, jusqu'à l'espace et aux planètes !", cy + 0.475f, 0.0068f, new Color(0.5f, 0.9f, 1f));
+            var t = Line("", cy + 0.375f, 0.0068f, new Color(0.93f, 0.94f, 0.90f)); t.lineSpacing = 1.08f;
             t.text =
-                "BLOCKFORGE VR\n\n" +
-                "Joystick G : marcher (clic = courir)\n" +
-                "Joystick D : tourner    A : sauter\n" +
-                "Grip : attraper / grimper partout\n" +
-                "Gâchette (main vide) :\n" +
-                "  droite = poser   gauche = retirer\n" +
-                "B : case suivante   Clic joystick D : inventaire\n" +
-                "Y ou toucher la montre : menu   X : créer\n" +
-                "Gâchette en tenant : utiliser (TNT…)\n" +
-                "Frappe les blocs pour les casser !\n" +
-                "Bouton Menu (G) : menu et options";
+                "Joystick gauche : marcher (clic : courir)\n" +
+                "Joystick droit : tourner     A : sauter\n" +
+                "Poignée : attraper, grimper partout\n" +
+                "Gâchette, main vide : droite pose, gauche retire\n" +
+                "Gâchette en tenant : utiliser l'objet\n" +
+                "B : case suivante     Clic joystick droit : inventaire\n" +
+                "Montre ou Y : menu rapide     X : créer\n" +
+                "Bouton Menu : options\n" +
+                "Frappe les blocs pour les casser !";
             return root;
         }
     }

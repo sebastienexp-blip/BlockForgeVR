@@ -87,6 +87,15 @@ namespace BlockForge
             return m;
         }
 
+        static Material _clear;
+        /// <summary>Verre : invisible de face, reflets du ciel et du soleil sur les bords (il ne voile plus la vue, surtout dans l'espace).</summary>
+        public static Material Glass()
+        {
+            if (_clear != null) return _clear;
+            _clear = Own("BF_Glass"); if (_clear == null) { _clear = Transparent(new Color(0.02f, 0.03f, 0.04f, 0.08f)); _clear.SetFloat("_Cull", 0f); }
+            return _clear;
+        }
+
         static Material _voxel;
 
         public static Material Voxel(Texture2D atlas)

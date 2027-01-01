@@ -78,7 +78,7 @@ namespace BlockForge
                 _rig.TeleportTo(tt.position - tt.forward * 15f + Vector3.up * 0.3f, Quaternion.LookRotation(tt.forward));
                 yield return new WaitForSeconds(0.5f);
                 float y0 = _rig.transform.position.y;
-                for (float t = 0; t < 6f && Vector3.Dot(_rig.transform.position - tt.position, tt.forward) < -4f; t += Time.deltaTime) { _rig.Controller.Move((tt.forward * 3.5f + Vector3.down * 2f) * Time.deltaTime); _head.localPosition = _hl; yield return null; }
+XRInput.Left.SimStick = Vector2.up; for (float t = 0; t < 9f && Vector3.Dot(_rig.transform.position - tt.position, tt.forward) < -4f; t += Time.deltaTime) { _head.localPosition = _hl; _head.rotation = Quaternion.LookRotation(tt.forward); yield return null; } XRInput.Left.SimStick = Vector2.zero; yield return new WaitForSeconds(0.3f);
                 float z = Vector3.Dot(_rig.transform.position - tt.position, tt.forward);
                 Check("Entrée à pied dans le Panthéon", z > -5f && _rig.transform.position.y > y0 + 0.2f, "position " + z.ToString("0.0") + " m, hauteur " + (_rig.transform.position.y - tt.position.y).ToString("0.00"));
                 var toSpawn = w.SpawnPoint() - tt.position; toSpawn.y = 0;

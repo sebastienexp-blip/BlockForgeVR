@@ -119,7 +119,7 @@ namespace BlockForge.Cosmos
             Piece("Nez", Loft(nose, 0f, 180f, 22, false), red, Vector3.zero, Quaternion.identity, Vector3.one, true);
             // Verrière et ses arceaux
             var can = new (float, float, float, float, float)[] { (-1.25f, 1.10f, 1.20f, 0f, 0.5f), (-0.5f, 1.12f, 1.42f, 0f, 0.5f), (0.35f, 1.08f, 1.40f, 0f, 0.5f), (1.1f, 1.00f, 1.02f, 0f, 0.5f), (1.72f, 0.92f, 0.46f, 0f, 0.49f) };
-            var glass = Mats.Transparent(new Color(0.55f, 0.78f, 0.95f, 0.10f)); glass.SetFloat("_Cull", 0f);
+            var glass = Mats.Glass();
             var cg = Piece("Verrière", Loft(can, 0f, 180f, 24, false), glass, Vector3.zero, Quaternion.identity, Vector3.one); cg.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             for (int i = 0; i < 2; i++)
             {
@@ -157,8 +157,10 @@ namespace BlockForge.Cosmos
             Box("Assise", new Vector3(0f, 0.36f, 0.0f), new Vector3(0.58f, 0.14f, 0.58f), seatM); Box("Dossier", new Vector3(0f, 0.80f, -0.32f), new Vector3(0.58f, 0.95f, 0.13f), seatM, Quaternion.Euler(-10f, 0, 0)); Box("Appuie-tête", new Vector3(0f, 1.36f, -0.43f), new Vector3(0.34f, 0.22f, 0.12f), seatM, Quaternion.Euler(-10f, 0, 0)); Box("Pied de siège", new Vector3(0f, 0.12f, -0.02f), new Vector3(0.3f, 0.4f, 0.3f), dark);
             foreach (float s in new[] { -1f, 1f }) Box("Console", new Vector3(s * 0.66f, 0.52f, 0.35f), new Vector3(0.30f, 0.10f, 1.35f), inner, Quaternion.Euler(0, 0, -s * 6f));
             Box("Tableau de bord", new Vector3(0f, 0.72f, 1.28f), new Vector3(1.72f, 0.10f, 0.52f), inner, Quaternion.Euler(-6f, 0, 0));
-            var face = Box("Façade", new Vector3(0f, 0.60f, 1.04f), new Vector3(1.66f, 0.34f, 0.05f), dark, Quaternion.Euler(-26f, 0, 0));
-            var panel = new GameObject("Écrans").transform; panel.SetParent(_tilt, false); panel.localPosition = new Vector3(0f, 0.615f, 1.005f); panel.localRotation = Quaternion.Euler(-26f + 52f, 0, 0);
+            // écrans relevés sur le tableau de bord, perpendiculaires au regard du pilote
+            var tiltS = Quaternion.Euler(31f, 0, 0); var ps = new Vector3(0f, 0.925f, 1.17f);
+            Box("Façade", ps + tiltS * new Vector3(0, -0.01f, 0.035f), new Vector3(1.60f, 0.33f, 0.05f), dark, tiltS); Box("Pied", new Vector3(0f, 0.80f, 1.25f), new Vector3(1.3f, 0.14f, 0.12f), inner);
+            var panel = new GameObject("Écrans").transform; panel.SetParent(_tilt, false); panel.localPosition = ps; panel.localRotation = tiltS;
             TextMesh Screen(float x, float w, Color c, float size)
             {
                 VRUI.Quad(panel, "Cadre", new Vector2(x, 0f), new Vector2(w + 0.02f, 0.27f), new Color(0.22f, 0.24f, 0.28f), -0.6f);
@@ -196,6 +198,9 @@ namespace BlockForge.Cosmos
             }
             var m = new Mesh { name = "Flamme" }; m.SetVertices(v); m.SetUVs(0, uv); m.SetColors(c); m.SetTriangles(t, 0); m.bounds = new Bounds(Vector3.zero, Vector3.one * 8f); return m;
         }
+
+        /// <summary>Écart entre la tête du joueur et la place du pilote (contrôle automatique).</summary>
+        public static float EyeError;
 
         /// <summary>Changement de monde : le vaisseau suit seulement s'il transporte le joueur d'une planète à l'autre.</summary>
         void OnWorld() { if (_aboard && SpaceTravel.Busy) return; if (_aboard) { _aboard = false; PlayerAvatar.Hidden = false; VRRig.NoSnap = false; } Destroy(gameObject); }
@@ -303,7 +308,7 @@ namespace BlockForge.Cosmos
                 var eye = Quaternion.Euler(0, _yaw, 0) * Eye;
                 // le vaisseau suit le joueur ; la tête peut bouger librement dans le cockpit
                 var anchor = rig.transform.position + rig.transform.rotation * new Vector3(_anchor.x, _anchor.y, _anchor.z);
-                transform.position = anchor - eye;
+                transform.position = anchor - eye; EyeError = (transform.position + eye - rig.Head.position).magnitude;
                 if (Time.time < _bootUntil) _anchor = rig.Head.localPosition;
             }
             else

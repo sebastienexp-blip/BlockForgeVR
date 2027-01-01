@@ -57,7 +57,7 @@ namespace BlockForge.Cosmos
         void Make()
         {
             var tex = Panels(512, 8, 0.28f); _whiteM = Tx(new Color(0.84f, 0.86f, 0.89f), 0.55f, 0.35f, tex, new Vector2(4f, 2f)); _panelM = Tx(new Color(0.62f, 0.65f, 0.70f), 0.5f, 0.5f, tex, new Vector2(3f, 1f)); _darkM = Tx(new Color(0.20f, 0.21f, 0.25f), 0.45f, 0.5f, tex, new Vector2(5f, 5f)); _stripM = Glow(new Color(0.45f, 0.85f, 1f), 1.6f); _goldM = Glow(new Color(1f, 0.72f, 0.30f), 1.4f);
-            _glassM = Mats.Transparent(new Color(0.45f, 0.75f, 0.95f, 0.10f)); _fieldM = Mats.Transparent(new Color(0.25f, 0.65f, 1f, 0.10f)); _solarM = Tx(new Color(0.10f, 0.16f, 0.42f), 0.85f, 0.5f, tex, new Vector2(6f, 2f));
+            _glassM = Mats.Glass(); _fieldM = Mats.Transparent(new Color(0.25f, 0.65f, 1f, 0.10f)); _solarM = Tx(new Color(0.10f, 0.16f, 0.42f), 0.85f, 0.5f, tex, new Vector2(6f, 2f));
             // ── Moyeu, anneau, rayons, panneaux solaires, antennes (derrière le hangar)
             var hub = new GameObject("Structure").transform; hub.SetParent(transform, false); hub.localPosition = new Vector3(0, H / 2f, D / 2f + 27.4f);
             Prim(PrimitiveType.Cylinder, hub, new Vector3(0, 0, -6f), new Vector3(17f, 20f, 17f), _whiteM, true, Quaternion.Euler(90f, 0, 0)); Prim(PrimitiveType.Cylinder, hub, new Vector3(0, 0, 16f), new Vector3(10f, 5f, 10f), _panelM, false, Quaternion.Euler(90f, 0, 0)); Prim(PrimitiveType.Cylinder, hub, new Vector3(0, 0, -16f), new Vector3(18.5f, 1f, 18.5f), _darkM, false, Quaternion.Euler(90f, 0, 0)); Prim(PrimitiveType.Cylinder, hub, new Vector3(0, 0, 4f), new Vector3(18f, 0.4f, 18f), _stripM, false, Quaternion.Euler(90f, 0, 0));

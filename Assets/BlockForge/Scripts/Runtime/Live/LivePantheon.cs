@@ -461,6 +461,13 @@ namespace BlockForge.Live
                 float inset = i * 0.45f;      // la plus large en bas
                 Box(R, "Marche " + (i + 1), new Vector3(0, StepH * (i + 0.5f), 0), new Vector3(Wd + 1.8f - inset * 2f + 0.9f, StepH, Dp + 1.8f - inset * 2f + 0.9f), i % 2 == 0 ? Marble : MarbleDark);
             }
+            // rampes invisibles posées sur les marches : on monte sans à-coups, à la marche comme en courant (confort VR)
+            foreach (var (dir, len, half) in new[] { (0f, Wd, Dp / 2f), (180f, Wd, Dp / 2f), (90f, Dp, Wd / 2f), (270f, Dp, Wd / 2f) })
+            {
+                var ra = new GameObject("Rampe"); ra.layer = Layers.World; ra.transform.SetParent(R, false); float hi = half, lo = half + 1.35f + 0.5f;
+                var d = Quaternion.Euler(0, dir, 0) * Vector3.back; var a = d * lo + Vector3.up * -0.02f; var b = d * hi + Vector3.up * (top + 0.012f);
+                ra.transform.localPosition = (a + b) * 0.5f; ra.transform.localRotation = Quaternion.LookRotation(b - a, Vector3.up); var bc = ra.AddComponent<BoxCollider>(); bc.size = new Vector3(len + 0.9f, 0.04f, (b - a).magnitude); bc.center = new Vector3(0, -0.02f, 0);
+            }
             var floor = Box(R, "Sol", new Vector3(0, top + 0.01f, 0.2f), new Vector3(Wd - 0.6f, 0.02f, Dp - 0.6f), FloorMat);
             Box(R, "Tapis rouge", new Vector3(0, top + 0.03f, -Dp / 2f + 2.2f), new Vector3(2.2f, 0.02f, 5.5f), Carpet, false);
             for (int i = 0; i < Steps; i++) { float fz = (Dp + 2.7f) / 2f - i * 0.45f; Box(R, "Tapis, marche", new Vector3(0, StepH * (i + 1) + 0.012f, -(fz - 0.235f)), new Vector3(2.2f, 0.02f, 0.49f), Carpet, false); Box(R, "Tapis, contremarche", new Vector3(0, StepH * (i + 0.5f) + 0.01f, -(fz + 0.008f)), new Vector3(2.2f, StepH, 0.02f), Carpet, false); }
