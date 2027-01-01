@@ -10,7 +10,7 @@ namespace BlockForge.Voxel
     /// Façades : petites textures de fenêtres calculées au lancement (aucune image), répétées étage par étage.
     /// La zone de blocs (128 × 128) reste au centre : on peut y construire comme ailleurs.
     /// </summary>
-    public sealed class CityBuilder : MonoBehaviour
+    public sealed partial class CityBuilder : MonoBehaviour
     {
         public const int Map = 4;
         const float Street = 12f, Avenue = 18f, BlockW = 46f, BlockD = 30f;
@@ -61,50 +61,7 @@ namespace BlockForge.Voxel
         static Material Facade(Style s)
         {
             if (Facades.TryGetValue(s, out var m) && m != null) return m;
-            const int N = 64; // 4 × 4 travées par texture
-            var tex = new Texture2D(N, N, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 4, name = "Façade " + s };
-            var rng = new System.Random((int)s * 77 + 5);
-            Color wall, glass, frame;
-            switch (s)
-            {
-                case Style.Glass: wall = new Color(0.55f, 0.6f, 0.65f); glass = new Color(0.22f, 0.34f, 0.46f); frame = new Color(0.7f, 0.74f, 0.78f); break;
-                case Style.DarkGlass: wall = new Color(0.12f, 0.13f, 0.15f); glass = new Color(0.08f, 0.1f, 0.14f); frame = new Color(0.2f, 0.21f, 0.23f); break;
-                case Style.Brick: wall = new Color(0.52f, 0.27f, 0.2f); glass = new Color(0.12f, 0.14f, 0.17f); frame = new Color(0.86f, 0.84f, 0.78f); break;
-                case Style.Stone: wall = new Color(0.78f, 0.72f, 0.6f); glass = new Color(0.14f, 0.17f, 0.2f); frame = new Color(0.62f, 0.56f, 0.46f); break;
-                default: wall = new Color(0.62f, 0.62f, 0.6f); glass = new Color(0.16f, 0.2f, 0.25f); frame = new Color(0.5f, 0.5f, 0.5f); break;
-            }
-            var px = new Color[N * N];
-            for (int by = 0; by < 4; by++)
-                for (int bx = 0; bx < 4; bx++)
-                {
-                    // Une fenêtre sur sept est éclairée ou à stores tirés
-                    float lit = (float)rng.NextDouble();
-                    var g = lit < 0.12f ? Color.Lerp(glass, new Color(0.95f, 0.85f, 0.6f), 0.55f) : lit < 0.25f ? Color.Lerp(glass, wall, 0.5f) : glass * (0.85f + 0.3f * (float)rng.NextDouble());
-                    for (int y = 0; y < 16; y++)
-                        for (int x = 0; x < 16; x++)
-                        {
-                            Color c;
-                            bool win;
-                            switch (s)
-                            {
-                                case Style.Glass: case Style.DarkGlass: win = x > 0 && y > 1; break;           // mur-rideau : presque tout en verre
-                                case Style.Concrete: win = y > 5 && y < 13; break;                               // bandeaux horizontaux
-                                case Style.Stone: win = x > 4 && x < 12 && y > 2 && y < 14; break;                // hautes fenêtres
-                                default: win = x > 3 && x < 13 && y > 3 && y < 13; break;                         // brique
-                            }
-                            bool edge = win && (x == 0 || y == 0 || (s == Style.Brick && (x == 4 || x == 12 || y == 4 || y == 12)) || (s == Style.Stone && (x == 5 || x == 11 || y == 3 || y == 13)));
-                            if (!win) c = wall * (0.94f + 0.08f * (float)rng.NextDouble());
-                            else if (edge || (s <= Style.Glass && (x == 1 || y == 2))) c = frame;
-                            else c = g * (1f - 0.12f * y / 16f);
-                            if (s == Style.Brick && !win && (y % 3 == 0)) c *= 0.9f; // joints de briques
-                            c.a = 1f;
-                            px[(by * 16 + y) * N + bx * 16 + x] = c;
-                        }
-                }
-            tex.SetPixels(px); tex.Apply(true);
-            m = new Material(Mats.Lit(Color.white, s <= Style.Glass || s == Style.DarkGlass ? 0.75f : 0.2f, s == Style.Glass || s == Style.DarkGlass ? 0.35f : 0f)) { name = "Façade " + s };
-            if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
-            m.mainTexture = tex;
+            m = PaintFacade(s);
             Facades[s] = m;
             return m;
         }
@@ -163,9 +120,9 @@ namespace BlockForge.Voxel
             // Façades (nord, sud, est, ouest)
             void Face(Vector3 a, Vector3 b, Vector3 n, float len)
             {
-                float u1 = uOff + len / bay.x * 0.25f;
+                float u1 = uOff + len / bay.x * BayUv;
                 w.Quad(new Vector3(a.x, min.y, a.z), new Vector3(b.x, min.y, b.z), new Vector3(b.x, max.y, b.z), new Vector3(a.x, max.y, a.z), n,
-                       new Vector2(uOff, v0 * 0.25f), new Vector2(u1, v0 * 0.25f), new Vector2(u1, v1 * 0.25f), new Vector2(uOff, v1 * 0.25f));
+                       new Vector2(uOff, v0 * BayUv), new Vector2(u1, v0 * BayUv), new Vector2(u1, v1 * BayUv), new Vector2(uOff, v1 * BayUv));
             }
             Face(new Vector3(min.x, 0, max.z), new Vector3(max.x, 0, max.z), Vector3.forward, s.x);
             Face(new Vector3(max.x, 0, min.z), new Vector3(min.x, 0, min.z), Vector3.back, s.x);
@@ -195,12 +152,12 @@ namespace BlockForge.Voxel
             float R() => (float)rng.NextDouble();
             _colRoot = new GameObject("Collisions").transform; _colRoot.SetParent(transform, false);
 
-            var asphalt = Mats.Lit(new Color(0.16f, 0.16f, 0.17f), 0.25f);
-            var sidewalk = Mats.Lit(new Color(0.62f, 0.61f, 0.58f), 0.15f);
+            var asphalt = Asphalt();
+            var sidewalk = Walk();
             var curb = Mats.Lit(new Color(0.5f, 0.5f, 0.48f), 0.1f);
-            var roofM = Mats.Lit(new Color(0.34f, 0.34f, 0.35f), 0.1f);
-            var roofTar = Mats.Lit(new Color(0.22f, 0.22f, 0.23f), 0.1f);
-            var grass = Mats.Lit(new Color(0.25f, 0.45f, 0.18f), 0.1f);
+            var roofM = RoofGravel(false);
+            var roofTar = RoofGravel(true);
+            var grass = Lawn();
             var water = Mats.Lit(new Color(0.18f, 0.3f, 0.38f), 0.9f);
             var yellow = Mats.Lit(new Color(0.95f, 0.75f, 0.1f), 0.2f);
             var white = Mats.Lit(new Color(0.9f, 0.9f, 0.88f), 0.2f);
@@ -242,7 +199,7 @@ namespace BlockForge.Voxel
                     if (bx == spawnBx && bz == spawnBz)
                     {
                         _spawn = new Vector3((b0.x + b1.x) * 0.5f, y + 0.2f, b0.z + 4f); _has = true;
-                        Flat(Mats.Lit(new Color(0.55f, 0.52f, 0.5f), 0.2f), b0 + new Vector3(2f, 0.16f, 2f), b1 + new Vector3(-2f, 0.2f, -2f), 0.3f, true);
+                        Flat(Plaza(), b0 + new Vector3(2f, 0.16f, 2f), b1 + new Vector3(-2f, 0.2f, -2f), 0.3f, true);
                         // Écran géant façon Times Square, au fond de la place
                         Box(new Vector3(b0.x + 6f, y, b1.z - 6f), new Vector3(b1.x - 6f, y + 60f, b1.z - 2f), Facade(Style.DarkGlass), Bay[4], roofTar);
                         Billboard(new Vector3((b0.x + b1.x) * 0.5f, y + 22f, b1.z - 6.15f), Vector3.back, BlockW - 18f, 16f, 0, null);
@@ -319,6 +276,7 @@ namespace BlockForge.Voxel
                         Box(lp + new Vector3(-0.1f, 0, -0.1f), lp + new Vector3(0.1f, 7.5f, 0.1f), metal, new Vector2(1, 1), metal, true);
                         float dir = side < 1f ? 1f : -1f;
                         Box(lp + new Vector3(dir < 0 ? -1.6f : 0f, 7.3f, -0.12f), lp + new Vector3(dir < 0 ? 0f : 1.6f, 7.5f, 0.12f), metal, new Vector2(1, 1), metal, false);
+                        _lamps.Add(lp + new Vector3(dir * 1.3f, 7.15f, 0f));
                         Flat(Mats.Unlit(new Color(1f, 0.92f, 0.7f)), lp + new Vector3(dir * 1.3f - 0.25f, 7.2f, -0.15f), lp + new Vector3(dir * 1.3f + 0.25f, 7.3f, 0.15f), 1f);
                     }
                     // Taxis garés le long des avenues
@@ -332,6 +290,19 @@ namespace BlockForge.Voxel
                             Box(tp + new Vector3(wx - 0.06f, 0f, wz - 0.35f), tp + new Vector3(wx + 0.06f, 0.65f, wz + 0.35f), tint, new Vector2(1, 1), tint, false);
                     }
                 }
+
+            // Passages piétons et lignes d'arrêt à chaque carrefour
+            {
+                var wa = Acc(white); void Stripe(float xa, float za, float xb, float zb) => wa.Quad(new Vector3(xa, y + 0.014f, za), new Vector3(xa, y + 0.014f, zb), new Vector3(xb, y + 0.014f, zb), new Vector3(xb, y + 0.014f, za), Vector3.up, Vector2.zero, Vector2.up, Vector2.one, Vector2.right);
+                for (int ax = 0; ax <= AvenuesX; ax++) for (int sz = 0; sz <= StreetsZ; sz++)
+                {
+                    float xa = o.x + ax * (BlockW + Avenue), za = o.z + sz * (BlockD + Street);
+                    for (float q = 0.9f; q < Avenue - 1f; q += 1.3f) { Stripe(xa + q, za - 3.4f, xa + q + 0.62f, za - 0.5f); Stripe(xa + q, za + Street + 0.5f, xa + q + 0.62f, za + Street + 3.4f); }
+                    for (float q = 0.9f; q < Street - 1f; q += 1.3f) { Stripe(xa - 3.4f, za + q, xa - 0.5f, za + q + 0.62f); Stripe(xa + Avenue + 0.5f, za + q, xa + Avenue + 3.4f, za + q + 0.62f); }
+                    Stripe(xa + Avenue * 0.5f + 0.3f, za - 4.5f, xa + Avenue - 0.5f, za - 4.1f); Stripe(xa + 0.5f, za + Street + 4.1f, xa + Avenue * 0.5f - 0.3f, za + Street + 4.5f);
+                }
+            }
+            BuildShops(); BuildLamps(); BuildTraffic(o, cityD, rng);
 
             // Îlots : un maillage par îlot (reconstruit quand un de ses bâtiments est abîmé)
             foreach (var kv in _blocks) RebuildBlock(kv.Key);
@@ -373,6 +344,7 @@ namespace BlockForge.Voxel
             var roofM = st == Style.Brick ? tar : roof;
             float baseY = min.y;
             if (_bld != null) { _bld.Wall = mat; _bld.Bay = bay; _bld.UOff = uOff; _bld.RoofM = roofM; }
+            if (_bld != null && h > 11f) AddShop(_bld, min, max, rng.Next(8));
             _tierMode = true;
             // Socle (rez-de-chaussée vitré un peu plus sombre), puis gradins Art déco pour les plus hautes tours
             bool tiers = h > 70f && st != Style.Glass && R() < 0.75f;
@@ -495,6 +467,7 @@ namespace BlockForge.Voxel
         {
             if (_inst == null || radius <= 0.05f) return;
             _inst.DoDamage(p, radius);
+            if (radius > 1.2f) foreach (var c in _inst._cars) if (c != null && (c.transform.position + Vector3.up * 0.7f - p).sqrMagnitude < (radius + 2.2f) * (radius + 2.2f)) c.Boom();
         }
 
         void DoDamage(Vector3 p, float r)
@@ -535,7 +508,7 @@ namespace BlockForge.Voxel
                         }
                 if (killed > 0)
                 {
-                    b.Dirty = true;
+                    b.Dirty = true; if (p.y - rr < GroundY + ShopH + 1f) BreakShop(b, p.y - rr);
                     FX.Dust(p, new Color(0.6f, 0.58f, 0.55f), Mathf.Min(60, 10 + killed * 4));
                     if (killed > 3) Sfx.Play(Sfx.Has("blocks/break_stone") ? "blocks/break_stone" : "combat/explosion_far", p, 1f, 0.6f);
                 }
@@ -573,6 +546,7 @@ namespace BlockForge.Voxel
         void LateUpdate()
         {
             _debrisThisFrame = 0;
+            if (_shopDirty != 0) BuildShops();
             foreach (var bi in _dirtyBlocks) RebuildBlock(bi);
             _dirtyBlocks.Clear();
             foreach (var b in _blds) if (b.Dirty && !b.Gone) { b.Dirty = false; Settle(b); RebuildBody(b); }
@@ -669,7 +643,7 @@ namespace BlockForge.Voxel
                             bool outside = x + sx < 0 || x + sx >= b.Nx || !WasInside(b, x + sx, y, z);
                             float px = sx > 0 ? p1.x : p0.x;
                             var m = outside ? b.Wall : _concrete;
-                            float u0 = b.UOff + p0.z / bay.x * 0.25f, u1 = b.UOff + p1.z / bay.x * 0.25f, v0 = p0.y / bay.y * 0.25f, v1 = p1.y / bay.y * 0.25f;
+                            float u0 = b.UOff + p0.z / bay.x * BayUv, u1 = b.UOff + p1.z / bay.x * BayUv, v0 = p0.y / bay.y * BayUv, v1 = p1.y / bay.y * BayUv;
                             A(m).Quad(new Vector3(px, p0.y, p0.z), new Vector3(px, p0.y, p1.z), new Vector3(px, p1.y, p1.z), new Vector3(px, p1.y, p0.z), new Vector3(sx, 0, 0),
                                       new Vector2(u0, v0), new Vector2(u1, v0), new Vector2(u1, v1), new Vector2(u0, v1));
                         }
@@ -680,7 +654,7 @@ namespace BlockForge.Voxel
                             bool outside = z + sz < 0 || z + sz >= b.Nz || !WasInside(b, x, y, z + sz);
                             float pz = sz > 0 ? p1.z : p0.z;
                             var m = outside ? b.Wall : _concrete;
-                            float u0 = b.UOff + p0.x / bay.x * 0.25f, u1 = b.UOff + p1.x / bay.x * 0.25f, v0 = p0.y / bay.y * 0.25f, v1 = p1.y / bay.y * 0.25f;
+                            float u0 = b.UOff + p0.x / bay.x * BayUv, u1 = b.UOff + p1.x / bay.x * BayUv, v0 = p0.y / bay.y * BayUv, v1 = p1.y / bay.y * BayUv;
                             A(m).Quad(new Vector3(p0.x, p0.y, pz), new Vector3(p1.x, p0.y, pz), new Vector3(p1.x, p1.y, pz), new Vector3(p0.x, p1.y, pz), new Vector3(0, 0, sz),
                                       new Vector2(u0, v0), new Vector2(u1, v0), new Vector2(u1, v1), new Vector2(u0, v1));
                         }
@@ -830,8 +804,8 @@ namespace BlockForge.Voxel
         void Update()
         {
             var rig = Player.VRRig.Instance;
-            if (rig == null || _boards.Count == 0) return;
-            var eye = rig.Head.position;
+            if (rig == null) return;
+            var eye = rig.Head.position; if (_poolM != null) NightUpdate(eye); if (_boards.Count == 0) return;
             int n = Mathf.Min(_boards.Count, 12);
             for (int k = 0; k < n; k++)
             {
