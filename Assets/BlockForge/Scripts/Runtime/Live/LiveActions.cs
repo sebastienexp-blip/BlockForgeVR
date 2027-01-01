@@ -237,8 +237,9 @@ namespace BlockForge.Live
                     for (int i = 0; i < Mathf.Min(n, 4); i++)
                     {
                         var p = Around(8f, 12f);
-                        var b = RagdollEnemy.Spawn(EnemyKind.Golem, p, YawToPlayer(p));
-                        if (b != null) { b.SetHealth(b.Health * 2.5f * pw); Track(b.gameObject, who, r.tag, new Color(1f, 0.3f, 0.25f), "BOSS "); }
+                        // colosse aux runes de couleur : frappe au sol, salves à renvoyer d'un coup de main, serviteurs
+                        var gd = Cosmos.Guardian.Wake(p, Quaternion.Euler(0f, YawToPlayer(p), 0f) * Vector3.forward, Color.HSVToRGB(Random.value, 0.65f, 1f), p, 800f * pw, true); var b = gd.Body;
+                        if (b != null) { Track(b.gameObject, who, r.tag, new Color(1f, 0.3f, 0.25f), "BOSS "); }
                         Explosion.Detonate(p + Vector3.up * 0.2f, 0.01f, 0.05f);
                         WeatherSystem.Flash(p);
                     }

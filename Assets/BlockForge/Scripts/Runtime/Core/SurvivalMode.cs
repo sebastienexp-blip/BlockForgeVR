@@ -65,7 +65,7 @@ namespace BlockForge
             _wave++;
             _toSpawn = 3 + _wave * 2;
             _nextSpawn = Time.time + 0.5f;
-            Banner("VAGUE " + _wave, _wave % 5 == 0 ? "Un GOLEM arrive !" : _toSpawn + " ennemis");
+            Banner("VAGUE " + _wave, _wave % 5 == 0 ? "Un GARDIEN DE PIERRE arrive !" : _toSpawn + " ennemis");
             Sfx.Play2D("ambience/thunder", 0.5f, 1.2f);
             Achievements.Set("survie", _wave);
         }
@@ -99,10 +99,10 @@ namespace BlockForge
                 else if (_wave >= 4 && r < 0.4f) k = "Squelette";
                 if (_toSpawn == 0 && _wave % 5 == 0) k = "Golem";
                 var p = SpawnPoint(rig);
-                var e = Live.LiveActions.SpawnEnemy(k, p);
+                var look = rig.transform.position - p; look.y = 0f;
+                var e = k == "Golem" ? Cosmos.Guardian.Wake(p, look.sqrMagnitude > 0.1f ? look : Vector3.forward, Color.HSVToRGB(Random.value, 0.65f, 1f), p, 380f + _wave * 45f).Body : Live.LiveActions.SpawnEnemy(k, p);
                 if (e != null)
                 {
-                    if (k == "Golem") e.SetHealth(e.Health * (1.5f + _wave * 0.15f));
                     _alive.Add(e);
                     FX.Poof(p + Vector3.up, new Color(0.35f, 0.3f, 0.3f), 14);
                 }
@@ -111,8 +111,8 @@ namespace BlockForge
             {
                 // vague terminée
                 _score += 50 * _wave;
-                Banner("VAGUE " + _wave + " TERMINÉE", "+" + (50 * _wave) + " points  ·  des récompenses tombent devant toi !");
-                Sfx.Cheer();
+                Banner("VAGUE " + _wave + " TERMINÉE", "+" + (50 * _wave) + " points, +" + (8 + 4 * _wave) + " ◆  ·  des récompenses tombent devant toi !");
+                Sfx.Cheer(); Credits.Add(8 + 4 * _wave);
                 DropReward(rig);
                 rig.HealBy(35f);
                 _breakUntil = Time.time + 9f;

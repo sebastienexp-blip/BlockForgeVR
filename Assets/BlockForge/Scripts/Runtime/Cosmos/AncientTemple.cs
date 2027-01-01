@@ -87,7 +87,7 @@ namespace BlockForge.Cosmos
             if (_st == St.Sleep && hall && !SpaceTravel.Busy) { _st = St.Fight; _far = 0f; _boss = Guardian.Wake(_hall + _s.Rot * new Vector3(0, 0, 3.2f), _s.Rot * Vector3.back, _col, _hall); }
             if (_st == St.Fight)
             {
-                if (_boss == null || _boss.Dead) { if (_boss != null || _far < 1f) { if (_boss != null) Win(); else _st = St.Sleep; } }
+                if (_boss == null || _boss.Dead) Win();
                 else { _far = hall ? 0f : _far + dt; if (_far > 9f) { _boss.Sleep(); _boss = null; _st = St.Sleep; } }
             }
             // coffre
@@ -124,11 +124,11 @@ namespace BlockForge.Cosmos
         RagdollEnemy _e; float _max, _next, _slam = -1f, _volley, _nextBolt; int _bolts, _phase; Transform _ring, _bar, _fill; Material _ringM, _runeM; TextMesh _name; Color _c; Vector3 _home; bool _done; Renderer _core; static Mesh _ringMesh;
         public bool Dead => _done; public float Health01 => _e != null && _e.Alive ? Mathf.Clamp01(_e.Health / _max) : 0f; public RagdollEnemy Body => _e;
 
-        public static Guardian Wake(Vector3 feet, Vector3 face, Color c, Vector3 home)
+        public static Guardian Wake(Vector3 feet, Vector3 face, Color c, Vector3 home, float health = 950f, bool live = false)
         {
-            var e = RagdollEnemy.SpawnGuardian(feet, Quaternion.LookRotation(face).eulerAngles.y); var g = new GameObject("Gardien ancien").AddComponent<Guardian>(); g._e = e; g._c = c; g._home = home; e.SetHealth(950f * Settings.EnemyHealthMult); g._max = e.Health; g._next = Time.time + 3.2f; g.Dress(); g.Bar();
+            var e = RagdollEnemy.SpawnGuardian(feet, Quaternion.LookRotation(face).eulerAngles.y); var g = new GameObject("Gardien ancien").AddComponent<Guardian>(); g._e = e; g._c = c; g._home = home; e.SetHealth(health * Settings.EnemyHealthMult); g._max = e.Health; g._next = Time.time + 3.2f; g.Dress(); if (!live) g.Bar();
             WeatherSystem.Flash(feet + Vector3.up * 60f); FX.Dust(feet, new Color(0.55f, 0.52f, 0.5f), 60); Sfx.Play("creatures/golem", feet + Vector3.up * 2f, 1f, 0.55f); Sfx.Play("power/earthquake", feet, 1f, 0.8f); XRInput.Left.Haptic(0.8f, 0.5f); XRInput.Right.Haptic(0.8f, 0.5f);
-            Toast.Show("LE GARDIEN S'ÉVEILLE", "Gardien ancien", "Cercle au sol : saute ou recule   ·   Tirs : renvoie-les d'un coup de main ou d'arme", new Color(1f, 0.45f, 0.35f), 6f, "⚔", "power/summon"); return g;
+            if (!live) Toast.Show("LE GARDIEN S'ÉVEILLE", "Gardien ancien", "Cercle au sol : saute ou recule   ·   Tirs : renvoie-les d'un coup de main ou d'arme", new Color(1f, 0.45f, 0.35f), 6f, "⚔", "power/summon"); return g;
         }
 
         void Dress()
@@ -163,20 +163,23 @@ namespace BlockForge.Cosmos
         /// <summary>Le joueur est parti : le gardien se rendort (il sera intact à son retour).</summary>
         public void Sleep() { if (_e != null) { FX.Poof(_e.Center, new Color(0.6f, 0.58f, 0.6f), 30); Destroy(_e.gameObject); } Destroy(gameObject); }
 
+        Vector3 Floor(Vector3 p) { if (Physics.Raycast(p + Vector3.up * 0.5f, Vector3.down, out var h, 12f, Layers.WorldMask, QueryTriggerInteraction.Ignore)) p.y = h.point.y; else p.y = _home.y; return p; }
+
         const float SlamR = 6.4f;
         void Update()
         {
             var rig = VRRig.Instance; if (rig == null) return; float t = Time.time;
-            if (_e == null || !_e.Alive)
+            if (_e == null && !_done) { Destroy(gameObject); return; }      // supprimé depuis un menu : aucune explosion
+            if (_done || !_e.Alive)
             {
                 if (!_done) { _done = true; var p = _e != null ? _e.Center : _home; for (int i = 0; i < 3; i++) FX.Explosion(p + Random.insideUnitSphere * 0.8f, 1.4f); FX.Dust(p, new Color(0.5f, 0.5f, 0.55f), 80); FX.Glow(p, _c, 9f, 0.7f); Sfx.Play("combat/explosion_far", p, 1f, 0.8f); Sfx.Play("creatures/golem", p, 1f, 0.45f); XRInput.Left.Haptic(1f, 0.5f); XRInput.Right.Haptic(1f, 0.5f); if (_bar != null) _bar.gameObject.SetActive(false); if (_ring != null) Destroy(_ring.gameObject); _runeM.SetColor("_BaseColor", Color.black); Destroy(gameObject, 4f); }
                 return;
             }
             float h = Health01; var head = _e.HeadPosition; var to = rig.Head.position - head; to.y = 0f; float dist = to.magnitude;
-            _bar.position = head + Vector3.up * 1.15f; _bar.rotation = Quaternion.LookRotation(_bar.position - rig.Head.position); _bar.localScale = Vector3.one * Mathf.Clamp(dist / 7f, 0.7f, 2.2f); var sc = _fill.localScale; sc.x = Mathf.Max(0.001f, 1.46f * h); _fill.localScale = sc; var lp = _fill.localPosition; lp.x = -0.73f + sc.x * 0.5f; _fill.localPosition = lp;
+            if (_bar != null) { _bar.position = head + Vector3.up * 1.15f; _bar.rotation = Quaternion.LookRotation(_bar.position - rig.Head.position); _bar.localScale = Vector3.one * Mathf.Clamp(dist / 7f, 0.7f, 2.2f); var sc = _fill.localScale; sc.x = Mathf.Max(0.001f, 1.46f * h); _fill.localScale = sc; var lp = _fill.localPosition; lp.x = -0.73f + sc.x * 0.5f; _fill.localPosition = lp; }
             float pulse = (_slam >= 0f || _bolts > 0 ? 1.5f : 0.8f) + 0.3f * Mathf.Sin(t * (4f + (1f - h) * 8f)); _runeM.SetColor("_BaseColor", Color.Lerp(_c, new Color(1f, 0.25f, 0.15f), (1f - h) * 0.8f) * pulse);
             // serviteurs
-            if (_phase < 2 && h < (_phase == 0 ? 0.66f : 0.33f)) { _phase++; for (int i = 0; i < 1 + _phase; i++) { var q = _home + Quaternion.Euler(0, Random.value * 360f, 0) * Vector3.forward * 4f; var z = RagdollEnemy.Spawn(EnemyKind.Zombie, q, Random.value * 360f); if (z != null) z.SetHealth(45f); FX.Poof(q + Vector3.up, _c, 24); FX.Glow(q + Vector3.up, _c, 3f, 0.4f); } Sfx.Play("power/summon", _home, 1f, 0.7f); _next = Mathf.Max(_next, t + 1.5f); }
+            if (_phase < 2 && h < (_phase == 0 ? 0.66f : 0.33f)) { _phase++; for (int i = 0; i < 1 + _phase; i++) { var q = Floor((_bar == null ? _e.Center : _home + Vector3.up) + Quaternion.Euler(0, Random.value * 360f, 0) * Vector3.forward * 4f); var z = RagdollEnemy.Spawn(EnemyKind.Zombie, q, Random.value * 360f); if (z != null) z.SetHealth(45f); FX.Poof(q + Vector3.up, _c, 24); FX.Glow(q + Vector3.up, _c, 3f, 0.4f); } Sfx.Play("power/summon", _home, 1f, 0.7f); _next = Mathf.Max(_next, t + 1.5f); }
             // frappe au sol
             if (_slam >= 0f)
             {
@@ -198,7 +201,7 @@ namespace BlockForge.Cosmos
             if (t < _next || _e.Thrown) return; _next = t + Mathf.Lerp(2.6f, 4.6f, h) + Random.value;
             if (dist < SlamR + 0.8f && Random.value < 0.65f)
             {
-                _slam = 0f; var g = new GameObject("Cercle d'impact"); g.transform.position = new Vector3(_e.Center.x, _home.y + 0.04f, _e.Center.z); g.AddComponent<MeshFilter>().sharedMesh = RingMesh(); var r = g.AddComponent<MeshRenderer>(); r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; _ringM = Mats.Fx(true, null, false, false, false, 1.4f); r.sharedMaterial = _ringM; _ring = g.transform; Sfx.Play("power/charge", g.transform.position, 1f, 0.7f);
+                _slam = 0f; var g = new GameObject("Cercle d'impact"); g.transform.position = Floor(_e.Center) + Vector3.up * 0.05f; g.AddComponent<MeshFilter>().sharedMesh = RingMesh(); var r = g.AddComponent<MeshRenderer>(); r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; _ringM = Mats.Fx(true, null, false, false, false, 1.4f); r.sharedMaterial = _ringM; _ring = g.transform; Sfx.Play("power/charge", g.transform.position, 1f, 0.7f);
             }
             else { _bolts = h < 0.5f ? 5 : 3; _nextBolt = t + 0.5f; Sfx.Play("power/charge", head, 0.8f, 1.2f); FX.Glow(head, _c, 2.5f, 0.5f); }
         }
