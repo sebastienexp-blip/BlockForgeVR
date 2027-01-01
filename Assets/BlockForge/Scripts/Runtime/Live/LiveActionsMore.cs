@@ -459,6 +459,7 @@ namespace BlockForge.Live
             for (int s = 0; s <= 4; s++)
                 for (int x = -4 + s; x <= 4 - s; x++) for (int z = -4 + s; z <= 4 - s; z++)
                     if (Mathf.Abs(x) == 4 - s || Mathf.Abs(z) == 4 - s || s == 4) SetIf(w, new Vector3Int(o.x + x, o.y + 4 + s, o.z + z), Block.Brick);
+            SetIf(w, new Vector3Int(o.x, o.y + 6, o.z), Blocks.Find("Lampe"));
             FX.Poof(new Vector3(o.x, o.y + 2f, o.z), Color.white, 30);
         }
 

@@ -36,12 +36,12 @@ namespace BlockForge.Voxel
         public static byte Tint(Block b) { Tables(); return _tint[(int)b]; }
 
         /// <summary>Le monde a changé d'un coup (génération, voyage) : les sources seront recensées au prochain calcul.</summary>
-        public static void Reset() => _dirty = true;
+        public static void Reset() { _dirty = true; Version++; }
 
         /// <summary>Un bloc a changé. Renvoie le rayon (en blocs) où l'éclairage est à refaire, 0 si aucun.</summary>
         public static int Changed(int index, byte old, byte now)
         {
-            Tables(); int a = _emit[old], b = _emit[now]; if (a == 0 && b == 0) return 0; if (!_dirty) { if (b > 0) _src.Add(index); else _src.Remove(index); } return Mathf.Max(a, b);
+            Tables(); int a = _emit[old], b = _emit[now]; if (a == 0 && b == 0) return 0; Version++; if (!_dirty) { if (b > 0) _src.Add(index); else _src.Remove(index); } return Mathf.Max(a, b);
         }
 
         public static void Begin(byte[] bl, int x0, int z0)
@@ -117,15 +117,24 @@ namespace BlockForge.Voxel
         {
             sky = 1f; light = Vector3.zero; var bl = w.Raw; int x = Mathf.FloorToInt(p.x), y = Mathf.FloorToInt(p.y), z = Mathf.FloorToInt(p.z); if (bl == null || !VoxelWorld.InBounds(x, y, z)) return; Tables(); const int SX = VoxelWorld.SizeX, SZ = VoxelWorld.SizeZ; sky = 0f;
             foreach (var s in Spots) { int cx = Mathf.Clamp(x + s.x, 0, SX - 1), cz = Mathf.Clamp(z + s.z, 0, SZ - 1); float o = 1f; for (int yy = y, i = (y * SZ + cz) * SX + cx; yy < H; yy++, i += SX * SZ) { byte b = bl[i]; if (b == 0) continue; if (_leaf[b]) o = 0.7f; else if (_solid[b]) { o = 0f; break; } } sky += o * s.w; }
-            sky = Mathf.SmoothStep(0f, 1f, sky * 1.15f); if (_dirty) return;
+            sky = Mathf.SmoothStep(0f, 1f, sky * 1.15f); light = LightAt(w, p) * 0.5f; float m = Mathf.Max(light.x, Mathf.Max(light.y, light.z)); if (m > 0.7f) light *= 0.7f / m;
+        }
+
+        /// <summary>Change à chaque fois qu'une source de lumière apparaît ou disparaît.</summary>
+        public static int Version { get; private set; }
+
+        /// <summary>Lumière reçue des blocs lumineux proches et visibles depuis un point (linéaire, 1 tout contre une lampe).</summary>
+        public static Vector3 LightAt(VoxelWorld w, Vector3 p)
+        {
+            var light = Vector3.zero; var bl = w.Raw; if (_dirty || bl == null || _src.Count == 0) return light; const int SX = VoxelWorld.SizeX, SZ = VoxelWorld.SizeZ; int x = Mathf.FloorToInt(p.x), y = Mathf.FloorToInt(p.y), z = Mathf.FloorToInt(p.z);
             foreach (int s in _src)
             {
                 int dx = s % SX - x, dz = s / SX % SZ - z, dy = s / (SX * SZ) - y, e = _emit[bl[s]]; float k = e - (Mathf.Abs(dx) + Mathf.Abs(dy) + Mathf.Abs(dz)); if (k <= 1f) continue;
                 // un mur entre la lampe et le joueur : rien
                 var d = new Vector3(s % SX + 0.5f, s / (SX * SZ) + 0.5f, s / SX % SZ + 0.5f) - p; int n = Mathf.CeilToInt(d.magnitude * 1.6f); bool free = true; for (int i = 1; i < n && free; i++) { var q = p + d * (i / (float)n); int qx = Mathf.FloorToInt(q.x), qy = Mathf.FloorToInt(q.y), qz = Mathf.FloorToInt(q.z); if (!VoxelWorld.InBounds(qx, qy, qz)) continue; int c = (qy * SZ + qz) * SX + qx; if (c != s && _solid[bl[c]]) free = false; }
-                if (!free) continue; k /= 10f; light += Hue(_tint[bl[s]] / 255f) * (k * k * 0.5f);
+                if (!free) continue; k /= 10f; light += Hue(_tint[bl[s]] / 255f) * (k * k);
             }
-            float m = Mathf.Max(light.x, Mathf.Max(light.y, light.z)); if (m > 0.7f) light *= 0.7f / m;
+            return light;
         }
     }
 }

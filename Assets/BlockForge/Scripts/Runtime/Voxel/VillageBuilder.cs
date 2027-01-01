@@ -84,7 +84,7 @@ namespace BlockForge.Voxel
                     w.SetRaw(c.x + x, y0 - 1, c.z + z, cobble);
                     bool corner = (x == 5 || x == 9) && (z == 5 || z == 9);
                     if (corner) for (int y = 0; y < 3; y++) w.SetRaw(c.x + x, y0 + y, c.z + z, log);
-                    w.SetRaw(c.x + x, y0 + 3, c.z + z, brick);
+                    w.SetRaw(c.x + x, y0 + 3, c.z + z, x == 7 && z == 7 ? lamp : brick);
                 }
             w.SetRaw(c.x + 8, y0, c.z + 8, furnace); w.SetRaw(c.x + 8, y0 + 1, c.z + 8, furnace);
             w.SetRaw(c.x + 7, y0, c.z + 8, Blocks.Find("Bloc de fer")); w.SetRaw(c.x + 6, y0, c.z + 8, table);
@@ -132,6 +132,7 @@ namespace BlockForge.Voxel
             w.SetRaw(x0 + 1, y0, z0 + 1, furniture);
             w.SetRaw(x0 + 3, y0, z0 + 1, shelf);
             w.SetRaw(x0 + 3, y0, z0 + 3, Blocks.Find("Laine rouge"));
+            w.SetRaw(x0 + 2, y0 + H + 1, z0 + 2, Blocks.Find("Lampe"));   // suspendue sous le toit : intérieur chaleureux, fenêtres éclairées la nuit
             // Toit en pyramide
             for (int l = 0; l < 3; l++)
                 for (int x = -1 + l; x <= S - l; x++)

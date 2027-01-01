@@ -589,7 +589,7 @@ namespace BlockForge.Voxel
                         bool edge = Mathf.Abs(x - tx) == 2 || Mathf.Abs(z - tz) == 2;
                         bool window = y % 5 == 3 && (x == tx || z == tz);
                         if (edge) Put(x, y, z, window ? glass : wall);
-                        else if (y % 5 == 0) Put(x, y, z, Block.Planks);
+                        else if (y % 5 == 0) Put(x, y, z, x == tx && z == tz ? lamp : Block.Planks);      // une lampe par étage : les fenêtres s'allument la nuit
                     }
                 for (int x = tx - 3; x <= tx + 3; x++) for (int z = tz - 3; z <= tz + 3; z++)
                     if ((Mathf.Abs(x - tx) == 3 || Mathf.Abs(z - tz) == 3) && (x + z) % 2 == 0) Put(x, G + th + 1, z, wall);

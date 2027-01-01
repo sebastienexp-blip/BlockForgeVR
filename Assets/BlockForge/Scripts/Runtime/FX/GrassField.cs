@@ -55,7 +55,7 @@ namespace BlockForge
         /// <summary>Renvoie vrai si le maillage a été refait.</summary>
         bool Make(VoxelWorld w, Patch p, float refY)
         {
-            int ox = p.X * P, oz = p.Z * P, hash = 17; bool any = false;
+            int ox = p.X * P, oz = p.Z * P, hash = 17 + BlockLight.Version * 7919; bool any = false;
             for (int i = 0; i < P; i++) for (int j = 0; j < P; j++)
             {
                 int x = ox + i, z = oz + j, y = -1; if (VoxelWorld.InBounds(x, 1, z)) { int from = Mathf.Min(VoxelWorld.Height - 2, Mathf.FloorToInt(refY) + 10), to = Mathf.Max(0, from - 34); for (int q = from; q >= to; q--) { var b = w.Get(x, q, z); if (b == Block.Air) continue; if (b == Block.Grass && w.Get(x, q + 1, z) == Block.Air) { y = q + 1; break; } if (!Blocks.IsLeaves(b)) break; } }
@@ -70,12 +70,13 @@ namespace BlockForge
 
         static void Cell(int x, int z, int y)
         {
+            var lw = VoxelWorld.Instance; var li = lw != null ? BlockLight.LightAt(lw, new Vector3(x + 0.5f, y + 0.3f, z + 0.5f)) : Vector3.zero; var lit = new Color(li.x, li.y, li.z, 0f);   // lueur des lampes voisines (couleur des brins : alpha 0)
             uint h = (uint)(x * 73856093 ^ z * 19349663); float R() { h ^= h << 13; h ^= h >> 17; h ^= h << 5; return (h & 0xFFFFFF) / 16777216f; } R(); R();
             float dens = Mathf.PerlinNoise(x * 0.13f + 31f, z * 0.13f + 7f); int n = 14 + Mathf.RoundToInt(dens * 15f); float tall = 0.12f + dens * 0.15f;
             for (int i = 0; i < n; i++)
             {
                 float px = x + R(), pz = z + R(), a = R() * 6.2832f, hh = tall * (0.65f + R() * 0.75f), wd = 0.0075f + R() * 0.0065f, sd = R(); var s = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)); var f = new Vector3(-s.z, 0f, s.x) * hh * (0.12f + R() * 0.35f); var b = new Vector3(px, y - 0.01f, pz);
-                int k = V.Count; void A(Vector3 p, float t) { V.Add(p); U.Add(new Vector4(t, sd, px, pz)); C.Add(new Color(0, 0, 0, 0)); }
+                int k = V.Count; void A(Vector3 p, float t) { V.Add(p); U.Add(new Vector4(t, sd, px, pz)); C.Add(lit); }
                 A(b - s * wd, 0f); A(b + s * wd, 0f); A(b + f * 0.35f - s * wd * 0.8f + Vector3.up * hh * 0.55f, 0.55f); A(b + f * 0.35f + s * wd * 0.8f + Vector3.up * hh * 0.55f, 0.55f); A(b + f + Vector3.up * hh, 1f);
                 T.Add(k); T.Add(k + 2); T.Add(k + 1); T.Add(k + 1); T.Add(k + 2); T.Add(k + 3); T.Add(k + 2); T.Add(k + 4); T.Add(k + 3);
             }
@@ -85,7 +86,7 @@ namespace BlockForge
             var col = pal[Mathf.FloorToInt(Mathf.PerlinNoise(x * 0.07f + 11f, z * 0.07f + 51f) * 2.2f * pal.Length) % pal.Length]; int m = 1 + Mathf.FloorToInt(R() * 2.4f);
             for (int i = 0; i < m; i++)
             {
-                float px = x + 0.1f + R() * 0.8f, pz = z + 0.1f + R() * 0.8f, hh = 0.20f + R() * 0.16f, sd = R(), r = 0.032f + R() * 0.02f, a0 = R() * 6.28f; var b = new Vector3(px, y, pz); int k = V.Count; void A(Vector3 p, float t, Color c) { V.Add(p); U.Add(new Vector4(t, sd, px, pz)); C.Add(c); } var g = new Color(0, 0, 0, 0);
+                float px = x + 0.1f + R() * 0.8f, pz = z + 0.1f + R() * 0.8f, hh = 0.20f + R() * 0.16f, sd = R(), r = 0.032f + R() * 0.02f, a0 = R() * 6.28f; var b = new Vector3(px, y, pz); int k = V.Count; void A(Vector3 p, float t, Color c) { V.Add(p); U.Add(new Vector4(t, sd, px, pz)); C.Add(c); } var g = lit;
                 A(b + Vector3.left * 0.005f, 0.2f, g); A(b + Vector3.right * 0.005f, 0.2f, g); A(b + Vector3.up * hh, 0.9f, g); T.Add(k); T.Add(k + 2); T.Add(k + 1);
                 var ce = b + Vector3.up * hh; k = V.Count; var ccol = new Color(0.85f, 0.55f, 0.05f, 1f); A(ce + Vector3.up * 0.004f, 1f, ccol); var tl = new Vector3((R() - 0.5f) * 0.7f, 1f, (R() - 0.5f) * 0.7f).normalized; var q = Quaternion.FromToRotation(Vector3.up, tl);
                 for (int e = 0; e < 5; e++) { float a = a0 + e * 1.2566f; var d = q * new Vector3(Mathf.Cos(a), 0.18f, Mathf.Sin(a)); var sid = q * new Vector3(-Mathf.Sin(a), 0f, Mathf.Cos(a)); int kk = V.Count; var cc = col * (0.85f + R() * 0.3f); cc.a = 1f; A(ce, 1f, cc * 0.7f + new Color(0, 0, 0, 0.3f)); A(ce + d * r * 0.7f + sid * r * 0.45f, 1f, cc); A(ce + d * r * 1.25f, 1f, cc); A(ce + d * r * 0.7f - sid * r * 0.45f, 1f, cc); T.Add(kk); T.Add(kk + 1); T.Add(kk + 2); T.Add(kk); T.Add(kk + 2); T.Add(kk + 3); }
