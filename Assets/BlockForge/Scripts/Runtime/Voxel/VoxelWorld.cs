@@ -25,6 +25,9 @@ namespace BlockForge.Voxel
         byte[] _blocks; readonly System.Diagnostics.Stopwatch _clock = new System.Diagnostics.Stopwatch();
         byte[] _prot;            // blocs d'origine protégés (arène indestructible)
         Chunk[,] _chunks;
+        /// <summary>Durée moyenne de la reconstruction d'un morceau de monde (ms), pour les contrôles.</summary>
+        public static float RebuildMs { get; private set; }
+
         /// <summary>Map chargée : 0 monde ouvert, 1 arène romaine, 2 tour du ciel.</summary>
         public int CurrentMap { get; private set; }
         /// <summary>Cartes faites d'un modèle 3D importé (salon, Manhattan) : pas de terrain en blocs.</summary>
@@ -334,7 +337,7 @@ namespace BlockForge.Voxel
             _clock.Restart(); bool room = true;
             for (int cx = 0; cx < ChunksX && room; cx++)
                 for (int cz = 0; cz < ChunksZ && room; cz++)
-                    if (_chunks[cx, cz].Dirty) { _chunks[cx, cz].Rebuild(this); room = _clock.Elapsed.TotalMilliseconds < 4.5; }
+                    if (_chunks[cx, cz].Dirty) { double t0 = _clock.Elapsed.TotalMilliseconds; _chunks[cx, cz].Rebuild(this); double t1 = _clock.Elapsed.TotalMilliseconds; RebuildMs = Mathf.Lerp(RebuildMs, (float)(t1 - t0), 0.2f); room = t1 < 4.5; }
 
             // Les fissures se referment si on arrête de frapper
             if (_cracks.Count > 0)
