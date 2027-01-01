@@ -14,6 +14,9 @@ namespace BlockForge.Voxel
         Vector3 _planetSpawn;
         public bool IsPlanet => CurrentMap == PlanetMap;
 
+        /// <summary>Base du monolithe du dernier site généré (y < 0 : aucun).</summary>
+        public static Vector3Int Monolith = new Vector3Int(0, -1, 0);
+
         void GeneratePlanet()
         {
             var p = StarSystem.Current.Planets[Mathf.Clamp(Settings.PlanetIndex, 0, StarSystem.Current.Planets.Count - 1)];
@@ -261,6 +264,7 @@ namespace BlockForge.Voxel
             }
 
             // ── Découvertes : monolithe ancien, avant-poste abandonné ──
+            Monolith = new Vector3Int(0, -1, 0);
             if (!gas || rng.Next(2) == 0)
             {
                 byte dark = (byte)Blocks.Find("Pierre runique"), core = (byte)Blocks.Find("Bloc d'énergie"), plate = (byte)Blocks.Find("Pierre noire polie");
@@ -275,6 +279,7 @@ namespace BlockForge.Voxel
                         for (int y = g + 1; y < g + 18; y++) if (InBounds(x + a, y, z + b)) Put(x + a, y, z + b, 0);
                         for (int y = Mathf.Max(1, g - 4); y <= g; y++) Put(x + a, y, z + b, y == g ? (d > 3.4f ? dark : plate) : rock);
                     }
+                    Monolith = new Vector3Int(x, g, z);
                     for (int y = 1; y <= 13; y++) for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++)
                     {
                         if (y > 10 && Mathf.Abs(a) + Mathf.Abs(b) > 13 - y) continue;

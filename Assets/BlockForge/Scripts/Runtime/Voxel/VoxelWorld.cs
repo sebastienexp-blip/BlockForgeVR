@@ -253,7 +253,7 @@ namespace BlockForge.Voxel
             if (IsProtected(p)) { if (effects) FX.Sparks(Center(p), 6); return; }
             Set(p, WaterNeighbour(p) ? Block.Water : Block.Air);
             QueueCollapse(p);
-            Stats.BlocksBroken++;
+            Stats.BlocksBroken++; if (IsPlanet) Cosmos.PlanetSites.OnBreak(b, Center(p));
             if (effects)
             {
                 var c = Blocks.Get(b).Debris;

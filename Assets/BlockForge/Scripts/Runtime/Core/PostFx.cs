@@ -54,12 +54,12 @@ namespace BlockForge
 
         public void Apply()
         {
-            if (_vol != null) _vol.weight = Settings.Cinematic ? 1f : 0f;
+            if (_vol != null) _vol.weight = Settings.Cinematic && PerfGuard.Level < 2 ? 1f : 0f;
             var cam = VRRig.Instance != null ? VRRig.Instance.Cam : Camera.main;
             if (cam != null)
             {
                 var d = cam.GetUniversalAdditionalCameraData();
-                if (d != null) { d.renderPostProcessing = Settings.Cinematic; d.antialiasing = AntialiasingMode.None; }
+                if (d != null) { d.renderPostProcessing = Settings.Cinematic && PerfGuard.Level < 2; d.antialiasing = AntialiasingMode.None; }
             }
         }
     }

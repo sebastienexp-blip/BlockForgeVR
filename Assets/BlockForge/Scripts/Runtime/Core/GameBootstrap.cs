@@ -78,6 +78,9 @@ namespace BlockForge
             Cosmos.SpaceLife.Create();
             Cosmos.Drone.Create();
             Missions.Create();
+            PerfGuard.Create();
+            Scanner.Create();
+            Cosmos.PlanetSites.Create();
             Petting.Create();
             WaterPhysics.Create();
             Live.LiveLink.Create();

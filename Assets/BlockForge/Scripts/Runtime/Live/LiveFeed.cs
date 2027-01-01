@@ -171,7 +171,7 @@ namespace BlockForge.Live
             if (rig == null) return;
             if (_wrist == null) Build();
             bool active = Settings.LiveEnabled && (LiveLink.Connected || Lines.Count > 0);
-            string head = (LiveLink.Connected ? "● LIVE" : "○ hors ligne") + "   ♥ " + LikeTotal + "   ★ " + GiftCount + (LiveActions.Paused ? "   ⏸ pause" : "") + LikeGoal();
+            string head = (LiveLink.Connected ? "● LIVE" : "○ hors ligne") + "   ♥ " + LikeTotal + "   ★ " + GiftCount + (LiveActions.Paused ? "   ■ pause" : "") + LikeGoal();
 
             var wd = WristDisplay.Instance;
             bool onWrist = active && Mode == 0 && wd != null && wd.Screen != null && Settings.ShowWrist;

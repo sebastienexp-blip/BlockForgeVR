@@ -272,6 +272,20 @@ namespace BlockForge.EditorTools
             var touchPlus = oxr.GetFeature<MetaQuestTouchPlusControllerProfile>();
             if (touchPlus != null) touchPlus.enabled = true;
             oxr.renderMode = OpenXRSettings.RenderMode.SinglePassInstanced;
+            // Rendu fovéal (bords de l'image rendus moins finement) : fonction du paquet OpenXR, réglée en jeu par PerfGuard
+            try
+            {
+                var fov = oxr.GetFeatures().FirstOrDefault(f => f != null && f.GetType().Name == "FoveatedRenderingFeature");
+                if (fov != null)
+                {
+                    fov.enabled = true; EditorUtility.SetDirty(fov);
+                    var api = typeof(OpenXRSettings).GetProperty("foveatedRenderingApi");
+                    if (api != null && api.CanWrite) { var v = Enum.GetNames(api.PropertyType).FirstOrDefault(n => n.StartsWith("SRP")); if (v != null) api.SetValue(oxr, Enum.Parse(api.PropertyType, v)); }
+                    Debug.Log("[Builder] rendu fovéal activé (" + (api != null ? api.GetValue(oxr) : "API par défaut") + ")");
+                }
+                else Debug.Log("[Builder] rendu fovéal : fonction absente du paquet");
+            }
+            catch (Exception e) { Debug.LogWarning("[Builder] rendu fovéal : " + e.Message); }
             EditorUtility.SetDirty(quest);
             if (touch != null) EditorUtility.SetDirty(touch);
             if (touchPlus != null) EditorUtility.SetDirty(touchPlus);

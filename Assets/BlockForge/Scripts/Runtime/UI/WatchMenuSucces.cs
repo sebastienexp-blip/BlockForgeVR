@@ -49,7 +49,7 @@ namespace BlockForge.UI
 
         void BuildMissions(float y)
         {
-            float w = S - 0.03f; VRUI.Label(_root, Credits.Value + " ◆ crédits", new Vector2(0, y), 0.0026f, new Color(0.55f, 0.95f, 1f), TextAnchor.MiddleCenter); y -= 0.026f;
+            float w = S - 0.03f; VRUI.Label(_root, Credits.Value + " ◆ crédits   ·   " + Scanner.Count + " espèces dans l'encyclopédie", new Vector2(0, y), 0.0026f, new Color(0.55f, 0.95f, 1f), TextAnchor.MiddleCenter); y -= 0.026f;
             void Row(float cy, float h, Missions.M m, int pr, bool done, Color c)
             {
                 VRUI.Quad(_root, "Ligne", new Vector2(0, cy), new Vector2(w, h), done ? new Color(0.08f, 0.22f, 0.15f) : new Color(0.1f, 0.11f, 0.15f), 0.2f); VRUI.Quad(_root, "Bord", new Vector2(-w / 2f + 0.003f, cy), new Vector2(0.004f, h - 0.006f), c, 0.5f);

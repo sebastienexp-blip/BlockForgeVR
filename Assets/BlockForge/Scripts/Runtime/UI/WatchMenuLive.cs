@@ -106,7 +106,7 @@ namespace BlockForge.UI
                 VRUI.Button(_root, "Annuler", new Vector2(S / 2f - 0.01f - w4 / 2f, by), new Vector2(w4, 0.042f), () => { _hasSel = false; Rebuild(); }, TabOff, 0.0023f);
                 return;
             }
-            VRUI.Button(_root, LiveActions.Paused ? "▶ Reprendre les actions" : "⏸ Pause des actions", new Vector2(-S / 2f + 0.01f + bw / 2f, by), new Vector2(bw, 0.042f),
+            VRUI.Button(_root, LiveActions.Paused ? "▶ Reprendre les actions" : "■ Pause des actions", new Vector2(-S / 2f + 0.01f + bw / 2f, by), new Vector2(bw, 0.042f),
                 () => { Cfg.paused = !Cfg.paused; SaveLive(); }, LiveActions.Paused ? VRUI.On : new Color(0.55f, 0.4f, 0.12f), 0.0024f);
             VRUI.Button(_root, Settings.LiveEnabled ? "Mode Live : activé" : "Mode Live : coupé", new Vector2(0, by), new Vector2(bw, 0.042f),
                 () => { Settings.LiveEnabled = !Settings.LiveEnabled; Settings.Save(); Rebuild(); }, Settings.LiveEnabled ? VRUI.On : VRUI.Off, 0.0024f);
@@ -655,7 +655,7 @@ namespace BlockForge.UI
             float bw = (S - 0.02f - Gap * 2) / 3f;
             VRUI.Button(_root, "Tout redevient normal", new Vector2(-S / 2f + 0.01f + bw / 2f, by), new Vector2(bw, 0.04f), () => LiveActions.Test(LiveAct.ToutNormal), new Color(0.2f, 0.42f, 0.7f), 0.0022f);
             VRUI.Button(_root, "Supprimer les apparitions", new Vector2(0f, by), new Vector2(bw, 0.04f), () => LiveActions.Test(LiveAct.ToutSupprimer), VRUI.Danger, 0.0021f);
-            VRUI.Button(_root, LiveActions.Paused ? "▶ Reprendre" : "⏸ Pause", new Vector2(S / 2f - 0.01f - bw / 2f, by), new Vector2(bw, 0.04f),
+            VRUI.Button(_root, LiveActions.Paused ? "▶ Reprendre" : "■ Pause", new Vector2(S / 2f - 0.01f - bw / 2f, by), new Vector2(bw, 0.04f),
                 () => { Cfg.paused = !Cfg.paused; SaveLive(); }, LiveActions.Paused ? VRUI.On : new Color(0.55f, 0.4f, 0.12f), 0.0024f);
         }
 

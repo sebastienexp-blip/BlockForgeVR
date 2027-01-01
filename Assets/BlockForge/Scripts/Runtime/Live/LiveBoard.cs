@@ -143,7 +143,7 @@ namespace BlockForge.Live
                 row.coin.gameObject.SetActive(on && _items[k].coin && _items[k].price > 0);
                 if (!on) continue;
                 var it = _items[k];
-                row.price.text = it.price > 0 && it.coin ? it.price.ToString("N0").Replace(",", " ").Replace("\u00a0", " ") : it.price == -1 ? "💬" : it.price == -2 ? "♥" : it.price == -3 ? "★" : "";
+                row.price.text = it.price > 0 && it.coin ? it.price.ToString("N0").Replace(",", " ").Replace("\u00a0", " ") : it.price == -1 ? "●" : it.price == -2 ? "♥" : it.price == -3 ? "★" : "";
                 if (it.price < 0) row.price.text = it.price == -1 ? "chat" : it.price == -2 ? "likes" : "bonus";
                 row.text.text = it.text;
                 row.text.color = it.c;

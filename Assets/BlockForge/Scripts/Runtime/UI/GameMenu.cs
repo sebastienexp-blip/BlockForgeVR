@@ -511,12 +511,15 @@ namespace BlockForge.UI
 
         void TabGraphics()
         {
+            Toggle("Fluidité automatique", () => Settings.AutoPerf, v => Settings.AutoPerf = v, "Allège un peu l'image si le casque ralentit");
+            Toggle("Rendu fovéal", () => Settings.Foveated, v => Settings.Foveated = v, "Bords de l'image allégés : plus fluide");
             Slider("Résolution de rendu", 0.7f, 1.5f, 0.05f, () => Settings.RenderScale, v => Settings.RenderScale = v, Pct, "Plus haut = plus net, moins fluide");
             Choice("Anticrénelage (MSAA)", new[] { "Non", "2x", "4x" }, () => Math.Max(0, Array.IndexOf(Settings.MsaaValues, Settings.Msaa)), v => Settings.Msaa = Settings.MsaaValues[v]);
             Choice("Ombres", new[] { "Non", "Oui" }, () => Settings.Shadows, v => Settings.Shadows = v);
             Toggle("Rendu cinéma", () => Settings.Cinematic, v => Settings.Cinematic = v, "Tonemapping et couleurs réalistes");
             Toggle("Planètes au nom des donateurs", () => Settings.DonorPlanets, v => Settings.DonorPlanets = v, "Les meilleurs fans donnent leur nom aux planètes");
             Toggle("Pirates de l'espace", () => Settings.Pirates, v => Settings.Pirates = v, "Attaques de vaisseaux quand tu voyages");
+            Toggle("Encyclopédie", () => Settings.Scan, v => Settings.Scan = v, "Regarde un animal pour l'analyser et gagner des crédits");
             Toggle("Vie sauvage", () => Settings.Wildlife, v => Settings.Wildlife = v, "Oiseaux, papillons, lucioles, poissons");
             Toggle("Textures HD", () => Settings.HdTextures, v => Settings.HdTextures = v, "Textures lissées en relief (au prochain lancement)");
             Toggle("Occlusion ambiante", () => Settings.AmbientOcclusion, v => Settings.AmbientOcclusion = v, "Coins des blocs ombrés (au prochain lancement)");

@@ -74,6 +74,9 @@ namespace BlockForge
         public static bool Cinematic = true;
         public static bool Pirates = true;          // des pirates attaquent parfois dans l'espace
         public static bool Drone;                   // drone compagnon (acheté à la station)
+        public static bool AutoPerf = true;         // fluidité automatique
+        public static bool Foveated = true;         // rendu fovéal (bords de l'image allégés)
+        public static bool Scan = true;             // analyser les espèces en les regardant
         public static bool FreeFly = true;          // vol libre pour tout le monde (double appui sur A)
         public static bool CubeClouds;              // nuages en cubes à la place des nuages réalistes
         public static bool Wildlife = true;         // oiseaux, papillons, lucioles, poissons         // rendu cinéma : tonemapping + étalonnage des couleurs
@@ -135,7 +138,7 @@ namespace BlockForge
             Particles = F("parts", Particles); DayCycle = B("daycyc", DayCycle); DayMinutes = F("daymin", DayMinutes);
             TimeOfDay = F("tod", TimeOfDay); Msaa = I("msaa", Msaa); ShowFps = B("fps", ShowFps);
             ShowWrist = B("wrist", ShowWrist); ShowSign = B("sign", ShowSign);
-            AmbientOcclusion = B("ao", AmbientOcclusion); HdTextures = B("hdtex", HdTextures); Cinematic = B("cine", Cinematic); Wildlife = B("wild", Wildlife); CubeClouds = B("cubecl", CubeClouds); FreeFly = B("freefly", FreeFly); Pirates = B("pirates", Pirates); Drone = B("drone", Drone);
+            AmbientOcclusion = B("ao", AmbientOcclusion); HdTextures = B("hdtex", HdTextures); Cinematic = B("cine", Cinematic); Wildlife = B("wild", Wildlife); CubeClouds = B("cubecl", CubeClouds); FreeFly = B("freefly", FreeFly); Pirates = B("pirates", Pirates); Scan = B("scan", Scan); AutoPerf = B("autoperf", AutoPerf); Foveated = B("fovea", Foveated); Drone = B("drone", Drone);
             Collapse = B("collapse", Collapse); WaterPhysics = B("wphys", WaterPhysics);
             LiveEnabled = B("live", LiveEnabled); LiveHost = PlayerPrefs.GetString("bf_livehost", LiveHost);
             MasterVolume = F("vol", MasterVolume); SfxVolume = F("sfx", SfxVolume); AmbienceVolume = F("amb", AmbienceVolume);
@@ -155,7 +158,7 @@ namespace BlockForge
             SF("laser", LaserRange); SB("ghost", ShowGhost); SB("lbreak", LaserBreak); SF("mine", MiningPower); SB("bfx", BreakEffects);
             SF("rscale", RenderScale); SI("shadows", Shadows); SF("fog", FogDistance); SF("parts", Particles); SB("daycyc", DayCycle);
             SF("daymin", DayMinutes); SF("tod", TimeOfDay); SI("msaa", Msaa); SB("fps", ShowFps); SB("wrist", ShowWrist); SB("sign", ShowSign);
-            SB("ao", AmbientOcclusion); SB("hdtex", HdTextures); SB("cine", Cinematic); SB("wild", Wildlife); SB("cubecl", CubeClouds); SB("freefly", FreeFly); SB("pirates", Pirates); SB("drone", Drone); SB("collapse", Collapse); SB("wphys", WaterPhysics); SB("live", LiveEnabled); PlayerPrefs.SetString("bf_livehost", LiveHost ?? "");
+            SB("ao", AmbientOcclusion); SB("hdtex", HdTextures); SB("cine", Cinematic); SB("wild", Wildlife); SB("cubecl", CubeClouds); SB("freefly", FreeFly); SB("pirates", Pirates); SB("scan", Scan); SB("autoperf", AutoPerf); SB("fovea", Foveated); SB("drone", Drone); SB("collapse", Collapse); SB("wphys", WaterPhysics); SB("live", LiveEnabled); PlayerPrefs.SetString("bf_livehost", LiveHost ?? "");
             SF("vol", MasterVolume); SF("sfx", SfxVolume); SF("amb", AmbienceVolume); SI("wtype", WorldType); SI("sysid", SystemId); SI("planet", PlanetIndex); SI("sitex", SiteX); SI("sitez", SiteZ); SI("homemap", HomeMap); SB("donorpl", DonorPlanets); SI("map", MapType); SB("arenaprot", ArenaIndestructible); SB("towercp", TowerCheckpoints);
             SI("weather", Weather); SB("wauto", WeatherAuto); SF("wint", WeatherIntensity); SB("clouds", Clouds);
             PlayerPrefs.Save();
