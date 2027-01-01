@@ -31,7 +31,7 @@ namespace BlockForge
             sun.shadows = LightShadows.Hard;
             sun.shadowStrength = 0.65f;
             RenderSettings.sun = sun;
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight; Shader.SetGlobalVector("_BF_Probe", new Vector4(0f, 0f, 0f, 1f)); Shader.SetGlobalFloat("_BF_Dark", 0.20f);
             RenderSettings.ambientSkyColor = new Color(0.62f, 0.7f, 0.85f);
             RenderSettings.ambientEquatorColor = new Color(0.5f, 0.5f, 0.52f);
             RenderSettings.ambientGroundColor = new Color(0.28f, 0.25f, 0.22f);

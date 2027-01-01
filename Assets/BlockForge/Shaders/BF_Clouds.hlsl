@@ -11,6 +11,10 @@ float4 _BF_LightDirG;   // direction vers l'astre qui éclaire (soleil ou lune)
 float4 _BF_SunColG;
 float4 _BF_Planet;      // centre de la planète (xyz), rayon (w)
 float _BF_SpaceG;       // 0 au sol, 1 dans l'espace
+// Lumière d'ambiance du monde, même si le joueur est dans une grotte : Unity baisse et teinte l'ambiance pour les objets proches
+// (rgb : lumière des lampes autour de lui, w : rattrapage), le décor annule ces deux effets.
+float4 _BF_Probe;
+#define BFAMB(n) (max(half3(0, 0, 0), SampleSH(n) - (half3)_BF_Probe.rgb) * (half)_BF_Probe.w)
 
 // Échantillonnage : par dérivées au pixel, explicite au sommet (les étoiles)
 #ifndef BFC_S

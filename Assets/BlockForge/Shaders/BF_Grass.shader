@@ -62,7 +62,7 @@ Shader "BlockForge/Grass"
                 float sh = BFCloudShadow(ws);
                 float4 sc4 = TransformWorldToShadowCoord(ws); float att = MainLightRealtimeShadow(sc4);
                 float3 sun = _MainLightColor.rgb * (sh * att);
-                o.col = alb * (SampleSH(float3(0, 1, 0)) * (0.55 + 0.45 * t) + sun * (saturate(L.y * 0.85 + 0.15) * (0.62 + 0.38 * t) + trans));
+                o.col = alb * (BFAMB(half3(0, 1, 0)) * (0.55 + 0.45 * t) + sun * (saturate(L.y * 0.85 + 0.15) * (0.62 + 0.38 * t) + trans));
                 return o;
             }
             float4 frag (V i) : SV_Target

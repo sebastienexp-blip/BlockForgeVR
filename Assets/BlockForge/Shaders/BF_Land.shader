@@ -80,7 +80,7 @@ Shader "BlockForge/Land"
                 // lumière
                 Light sun = GetMainLight();
                 float ndl = saturate((dot(Nb, sun.direction) + 0.10) / 1.10) * saturate(dot(up, sun.direction) * 6.0 + 0.6);
-                float3 c = alb * (SampleSH(Nb) + sun.color * (ndl * i.cs));
+                float3 c = alb * (BFAMB(Nb) + sun.color * (ndl * i.cs));
                 c = MixFog(c, i.d.w);
                 return float4(c, 1.0);
             }

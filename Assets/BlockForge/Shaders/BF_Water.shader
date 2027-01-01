@@ -174,9 +174,9 @@ Shader "BlockForge/Water"
                 float4 sc = TransformWorldToShadowCoord(i.positionWS);
                 Light sun = GetMainLight(sc);
                 half sunShadow = lerp(0.35, 1.0, sun.shadowAttenuation);
-                half3 ambient = SampleSH(half3(0, 1, 0));
+                half3 ambient = BFAMB(half3(0, 1, 0));
                 half3 skyZ = _BF_SkyZenith.rgb, skyH = _BF_SkyHorizon.rgb;
-                if (dot(skyZ, half3(1, 1, 1)) < 0.01) { skyZ = ambient * 1.2; skyH = SampleSH(half3(1, 0.1, 0)) * 1.2; }
+                if (dot(skyZ, half3(1, 1, 1)) < 0.01) { skyZ = ambient * 1.2; skyH = BFAMB(half3(1, 0.1, 0)) * 1.2; }
 
                 if (!front)
                 {

@@ -30,7 +30,7 @@ Shader "BlockForge/VoxelLit"
         float _BF_Rain;
         float4 _BF_Flora;    // couleur de la végétation de la planète (a = force)
         float4 _BF_Ground;   // teinte du sol
-        float _BF_Indoor;    // pénombre d'un temple (l'ambiance globale est déjà baissée)
+        float _BF_Dark;      // clarté minimale des lieux fermés (vision nocturne)
         // Teinte de la lumière d'un bloc : braise, lampe chaude, blanc froid, cyan, violet
         half3 BFHue(half h)
         {
@@ -163,13 +163,13 @@ Shader "BlockForge/VoxelLit"
                 }
                 #endif
 
-                half3 ambient = SampleSH(n) * lerp(lerp(0.20h, 0.8h, (half)_BF_Indoor), 1.0h, sky * (1.6h - 0.6h * sky));
+                half3 ambient = BFAMB(n) * lerp((half)_BF_Dark, 1.0h, sky * (1.6h - 0.6h * sky)) + half3(0.012h, 0.014h, 0.020h) * (1.0h - sky);
                 // Ciel reflété en rasant (Fresnel) sur les surfaces mouillées
                 half fres = pow(1.0h - saturate(dot(n, V)), 5.0h) * wet * 0.5h;
                 half3 lit = ambient * ao + direct * lerp(1.0h, ao, 0.45h);
                 // Lumière des blocs : forte dans le noir, discrète en plein jour (l'œil s'adapte)
                 half3 glow = i.glow.rgb * (lerp(1.0h, ao, 0.6h) * 1.75h / (1.0h + 2.6h * dot(lit, half3(0.3h, 0.5h, 0.2h))));
-                half3 col = albedo.rgb * (lit + glow) + specular * ao + SampleSH(reflect(-V, n)) * (fres * sky);
+                half3 col = albedo.rgb * (lit + glow) + specular * ao + BFAMB(reflect(-V, n)) * (fres * sky);
                 col += albedo.rgb * lerp(half3(1, 1, 1), i.glow.rgb, 0.35h) * i.glow.a * 0.95h;
                 col = MixFog(col, i.fog);
                 return half4(col, 1.0h);

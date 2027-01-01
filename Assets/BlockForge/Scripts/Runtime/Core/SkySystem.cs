@@ -64,6 +64,7 @@ namespace BlockForge
 
         /// <summary>Pénombre d'un lieu souterrain (0 : dehors, 1 : au fond d'un temple).</summary>
         public static float Indoor;
+        float _nextProbe, _sky0 = 1f, _sky1 = 1f; Vector3 _lamp0, _lamp1;
 
         /// <summary>Altitudes (début, fin) du passage à l'espace selon la map.</summary>
         public static void SpaceBand(int map, out float a, out float b)
@@ -166,15 +167,18 @@ namespace BlockForge
             Shader.SetGlobalColor("_BF_SkyHorizon", hor);
 
             // ── Lumière ambiante
-            Shader.SetGlobalFloat("_BF_Indoor", Indoor);
+            // lieux fermés : les objets proches s'assombrissent et prennent la teinte des lampes voisines (le décor a sa propre lumière)
+            if (Time.unscaledTime > _nextProbe) { _nextProbe = Time.unscaledTime + 0.18f; _sky1 = 1f; _lamp1 = Vector3.zero; if (w != null && !w.IsModelMap && VRRig.Instance != null) BlockLight.Probe(w, VRRig.Instance.Head.position, out _sky1, out _lamp1); }
+            float soft = 1f - Mathf.Exp(-Time.deltaTime * 4f); _sky0 = Mathf.Lerp(_sky0, _sky1, soft); _lamp0 = Vector3.Lerp(_lamp0, _lamp1, soft);
+            float kIn = Mathf.Lerp(1f, 0.30f, Mathf.Max(Indoor, 1f - _sky0)), kg = Mathf.Pow(kIn, 0.4545f); Shader.SetGlobalVector("_BF_Probe", new Vector4(_lamp0.x, _lamp0.y, _lamp0.z, 1f / kIn)); Shader.SetGlobalFloat("_BF_Dark", Powers.Has(Powers.NightVision) ? 0.85f : 0.20f);
             var aSky = Mix(new Color(0.17f, 0.22f, 0.38f), new Color(0.62f, 0.70f, 0.85f), day);
             var aEq = Mix(new Color(0.12f, 0.14f, 0.23f), new Color(0.50f, 0.50f, 0.52f), day);
             var aGr = Mix(new Color(0.055f, 0.06f, 0.09f), new Color(0.28f, 0.25f, 0.22f), day);
             if (!p.Home) { aSky = Mix(aSky, zen * 1.05f + new Color(0.06f, 0.06f, 0.06f), 0.45f); aEq = Mix(aEq, hor * 0.62f, 0.5f); aGr = Mix(aGr, Mul(p.FarGround, 0.3f * gl), 0.5f); }
             aSky = Mix(aSky, Mul(new Color(0.50f, 0.52f, 0.58f), lum), gray * 0.8f); aEq = Mix(aEq, Mul(new Color(0.42f, 0.43f, 0.46f), lum), gray * 0.8f);
             aSky = Mix(aSky, new Color(1f, 0.72f, 0.6f) * 0.55f, dusk * 0.35f);
-            float amb = Mathf.Lerp(1f, p.Airless ? 0.30f : 0.38f, space) * Mathf.Lerp(1f, p.Airless ? 0.8f : 0.42f, Indoor);
-            RenderSettings.ambientSkyColor = aSky * amb + fl; RenderSettings.ambientEquatorColor = aEq * amb + fl; RenderSettings.ambientGroundColor = aGr * amb;
+            float amb = Mathf.Lerp(1f, p.Airless ? 0.30f : 0.38f, space) * kg; fl *= kIn; Color Lamp(Color q) { var l = q.linear; return new Color(l.r + _lamp0.x, l.g + _lamp0.y, l.b + _lamp0.z, 1f).gamma; }
+            RenderSettings.ambientSkyColor = Lamp(aSky * amb + fl); RenderSettings.ambientEquatorColor = Lamp(aEq * amb + fl); RenderSettings.ambientGroundColor = Lamp(aGr * amb);
 
             // ── Brouillard et distance de vue : plus on monte, plus on voit loin
             float ff = WeatherSystem.FogFactor * p.FogMul;

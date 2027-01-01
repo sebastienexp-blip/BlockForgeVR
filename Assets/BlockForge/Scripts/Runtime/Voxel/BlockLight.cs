@@ -104,5 +104,28 @@ namespace BlockForge.Voxel
             }
             if (n == 0 || sum == 0) return new Color32(ao, sky, 255, 255); float k = Mathf.Min(0.92f, sum / (float)n / 11f); return new Color32(ao, sky, (byte)Mathf.RoundToInt((1f - k) * 255f), hue);
         }
+
+        static Vector3 Hue(float h)
+        {
+            var a = new Vector3(1f, 0.26f, 0.06f); a = Vector3.Lerp(a, new Vector3(1f, 0.68f, 0.34f), h * 3f); a = Vector3.Lerp(a, new Vector3(0.82f, 0.94f, 1f), h * 3f - 1f); a = Vector3.Lerp(a, new Vector3(0.34f, 0.86f, 1f), h * 5.5f - 3.63f); return Vector3.Lerp(a, new Vector3(0.66f, 0.42f, 1f), h * 6.6f - 5.6f);
+        }
+
+        static readonly (int x, int z, float w)[] Spots = { (0, 0, 0.36f), (2, 0, 0.1f), (-2, 0, 0.1f), (0, 2, 0.1f), (0, -2, 0.1f), (2, 2, 0.06f), (-2, 2, 0.06f), (2, -2, 0.06f), (-2, -2, 0.06f) };
+
+        /// <summary>Ambiance à un endroit : part de ciel visible (0 à 1) et lumière des blocs lumineux proches (linéaire).</summary>
+        public static void Probe(VoxelWorld w, Vector3 p, out float sky, out Vector3 light)
+        {
+            sky = 1f; light = Vector3.zero; var bl = w.Raw; int x = Mathf.FloorToInt(p.x), y = Mathf.FloorToInt(p.y), z = Mathf.FloorToInt(p.z); if (bl == null || !VoxelWorld.InBounds(x, y, z)) return; Tables(); const int SX = VoxelWorld.SizeX, SZ = VoxelWorld.SizeZ; sky = 0f;
+            foreach (var s in Spots) { int cx = Mathf.Clamp(x + s.x, 0, SX - 1), cz = Mathf.Clamp(z + s.z, 0, SZ - 1); float o = 1f; for (int yy = y, i = (y * SZ + cz) * SX + cx; yy < H; yy++, i += SX * SZ) { byte b = bl[i]; if (b == 0) continue; if (_leaf[b]) o = 0.7f; else if (_solid[b]) { o = 0f; break; } } sky += o * s.w; }
+            sky = Mathf.SmoothStep(0f, 1f, sky * 1.15f); if (_dirty) return;
+            foreach (int s in _src)
+            {
+                int dx = s % SX - x, dz = s / SX % SZ - z, dy = s / (SX * SZ) - y, e = _emit[bl[s]]; float k = e - (Mathf.Abs(dx) + Mathf.Abs(dy) + Mathf.Abs(dz)); if (k <= 1f) continue;
+                // un mur entre la lampe et le joueur : rien
+                var d = new Vector3(s % SX + 0.5f, s / (SX * SZ) + 0.5f, s / SX % SZ + 0.5f) - p; int n = Mathf.CeilToInt(d.magnitude * 1.6f); bool free = true; for (int i = 1; i < n && free; i++) { var q = p + d * (i / (float)n); int qx = Mathf.FloorToInt(q.x), qy = Mathf.FloorToInt(q.y), qz = Mathf.FloorToInt(q.z); if (!VoxelWorld.InBounds(qx, qy, qz)) continue; int c = (qy * SZ + qz) * SX + qx; if (c != s && _solid[bl[c]]) free = false; }
+                if (!free) continue; k /= 10f; light += Hue(_tint[bl[s]] / 255f) * (k * k * 0.5f);
+            }
+            float m = Mathf.Max(light.x, Mathf.Max(light.y, light.z)); if (m > 0.7f) light *= 0.7f / m;
+        }
     }
 }
