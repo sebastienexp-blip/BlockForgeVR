@@ -73,7 +73,7 @@ namespace BlockForge.Cosmos
             for (int i = 0; i < _s.Count; i++)
             {
                 float sd = _d - i * Gap * _size; var p = At(sd); var q = At(sd + 0.7f); var f = q - p; if (f.sqrMagnitude < 1e-5f) f = Vector3.down; _s[i].SetPositionAndRotation(p, Quaternion.LookRotation(f, Mathf.Abs(f.normalized.y) > 0.97f ? Vector3.forward : Vector3.up)); float d = (p - hp).magnitude; if (d < near) near = d;
-                float pulse = 1f + 0.035f * Mathf.Sin(Time.time * 9f - i * 0.8f); if (i > 0) { float k = Mathf.Lerp(1.05f, 0.22f, Mathf.Pow(i / (float)Segs, 1.8f)) * 1.55f * _size; _s[i].localScale = new Vector3(k * pulse, k * pulse, k); }
+                float pulse = 1f + 0.035f * Mathf.Sin(Time.time * 9f - i * 0.8f); if (i > 0) { float k = Mathf.Lerp(1.05f, 0.22f, Mathf.Pow(i / (float)Segs, 1.8f)) * 1.55f * _size; _s[i].localScale = new Vector3(k * pulse, k * pulse, Mathf.Max(k, 0.92f * _size)); }
                 // heurté : projeté en l'air
                 if (d < 1.9f * _size && Time.time > _hurt && !Ship.Aboard) { _hurt = Time.time + 1.2f; rig.Knockback((hp - p).normalized * 7f + Vector3.up * 7f); rig.Damage(14f); }
             }
