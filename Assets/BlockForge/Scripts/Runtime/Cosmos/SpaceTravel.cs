@@ -434,8 +434,30 @@ namespace BlockForge.Cosmos
         }
 
         // ───────────────────────── Particules dans l'air (spores, cendres, neige…) ─────────────────────────
+        // ───────── Traits de vitesse : poussières qui filent autour du joueur quand il va vite (vol, vaisseau, espace) ─────────
+        ParticleSystem _streaks; float _streakAcc;
+        void Streaks(VRRig rig, float space)
+        {
+            var v = rig.Velocity; float sp = v.magnitude, k = Mathf.Clamp01((sp - 26f) / 120f); if (_mode == Mode.Transition) k = 0f;
+            if (_streaks == null)
+            {
+                if (k <= 0f) return; var g = new GameObject("Traits de vitesse"); g.transform.SetParent(transform, false); _streaks = g.AddComponent<ParticleSystem>(); _streaks.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                var m = _streaks.main; m.loop = false; m.playOnAwake = false; m.simulationSpace = ParticleSystemSimulationSpace.Local; m.maxParticles = 260; m.startSpeed = 0f; var em = _streaks.emission; em.enabled = false; var sh = _streaks.shape; sh.enabled = false;
+                var col = _streaks.colorOverLifetime; col.enabled = true; var gr = new Gradient(); gr.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) }, new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.25f), new GradientAlphaKey(1f, 0.7f), new GradientAlphaKey(0f, 1f) }); col.color = gr;
+                var r = g.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = Mats.Fx(true, Mats.GlowTex, false, false, false, 1.3f); r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.045f; r.lengthScale = 1f; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; _streaks.Play();
+            }
+            _streaks.transform.position = rig.Head.position; if (k <= 0f) return;
+            var d = v / sp; var a = Vector3.Cross(d, Mathf.Abs(d.y) < 0.9f ? Vector3.up : Vector3.right).normalized; var b = Vector3.Cross(d, a); float rel = Mathf.Lerp(28f, 150f, k); _streakAcc += Time.deltaTime * Mathf.Lerp(20f, 110f, k) * Settings.Particles; var tint = Color.Lerp(new Color(1f, 1f, 1f, 0.30f), new Color(0.72f, 0.86f, 1f, 0.75f), space);
+            for (; _streakAcc >= 1f; _streakAcc -= 1f)
+            {
+                float an = Random.value * 6.283f, rad = Random.Range(3.2f, 17f), life = Random.Range(0.45f, 0.75f); var pos = d * (rel * life * Random.Range(0.35f, 0.65f)) + (a * Mathf.Cos(an) + b * Mathf.Sin(an)) * rad;
+                _streaks.Emit(new ParticleSystem.EmitParams { position = pos, velocity = -d * rel, startColor = tint, startSize = Random.Range(0.03f, 0.075f) * (1f + rad * 0.06f), startLifetime = life, applyShapeToPosition = false }, 1);
+            }
+        }
+
         void UpdateAir(VRRig rig, PlanetDef p, float space)
         {
+            Streaks(rig, space);
             var kind = VoxelWorld.Instance.IsPlanet ? p.Air : AirFx.Aucun;
             if (_airKind != kind)
             {
