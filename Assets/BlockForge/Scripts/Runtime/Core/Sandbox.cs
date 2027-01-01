@@ -54,10 +54,24 @@ namespace BlockForge
             }
         }
 
-        public void ClearSpawned()
+        public void ClearSpawned() => ClearSpawned(false);
+
+        /// <param name="keepHeld">Garde ce que le joueur porte (en main, à la ceinture) : il l'emmène sur une autre planète.</param>
+        public void ClearSpawned(bool keepHeld)
         {
-            foreach (var g in Spawned) if (g != null) Destroy(g);
-            Spawned.Clear();
+            var rig = Player.VRRig.Instance; var keep = new List<GameObject>();
+            foreach (var g in Spawned)
+            {
+                if (g == null) continue;
+                if (keepHeld && rig != null)
+                {
+                    bool mine = g.transform.IsChildOf(rig.transform) || (Holsters.Instance != null && Holsters.Instance.Holds(g));
+                    foreach (var h in new[] { rig.LeftHand, rig.RightHand }) if (h != null && h.Held != null && h.Held.transform.IsChildOf(g.transform)) mine = true;
+                    if (mine) { keep.Add(g); continue; }
+                }
+                Destroy(g);
+            }
+            Spawned.Clear(); Spawned.AddRange(keep);
         }
 
         public void OnEnemyKilled() => Kills++;

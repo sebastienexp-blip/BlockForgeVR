@@ -402,9 +402,21 @@ namespace BlockForge.Player
             }
         }
 
+        /// <summary>Déplacement très rapide (vol, chute, espace) : les mains et ce qu'elles tiennent sont emportés avec le corps.</summary>
+        public bool Carrying { get; private set; }
+        public Vector3 CarryVelocity { get; private set; }
+        Vector3 _prevPos; bool _prevOk;
+        void CarryHands(float dt)
+        {
+            var d = transform.position - _prevPos; _prevPos = transform.position; if (!_prevOk || dt < 1e-5f) { _prevOk = true; return; }
+            var v = d / dt; bool fast = v.sqrMagnitude > (Carrying ? 64f : 169f) && _climbers.Count == 0;
+            if (fast != Carrying) { LeftHand.ShiftVelocity(fast ? -v : CarryVelocity); RightHand.ShiftVelocity(fast ? -v : CarryVelocity); Carrying = fast; }
+            CarryVelocity = v; if (fast) { LeftHand.Carry(d); RightHand.Carry(d); }
+        }
+
         void AfterMove()
         {
-            float dt = Time.deltaTime;
+            float dt = Time.deltaTime; CarryHands(dt);
             // Chute hors du monde
             if (transform.position.y < -12f && !Cosmos.SpaceTravel.Busy && (transform.position - VoxelWorld.PlanetCenter).magnitude < VoxelWorld.PlanetRadius - 20f) Respawn();
 
@@ -469,7 +481,7 @@ namespace BlockForge.Player
             if (rotation.HasValue) transform.rotation = rotation.Value;
             _cc.enabled = true;
             Physics.SyncTransforms();
-            LeftHand.Teleport(); RightHand.Teleport();
+            LeftHand.Teleport(); RightHand.Teleport(); _prevOk = false; Carrying = false; CarryVelocity = Vector3.zero;
         }
 
         void RotateAroundHead(float angle)

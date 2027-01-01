@@ -22,7 +22,9 @@ namespace BlockForge.Player
         Renderer _fArmLR, _fArmRR;
         float _bodyYaw, _phase, _moveAmount;
         Vector3 _lastFeet, _vel;
-        bool _init, _shown = true;
+        bool _init, _shown = true; float _lean; Vector3 _trail = Vector3.down;
+        /// <summary>Buste : orientation stable même à plat ventre en vol.</summary>
+        Quaternion ChestRot(Vector3 fwd, Vector3 spineUp) { var f = Vector3.ProjectOnPlane(Vector3.Lerp(fwd, Vector3.down, _lean * Mathf.Clamp01(Vector3.Dot(fwd, spineUp) * 1.2f)), spineUp); if (f.sqrMagnitude < 0.0004f) f = Vector3.ProjectOnPlane(Vector3.down, spineUp); if (f.sqrMagnitude < 0.0004f) f = fwd; return Quaternion.LookRotation(f.normalized, spineUp); }
         int _style = -1, _look = -1;
         AvatarModel _model;
 
@@ -204,6 +206,10 @@ namespace BlockForge.Player
             _vel = Vector3.Lerp(_vel, v, dt * 10f);
             float speed = _vel.magnitude;
             _moveAmount = Mathf.MoveTowards(_moveAmount, Mathf.Clamp01(speed / 1.2f), dt * 4f);
+            // En vol rapide, le corps s'allonge derrière la tête, dans le sens du déplacement
+            var rv = _rig.Velocity; float rs = rv.magnitude; bool flying = !_rig.Grounded && (PowerSystem.Flying || Cosmos.SpaceTravel.FreeFlight || Cosmos.SpaceTravel.Auto || rs > 22f);
+            _lean = Mathf.MoveTowards(_lean, flying ? Mathf.Clamp01((rs - 5f) / 9f) : 0f, dt * 1.8f);
+            if (rs > 3f) _trail = Vector3.Slerp(_trail, (-rv / rs + Vector3.down * 0.18f).normalized, 1f - Mathf.Exp(-dt * 5f)).normalized; else _trail = Vector3.Slerp(_trail, Vector3.down, dt * 2f).normalized;
 
             // Orientation du corps : suit le regard quand on se déplace ou quand on tourne beaucoup la tête
             var hf = headRot * Vector3.forward; hf.y = 0f;
@@ -229,8 +235,9 @@ namespace BlockForge.Player
             float standHip = Thigh + Shin + 0.05f;
             float hipY = Mathf.Min(neck.y - 0.56f, floorY + standHip);
             var hips = new Vector3(neck.x, hipY, neck.z) - fwd * (0.03f + 0.05f * (1f - Mathf.Clamp01((hipY - floorY) / standHip)));
+            if (_lean > 0.01f) hips = Vector3.Lerp(hips, neck + _trail * 0.57f, _lean);
             var spineUp = (neck - hips).normalized;
-            var chestRot = Quaternion.LookRotation(Vector3.ProjectOnPlane(fwd, spineUp).normalized, spineUp);
+            var chestRot = ChestRot(fwd, spineUp);
             var chestBottom = Vector3.Lerp(neck, hips, 0.72f);
             Place(_chest, Vector3.Lerp(neck, chestBottom, 0.5f), chestRot, new Vector3(0.38f, Vector3.Distance(neck, chestBottom), 0.21f));
             Place(_belly, Vector3.Lerp(chestBottom, hips, 0.5f), chestRot, new Vector3(0.35f, Vector3.Distance(chestBottom, hips) + 0.02f, 0.2f));
@@ -292,8 +299,9 @@ namespace BlockForge.Player
             float torso = neckB.y - hipsB.y;
             float hipY = Mathf.Min(neck.y - torso, floorY + hipsB.y);
             var hips = new Vector3(neck.x, hipY, neck.z) - fwd * 0.02f;
+            if (_lean > 0.01f) hips = Vector3.Lerp(hips, neck + _trail * torso, _lean);
             var spineUp = (neck - hips).normalized;
-            var chestRot = Quaternion.LookRotation(Vector3.ProjectOnPlane(fwd, spineUp).normalized, spineUp);
+            var chestRot = ChestRot(fwd, spineUp);
             float stretch = Vector3.Distance(neck, hips) / Mathf.Max(0.1f, Vector3.Distance(neckB, hipsB));
             void Set(string n, Vector3 p, Quaternion r) { var t = m[n]; if (t != null) t.SetPositionAndRotation(p, r); }
             Set("hips", hips, chestRot);
@@ -334,13 +342,13 @@ namespace BlockForge.Player
                 var hipJ = hips + chestRot * (hiB - hipsB);
                 float sn = side < 0 ? Mathf.Sin(_phase) : -Mathf.Sin(_phase), cs = side < 0 ? Mathf.Cos(_phase) : -Mathf.Cos(_phase);
                 Vector3 ankle;
-                if (airborne) ankle = hipJ + Vector3.down * (lt + ls - 0.12f) + fwd * 0.05f * side;
+                if (airborne) ankle = Vector3.Lerp(hipJ + Vector3.down * (lt + ls - 0.12f) + fwd * 0.05f * side, hipJ + _trail * (lt + ls - 0.05f) + chestRot * new Vector3(side * 0.03f, 0f, Mathf.Sin(Time.time * 3.1f + side) * 0.035f), _lean);
                 else
                 {
                     var basePos = new Vector3(hipJ.x, floorY + anB.y, hipJ.z) + right * side * 0.04f;
                     ankle = basePos + moveDir * (sn * reach) + Vector3.up * (Mathf.Max(0f, cs) * 0.11f * _moveAmount);
                 }
-                var knee = SolveTwoBone(hipJ, ankle, hipJ + fwd * 0.8f + Vector3.down * 0.2f + right * side * 0.08f, lt, ls);
+                var knee = SolveTwoBone(hipJ, ankle, hipJ + Vector3.Lerp(fwd * 0.8f + Vector3.down * 0.2f, chestRot * Vector3.forward * 0.8f, _lean) + right * side * 0.08f, lt, ls);
                 var thRot = Quaternion.FromToRotation(chestRot * (knB - hiB), knee - hipJ) * chestRot;
                 var shRot = Quaternion.FromToRotation(thRot * (anB - knB), ankle - knee) * thRot;
                 Set("thigh" + s, hipJ, thRot);
@@ -348,6 +356,7 @@ namespace BlockForge.Player
                 // Pied à plat, dans l'axe du corps (la pointe s'écarte un peu comme au naturel)
                 var toeB = m.TailOf("foot" + s) - anB; toeB.y = 0f;
                 var footRot = Quaternion.Euler(0f, _bodyYaw + side * 8f, 0f) * Quaternion.Inverse(Quaternion.LookRotation(toeB.normalized)) ;
+                if (_lean > 0.01f) footRot = Quaternion.Slerp(footRot, Quaternion.FromToRotation(Vector3.down, _trail) * footRot * Quaternion.Euler(35f, 0f, 0f), _lean);
                 Set("foot" + s, ankle, footRot);
             }
         }
@@ -378,7 +387,7 @@ namespace BlockForge.Player
             if (airborne)
             {
                 // En l'air : jambes légèrement repliées sous le corps
-                ankle = hip + Vector3.down * (Thigh + Shin - 0.12f) + fwd * 0.05f * side;
+                ankle = Vector3.Lerp(hip + Vector3.down * (Thigh + Shin - 0.12f) + fwd * 0.05f * side, hip + _trail * (Thigh + Shin - 0.04f) + right * side * 0.03f + Vector3.up * Mathf.Sin(Time.time * 3.1f + side) * 0.035f, _lean);
             }
             else
             {
@@ -389,7 +398,8 @@ namespace BlockForge.Player
             var knee = SolveTwoBone(hip, ankle, hip + fwd * 0.8f + Vector3.down * 0.2f + right * side * 0.08f, Thigh, Shin);
             Bone(thigh, hip, knee, 0.15f, 0.15f, fwd);
             Bone(shin, knee, ankle, 0.13f, 0.13f, fwd);
-            Place(foot, ankle + fwd * 0.045f + Vector3.down * 0.035f, bodyRot, new Vector3(0.12f, 0.07f, 0.24f));
+            if (_lean > 0.3f && airborne) Place(foot, ankle + _trail * 0.07f, Quaternion.LookRotation(_trail, Mathf.Abs(_trail.y) > 0.95f ? fwd : Vector3.up), new Vector3(0.12f, 0.07f, 0.24f));
+            else Place(foot, ankle + fwd * 0.045f + Vector3.down * 0.035f, bodyRot, new Vector3(0.12f, 0.07f, 0.24f));
         }
 
         /// <summary>Coude / genou par la loi des cosinus (le membre s'étire un peu si la cible est trop loin).</summary>

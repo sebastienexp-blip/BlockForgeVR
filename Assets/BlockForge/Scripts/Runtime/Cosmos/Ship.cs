@@ -41,7 +41,7 @@ namespace BlockForge.Cosmos
             var f = rig.Head.forward; f.y = 0f; f = f.sqrMagnitude > 0.01f ? f.normalized : Vector3.forward;
             var p = rig.transform.position + f * 7.5f; 
             if (Physics.Raycast(p + Vector3.up * 30f, Vector3.down, out var hit, 90f, Layers.WorldMask, QueryTriggerInteraction.Ignore)) p.y = hit.point.y; 
-            Instance.transform.position = p + Vector3.up * (Gear + 14f); Instance._vel = Vector3.down * 9f; Instance._landed = false;
+            Instance.transform.position = p + Vector3.up * (Gear + 14f); Instance._vel = Vector3.down * 9f; Instance._landed = false; foreach (var q in Instance._cols) if (q != null) q.enabled = false;   // (il ne doit pas se poser sur lui-même)
             Instance._yaw = Quaternion.LookRotation(Vector3.Cross(Vector3.up, f)).eulerAngles.y;
             Sfx.Play("power/sonic", p + Vector3.up * 10f, 0.8f, 0.8f);
             Toast.Show("VAISSEAU", "Le « Comète » arrive", "Approche-toi du cockpit et appuie sur A pour monter à bord.", new Color(0.45f, 0.8f, 1f), 4.5f, "▲");
@@ -309,7 +309,7 @@ namespace BlockForge.Cosmos
             else
             {
                 float h = Clearance(out _);
-                if (!_landed) { _vel.y = Mathf.Lerp(_vel.y, -Mathf.Clamp(h * 1.2f, 0.4f, 10f), dt * 3f); transform.position += new Vector3(0, _vel.y, 0) * dt; if (h < 0.03f) { _landed = true; _vel = Vector3.zero; FX.Dust(transform.position + Vector3.down, new Color(0.7f, 0.66f, 0.6f), 20); Sfx.Play("world/land", transform.position, 0.7f, 0.6f); } }
+                if (!_landed) { _vel.y = Mathf.Lerp(_vel.y, -Mathf.Clamp(h * 1.2f, 0.4f, 10f), dt * 3f); transform.position += new Vector3(0, _vel.y, 0) * dt; if (h < 0.03f) { _landed = true; _vel = Vector3.zero; foreach (var q in _cols) if (q != null) q.enabled = true; FX.Dust(transform.position + Vector3.down, new Color(0.7f, 0.66f, 0.6f), 20); Sfx.Play("world/land", transform.position, 0.7f, 0.6f); } }
                 _thr = Mathf.Lerp(_thr, _landed ? 0f : 0.35f, dt * 3f);
                 bool near = _landed && (rig.Head.position - (transform.position + Vector3.up)).sqrMagnitude < 4.6f * 4.6f && !GameMenu.AnyOpen;
                 if (_prompt.gameObject.activeSelf != near) _prompt.gameObject.SetActive(near);

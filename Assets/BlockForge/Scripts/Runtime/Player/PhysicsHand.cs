@@ -275,12 +275,27 @@ namespace BlockForge.Player
             }
         }
 
+        /// <summary>Le joueur va très vite : la main et l'objet tenu avancent exactement avec lui (la physique se fait dans son repère).</summary>
+        public void Carry(Vector3 d)
+        {
+            if (Climbing) return;
+            transform.position += d; Body.position = transform.position;
+            if (Held != null) { Held.transform.position += d; Held.position = Held.transform.position; }
+        }
+        public void ShiftVelocity(Vector3 v) { if (!Body.isKinematic) Body.linearVelocity += v; if (Held != null && !Held.isKinematic) Held.linearVelocity += v; }
+
         public void Teleport()
         {
             if (Climbing) return;
+            var p0 = transform.position; var r0 = transform.rotation;
             Body.position = TargetPosition;
             Body.rotation = TargetRotation;
             transform.SetPositionAndRotation(TargetPosition, TargetRotation);
+            if (Held != null && !Held.isKinematic)
+            {   // l'objet tenu suit exactement la main (rotation par crans, téléportation, changement de planète)
+                var dr = TargetRotation * Quaternion.Inverse(r0); var ht = Held.transform; ht.SetPositionAndRotation(TargetPosition + dr * (ht.position - p0), dr * ht.rotation);
+                Held.position = ht.position; Held.rotation = ht.rotation; Held.linearVelocity = Vector3.zero; Held.angularVelocity = Vector3.zero;
+            }
             Body.linearVelocity = Vector3.zero;
             Body.angularVelocity = Vector3.zero;
         }
@@ -331,7 +346,7 @@ namespace BlockForge.Player
             }
             float dt = Time.fixedDeltaTime;
             // Le corps du joueur se déplace entre deux pas physiques : on vise là où sera la manette
-            var tp = TargetPosition + _rig.Velocity * dt; var tr = TargetRotation;
+            var tp = TargetPosition + (_rig.Carrying ? Vector3.zero : _rig.Velocity * dt); var tr = TargetRotation;
             _physTarget = tp;
             var toTarget = tp - Body.position;
             if (toTarget.magnitude > 0.7f)
@@ -464,6 +479,7 @@ namespace BlockForge.Player
             {
                 var rb = Held;
                 Held = null;
+                if (_rig != null && _rig.Carrying && !rb.isKinematic) rb.linearVelocity += _rig.CarryVelocity;   // lâché en plein vol : il garde l'élan
                 rb.solverIterations = _heldIters > 0 ? _heldIters : 6;
                 if (_heldInertia.sqrMagnitude > 0f) rb.inertiaTensor = _heldInertia;
                 // Lancer : les objets légers prennent la vitesse de la manette (plus naturel)

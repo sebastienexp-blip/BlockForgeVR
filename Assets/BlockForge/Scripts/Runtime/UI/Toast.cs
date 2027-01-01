@@ -29,20 +29,17 @@ namespace BlockForge.UI
             _root = new GameObject("Bannière").transform;
             _root.SetParent(transform, false);
             int lines = string.IsNullOrEmpty(_m.Sub) ? 0 : _m.Sub.Split('\n').Length;
-            int longest = Mathf.Max(_m.Title.Length * 2, _m.Over.Length + 4);
-            foreach (var l in (_m.Sub ?? "").Split('\n')) longest = Mathf.Max(longest, Mathf.RoundToInt(l.Length * 1.12f));
-            float w = Mathf.Clamp(0.24f + longest * 0.0112f, 0.62f, 1.25f), h = 0.175f + lines * 0.036f;
+            // on mesure vraiment les textes, puis on dessine le cadre à leur taille
+            var over = VRUI.Label(_root, _m.Over, Vector2.zero, 0.0046f, _m.C); _title = VRUI.Label(_root, _m.Title, Vector2.zero, 0.0098f, Color.white);
+            var sub = lines > 0 ? VRUI.Label(_root, _m.Sub, Vector2.zero, 0.0053f, new Color(0.80f, 0.84f, 0.92f), TextAnchor.UpperLeft) : null;
+            float need = Mathf.Max(VRUI.Width(over), VRUI.Width(_title)); if (sub != null) need = Mathf.Max(need, VRUI.Width(sub));
+            float w = Mathf.Clamp(need + 0.205f, 0.62f, 1.38f), h = 0.178f + lines * 0.0405f, max = w - 0.20f; VRUI.Fit(over, max); VRUI.Fit(_title, max); if (sub != null) VRUI.Fit(sub, max);
             VRUI.Quad(_root, "Liseré", Vector2.zero, new Vector2(w + 0.012f, h + 0.012f), _m.C, -1.5f);
             VRUI.Quad(_root, "Fond", Vector2.zero, new Vector2(w, h), new Color(0.045f, 0.05f, 0.075f), 0f);
             VRUI.Quad(_root, "Pastille", new Vector2(-w / 2f + 0.085f, 0f), new Vector2(0.115f, 0.115f), Color.Lerp(_m.C, Color.black, 0.62f), 1f);
             VRUI.Label(_root, _m.Icon, new Vector2(-w / 2f + 0.085f, 0f), 0.0125f, _m.C, TextAnchor.MiddleCenter, 3f);
-            float x = -w / 2f + 0.165f, y = h / 2f - 0.036f;
-            VRUI.Label(_root, _m.Over, new Vector2(x, y), 0.0043f, _m.C);
-            _title = VRUI.Label(_root, _m.Title, new Vector2(x, y - 0.05f), 0.0092f, Color.white);
-            float max = w - 0.19f; // le titre ne déborde jamais
-            var b = _title.GetComponent<MeshRenderer>().bounds.size; float tw = Mathf.Max(b.x, b.z);
-            if (tw > max && tw > 0.01f) _title.characterSize *= max / tw;
-            if (lines > 0) VRUI.Label(_root, _m.Sub, new Vector2(x, y - 0.088f), 0.0048f, new Color(0.78f, 0.82f, 0.9f), TextAnchor.UpperLeft);
+            float x = -w / 2f + 0.165f, y = h / 2f - 0.036f; float z = over.transform.localPosition.z;
+            over.transform.localPosition = new Vector3(x, y, z); _title.transform.localPosition = new Vector3(x, y - 0.051f, z); if (sub != null) sub.transform.localPosition = new Vector3(x, y - 0.090f, z);
         }
 
         void Update()

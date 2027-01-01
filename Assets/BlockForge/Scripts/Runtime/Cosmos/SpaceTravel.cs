@@ -253,7 +253,7 @@ namespace BlockForge.Cosmos
             // les objets du monde quitté disparaissent
             var inHand = new List<GameObject>();
             foreach (var h in new[] { rig.LeftHand, rig.RightHand }) if (h != null && h.Held != null) inHand.Add(h.Held.transform.root.gameObject);
-            Sandbox.Instance?.ClearSpawned();
+            Sandbox.Instance?.ClearSpawned(true);
             foreach (var a in FindObjectsByType<Enemies.Animal>(FindObjectsSortMode.None)) if (a != null && !a.Immortal) Destroy(a.gameObject);
             foreach (var e in Enemies.RagdollEnemy.All.ToArray()) if (e != null) Destroy(e.gameObject);
             SurvivalMode.Abort();

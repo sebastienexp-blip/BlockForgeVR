@@ -97,6 +97,8 @@ namespace BlockForge.Player
                 }
         }
 
+        public bool Holds(GameObject g) { foreach (var s in _slots) if (s.Item != null && s.Item.transform.IsChildOf(g.transform)) return true; return false; }
+
         public bool IsHolstered(Rigidbody rb)
         {
             foreach (var s in _slots) if (s.Item == rb) return true;
