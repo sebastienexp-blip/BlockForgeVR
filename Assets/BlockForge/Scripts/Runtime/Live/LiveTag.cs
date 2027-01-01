@@ -15,6 +15,8 @@ namespace BlockForge.Live
         Animal _animal;
         float _height;
         Renderer _photo;
+        // Boss : barre de vie
+        Transform _hpFill; float _maxHp, _barW; bool _boss, _bossDead; string _label; Viewer _who;
 
         public static void Attach(GameObject target, Viewer v, string label, Color c)
         {
@@ -40,6 +42,13 @@ namespace BlockForge.Live
             t._photo = UI.VRUI.Quad(t._content, "Photo", new Vector2(-0.005f, 0f), new Vector2(0.11f, 0.11f), Color.white, 1f);
             t._photo.sharedMaterial = LiveAvatars.Get(v, m => { if (t != null && t._photo != null) t._photo.sharedMaterial = m; });
             var tm = UI.VRUI.Label(t._content, txt, new Vector2(0.06f, 0f), 0.0085f, c, TextAnchor.MiddleLeft, 2f);
+            if (label.StartsWith("BOSS ") && t._npc != null)
+            {
+                t._boss = true; t._maxHp = Mathf.Max(1f, t._npc.Health); t._label = label; t._who = v;
+                t._barW = Mathf.Max(0.4f, w);
+                UI.VRUI.Quad(t._content, "Vie fond", new Vector2(w / 2f - 0.07f, -0.11f), new Vector2(t._barW + 0.01f, 0.045f), new Color(0.05f, 0.02f, 0.02f), 0f);
+                t._hpFill = UI.VRUI.Quad(t._content, "Vie", new Vector2(w / 2f - 0.07f, -0.11f), new Vector2(t._barW, 0.035f), new Color(0.9f, 0.12f, 0.1f), 0.5f).transform;
+            }
             // centrer la plaque sur le personnage
             t._content.localPosition = new Vector3(-(w / 2f - 0.07f), 0f, 0f);
         }
@@ -56,6 +65,20 @@ namespace BlockForge.Live
             float dist = d.magnitude;
             transform.localScale = Vector3.one * Mathf.Clamp(dist / 5f, 0.6f, 3f) * Mathf.Clamp(LiveRules.Cfg.tagScale, 0.5f, 3f);
             bool alive = (_npc == null || _npc.Alive) && (_animal == null || !_animal.IsDead);
+            if (_boss && _hpFill != null)
+            {
+                float f = Mathf.Clamp01(_npc.Health / _maxHp);
+                var s = _hpFill.localScale; s.x = Mathf.Max(0.001f, _barW * f); _hpFill.localScale = s;
+                var lp = _hpFill.localPosition; lp.x = (_barW > 0 ? -_barW / 2f + s.x / 2f : 0f) + (_content.localPosition.x < 0 ? -_content.localPosition.x : 0f); _hpFill.localPosition = lp;
+                if (!alive && !_bossDead)
+                {
+                    _bossDead = true;
+                    Achievements.Add("boss");
+                    LiveFeed.Add(_who, "BOSS VAINCU ! Bravo !", new Color(1f, 0.85f, 0.2f));
+                    Sfx.Cheer();
+                    for (int i = 0; i < 4; i++) Items.Rocket.Launch(_follow.position + Vector3.up, Vector3.up + Random.insideUnitSphere * 0.4f, Color.HSVToRGB(Random.value, 0.8f, 1f));
+                }
+            }
             bool show = LiveFeed.Tags && dist < 50f && alive;
             if (_content.gameObject.activeSelf != show) _content.gameObject.SetActive(show);
         }

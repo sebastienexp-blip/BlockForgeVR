@@ -31,9 +31,10 @@ namespace BlockForge.Live
                 case "chat": if (f != null) f.Comments++; break;
                 case "gift":
                     if (f != null) { f.Gifts += Mathf.Max(1, m.c); f.Value += Mathf.Max(1, m.c) * Mathf.Max(1, m.d); }
+                    Achievements.Add("gift", Mathf.Max(1, m.c)); Achievements.Add("coins10k", Mathf.Max(1, m.c) * Mathf.Max(1, m.d));
                     GiftsByName.TryGetValue(m.g ?? "?", out var g); GiftsByName[m.g ?? "?"] = g + Mathf.Max(1, m.c);
                     break;
-                case "like": if (f != null) f.Likes += Mathf.Max(1, m.c); break;
+                case "like": if (f != null) f.Likes += Mathf.Max(1, m.c); Achievements.Add("likes10k", Mathf.Max(1, m.c)); break;
                 case "follow": Follows++; break;
                 case "share": Shares++; break;
                 case "join": Joins++; break;

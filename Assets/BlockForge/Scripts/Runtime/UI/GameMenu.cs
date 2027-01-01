@@ -513,6 +513,7 @@ namespace BlockForge.UI
             Choice("Anticrénelage (MSAA)", new[] { "Non", "2x", "4x" }, () => Math.Max(0, Array.IndexOf(Settings.MsaaValues, Settings.Msaa)), v => Settings.Msaa = Settings.MsaaValues[v]);
             Choice("Ombres", new[] { "Non", "Oui" }, () => Settings.Shadows, v => Settings.Shadows = v);
             Toggle("Rendu cinéma", () => Settings.Cinematic, v => Settings.Cinematic = v, "Tonemapping et couleurs réalistes");
+            Toggle("Vie sauvage", () => Settings.Wildlife, v => Settings.Wildlife = v, "Oiseaux, papillons, lucioles, poissons");
             Toggle("Textures HD", () => Settings.HdTextures, v => Settings.HdTextures = v, "Textures lissées en relief (au prochain lancement)");
             Toggle("Occlusion ambiante", () => Settings.AmbientOcclusion, v => Settings.AmbientOcclusion = v, "Coins des blocs ombrés (au prochain lancement)");
             Toggle("Effondrements", () => Settings.Collapse, v => Settings.Collapse = v, "Les blocs non soutenus tombent");

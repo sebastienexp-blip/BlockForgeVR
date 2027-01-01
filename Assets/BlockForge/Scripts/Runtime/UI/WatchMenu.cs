@@ -21,8 +21,8 @@ namespace BlockForge.UI
         const float S = 0.46f;                 // côté du panneau (carré)
         const int Cols = 4, Rows = 3, Per = Cols * Rows;
         const float Tile = 0.1f, Gap = 0.008f;
-        static readonly string[] Tabs = { "Main", "Objets", "Blocs", "Créatures", "Joueur", "Live" };
-        static readonly string[] ItemSubs = { "Tous", "Réalistes", "Cubiques", "Armes à feu", "Nourriture" };
+        static readonly string[] Tabs = { "Main", "Objets", "Blocs", "Créatures", "Joueur", "Live", "Succès" };
+        static readonly string[] ItemSubs = { "Tous", "Réalistes", "Cubiques", "Armes à feu", "Nourriture", "Gadgets" };
         static readonly string[] CreatureSubs = { "Réalistes", "Personnages", "Extras", "Monstres", "Animaux" };
 
         static readonly Color Frame = new Color(0.035f, 0.04f, 0.055f);
@@ -131,13 +131,13 @@ namespace BlockForge.UI
             VRUI.Quad(_root, "Liseré", new Vector2(0, S / 2f - 0.058f), new Vector2(S - 0.02f, 0.002f), VRUI.Accent, 0.5f);
 
             // Onglets
-            float tw = (S - 0.02f - 0.05f - Gap * 5) / Tabs.Length;
+            float tw = (S - 0.02f - 0.05f - Gap * Tabs.Length) / Tabs.Length;
             for (int i = 0; i < Tabs.Length; i++)
             {
                 int idx = i;
                 float x = -S / 2f + 0.01f + tw / 2f + i * (tw + Gap);
                 VRUI.Button(_root, Tabs[i], new Vector2(x, S / 2f - 0.03f), new Vector2(tw, 0.042f),
-                    () => { _tab = idx; _sub = 0; _page = 0; _editRule = -1; Rebuild(); }, i == _tab ? (idx == 5 ? new Color(0.85f, 0.2f, 0.4f) : VRUI.Accent) : TabOff, 0.0027f);
+                    () => { _tab = idx; _sub = 0; _page = 0; _editRule = -1; Rebuild(); }, i == _tab ? (idx == 5 ? new Color(0.85f, 0.2f, 0.4f) : VRUI.Accent) : TabOff, 0.0023f);
             }
             VRUI.Button(_root, "X", new Vector2(S / 2f - 0.035f, S / 2f - 0.03f), new Vector2(0.042f, 0.042f), Close, VRUI.Danger, 0.0045f);
 
@@ -149,6 +149,7 @@ namespace BlockForge.UI
                 case 3: BuildCatalog(CreatureSubs, CreatureEntries()); break;
                 case 4: BuildPlayer(); break;
                 case 5: BuildLive(); break;
+                case 6: BuildAchievements(); break;
             }
         }
 
@@ -289,7 +290,8 @@ namespace BlockForge.UI
                     var k = (ItemKind)e.Index;
                     if (ItemFactory.IsReal(k)) return "RÉEL";
                     if (k >= ItemKind.Pistol && k <= ItemKind.Sniper) return "TIR";
-                    if (k >= ItemKind.Apple && k <= ItemKind.Bread || k == ItemKind.Watermelon || k == ItemKind.Pumpkin) return "MIAM";
+                    if (k >= ItemKind.Apple && k <= ItemKind.Bread || k == ItemKind.Watermelon || k == ItemKind.Pumpkin || ItemFactory.IsFish(k)) return "MIAM";
+                    if (k >= ItemKind.Grapple && k <= ItemKind.FireworkLauncher) return "GADGET";
                     return "ARME";
                 case EntryType.Character: return "PERSO";
                 case EntryType.Animal: return "ANIMAL";
@@ -333,8 +335,9 @@ namespace BlockForge.UI
                 bool real = ItemFactory.IsReal(k);
                 var b = ItemFactory.BaseOf(k);
                 bool gun = b >= ItemKind.Pistol && b <= ItemKind.Sniper;
-                bool food = (b >= ItemKind.Apple && b <= ItemKind.Bread) || b == ItemKind.Watermelon || b == ItemKind.Pumpkin;
-                bool ok = _sub == 0 || (_sub == 1 && real) || (_sub == 2 && !real) || (_sub == 3 && gun) || (_sub == 4 && food);
+                bool food = (b >= ItemKind.Apple && b <= ItemKind.Bread) || b == ItemKind.Watermelon || b == ItemKind.Pumpkin || ItemFactory.IsFish(b);
+                bool gadget = b >= ItemKind.Grapple && b <= ItemKind.FireworkLauncher;
+                bool ok = _sub == 0 || (_sub == 1 && real) || (_sub == 2 && !real) || (_sub == 3 && gun) || (_sub == 4 && food) || (_sub == 5 && gadget);
                 if (ok) l.Add(new Entry(EntryType.Item, i));
             }
             return l;

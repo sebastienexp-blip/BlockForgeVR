@@ -11,7 +11,7 @@ namespace BlockForge.UI
     /// </summary>
     public sealed partial class WatchMenu
     {
-        static readonly string[] LiveSubs = { "Fil", "Règles", "Familiers", "Panneau", "Panthéon", "Stats", "Modér.", "Affich.", "Tests" };
+        static readonly string[] LiveSubs = { "Fil", "Règles", "Familiers", "Panneau", "Panthéon", "Stats", "Modér.", "Affich.", "Événem.", "Tests" };
         int _editRule = -1;
         int _feedSeen = -1;
         float _nextFeedRefresh;
@@ -56,7 +56,8 @@ namespace BlockForge.UI
                 case 5: BuildLiveStats(); break;
                 case 6: BuildLiveModeration(); break;
                 case 7: BuildLiveDisplay(); break;
-                case 8: BuildLiveTests(); break;
+                case 8: BuildLiveEvents(); break;
+                case 9: BuildLiveTests(); break;
             }
         }
 
@@ -310,6 +311,7 @@ namespace BlockForge.UI
                 case LiveAct.Troupeau: case LiveAct.PluieAnimaux: return LiveActions.AnimalNames();
                 case LiveAct.GardeDuCorps: return LiveActions.NpcNames();
                 case LiveAct.Familier: return new[] { "Chien", "Chat" };
+                case LiveAct.Gadget: return new[] { "Grappin", "Canne à pêche", "Boomerang", "Lance-feux d'artifice" };
                 default: return LiveActions.BuildBlocks;
             }
         }
@@ -394,6 +396,37 @@ namespace BlockForge.UI
             Stepper(xr, y, hw, "Distance max", Cfg.spawnMax.ToString("0") + " m", d => Cfg.spawnMax = Mathf.Clamp(Cfg.spawnMax + d * 2, Cfg.spawnMin, 40f));
             float by = -S / 2f + 0.03f;
             VRUI.Label(_root, "Pont : " + (LiveLink.Connected ? LiveLink.BridgeHost : "non connecté") + "  ·  réglages gardés dans le casque", new Vector2(-S / 2f + 0.015f, by), 0.0021f, VRUI.TextDim);
+        }
+
+        // ───────────── Événements : vote du chat, objectif de pièces ─────────────
+        static readonly int[] GoalSteps = { 0, 100, 300, 500, 1000, 2000, 3000, 5000, 10000, 20000, 50000 };
+        void BuildLiveEvents()
+        {
+            float y = S / 2f - 0.12f;
+            float hw = (S - 0.03f) / 2f;
+            float xl = -S / 2f + 0.01f + hw / 2f, xr = S / 2f - 0.01f - hw / 2f;
+            VRUI.Label(_root, "VOTE DU CHAT : 3 actions au hasard sur un grand écran, le chat écrit 1, 2 ou 3", new Vector2(-S / 2f + 0.015f, y), 0.0021f, Gold);
+            y -= 0.036f;
+            if (LiveEvents.Voting) VRUI.Button(_root, "■ Arrêter le vote", new Vector2(0, y), new Vector2(S - 0.02f, 0.036f), () => { LiveEvents.StopVote(); Rebuild(); }, VRUI.Danger, 0.0028f);
+            else VRUI.Button(_root, "▶ Lancer un vote maintenant", new Vector2(0, y), new Vector2(S - 0.02f, 0.036f), () => { LiveEvents.StartVote(); Rebuild(); }, VRUI.On, 0.0028f);
+            y -= 0.04f;
+            Stepper(xl, y, hw, "Vote auto", Cfg.voteEvery <= 0 ? "non" : "toutes les " + Cfg.voteEvery + " min", d => Cfg.voteEvery = Mathf.Clamp(Cfg.voteEvery + d, 0, 30));
+            Stepper(xr, y, hw, "Durée", Cfg.voteSeconds.ToString("0") + " s", d => Cfg.voteSeconds = Mathf.Clamp(Cfg.voteSeconds + d * 5f, 10f, 120f));
+            y -= 0.034f;
+            Stepper(xl, y, hw, "Choix", Cfg.voteOptions.ToString(), d => Cfg.voteOptions = Mathf.Clamp(Cfg.voteOptions + d, 2, 4));
+            y -= 0.05f;
+            VRUI.Label(_root, "OBJECTIF DE PIÈCES : une barre qui se remplit avec les cadeaux", new Vector2(-S / 2f + 0.015f, y), 0.0021f, Gold);
+            y -= 0.034f;
+            int gi = System.Array.IndexOf(GoalSteps, Cfg.goalCoins); if (gi < 0) gi = 0;
+            Stepper(xl, y, hw, "Objectif", Cfg.goalCoins <= 0 ? "aucun" : Cfg.goalCoins + " pièces", d => Cfg.goalCoins = GoalSteps[Mathf.Clamp(gi + d, 0, GoalSteps.Length - 1)]);
+            Stepper(xr, y, hw, "Déjà", LiveEvents.GoalCoins.ToString(), d => LiveEvents.GoalCoins = System.Math.Max(0, LiveEvents.GoalCoins + d * System.Math.Max(10, Cfg.goalCoins / 10)));
+            y -= 0.038f;
+            Picker("Récompense", ref y, LiveRules.ActNames[Mathf.Clamp(Cfg.goalAct, 0, (int)LiveAct.Count - 1)], d => Cfg.goalAct = Wrap(Cfg.goalAct + d, (int)LiveAct.Count));
+            float tw = (S - 0.02f - Gap) / 2f;
+            Toggle(-S / 2f + 0.01f + tw / 2f, y, tw, "Recommencer après", Cfg.goalRepeat, () => Cfg.goalRepeat = !Cfg.goalRepeat);
+            VRUI.Button(_root, "Remettre à zéro", new Vector2(S / 2f - 0.01f - tw / 2f, y), new Vector2(tw, 0.034f), () => { LiveEvents.GoalCoins = 0; Rebuild(); }, TabOff, 0.0024f);
+            y -= 0.05f;
+            VRUI.Label(_root, "BOSS : les boss du live ont maintenant une barre de vie. Les battre = succès !", new Vector2(-S / 2f + 0.015f, y), 0.0021f, VRUI.TextDim);
         }
 
         // ───────────── Familiers ─────────────

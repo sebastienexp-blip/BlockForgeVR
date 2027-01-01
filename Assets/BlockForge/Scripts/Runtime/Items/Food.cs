@@ -69,20 +69,22 @@ namespace BlockForge.Items
             {
                 if (a == null || !a.enabled) continue;
                 var m = a.MouthPosition;
-                if ((m - c).sqrMagnitude < 0.3f * 0.3f + b.extents.sqrMagnitude && a.WillEat(this)) { if (a.Eat(this)) TakeBite(m, true); return; }
+                if ((m - c).sqrMagnitude < 0.3f * 0.3f + b.extents.sqrMagnitude && a.WillEat(this)) { if (a.Eat(this)) { TakeBite(m, true); Achievements.Add("feed"); } return; }
             }
             foreach (var e in RagdollEnemy.All)
             {
                 if (e == null || !e.Alive) continue;
                 var m = e.MouthPosition;
-                if ((m - c).sqrMagnitude < 0.25f * 0.25f + b.extents.sqrMagnitude && e.WillEat(this)) { if (e.Eat(this)) TakeBite(m, true); return; }
+                if ((m - c).sqrMagnitude < 0.25f * 0.25f + b.extents.sqrMagnitude && e.WillEat(this)) { if (e.Eat(this)) { TakeBite(m, true); Achievements.Add("feed"); } return; }
             }
         }
 
         void PlayerBite(VRRig rig, Vector3 mouth)
         {
             float heal = Nutrition / Mathf.Max(1, Bites) * (Kind == FoodKind.Meat ? 0.5f : 1f); // viande crue : moins nourrissante
-            rig.HealBy(heal);
+            if (heal < 0f) { rig.Damage(-heal); Sfx.Play("voices/gurgle", mouth, 0.7f, 1.1f); }   // poisson-globe : poison
+            else rig.HealBy(heal);
+            Achievements.Add("eat");
             foreach (var h in new[] { rig.LeftHand, rig.RightHand }) if (h.Held != null && h.Held.gameObject == gameObject) h.Ctrl.Haptic(0.35f, 0.08f);
             TakeBite(mouth, false);
         }

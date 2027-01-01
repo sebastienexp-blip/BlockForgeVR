@@ -132,6 +132,7 @@ namespace BlockForge.Items
             if (part != null && part.Owner != null)
             {
                 if (!Ready(part.Owner, 0.18f)) return;
+                if (wielded && part.Owner.Alive) Achievements.Add("parry");
                 bool sharp = Sharp.Contains(contact.thisCollider);
                 // Coup réaliste : ce qui compte, c'est la vitesse du point qui frappe (bout de la lame, tête du marteau),
                 // surtout la part dirigée vers la cible, et le poids de l'arme

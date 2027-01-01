@@ -8,7 +8,9 @@ namespace BlockForge.Items
         Pistol, Revolver, Smg, Rifle, Shotgun, Sniper,
         // Doubles réalistes (même ordre que RealArms.Bases)
         RSword, RAxe, RPickaxe, RShovel, RHammer, RSpear, RSlingshot, RBow, RTorch, RDagger, RKatana, RBattleAxe, RMace, RHalberd,
-        RScythe, RShield, RThrowingKnife, RPistol, RRevolver, RSmg, RRifle, RShotgun, RSniper, Count }
+        RScythe, RShield, RThrowingKnife, RPistol, RRevolver, RSmg, RRifle, RShotgun, RSniper,
+        // v0.29 : gadgets et poissons (ajoutés après les doubles réalistes)
+        Grapple, FishingRod, Boomerang, FireworkLauncher, Cod, Salmon, TropicalFish, Pufferfish, Count }
 
     /// <summary>Fabrique des objets en cubes (style Minecraft), entièrement physiques.</summary>
     public static class ItemFactory
@@ -88,7 +90,8 @@ namespace BlockForge.Items
             }
             return holder.gameObject;
         }
-        public static bool IsReal(ItemKind k) => k >= FirstReal && k < ItemKind.Count;
+        public static bool IsReal(ItemKind k) => k >= FirstReal && k <= ItemKind.RSniper;
+        public static bool IsFish(ItemKind k) => k >= ItemKind.Cod && k <= ItemKind.Pufferfish;
         public static ItemKind BaseOf(ItemKind k) => IsReal(k) ? RealArms.Bases[k - FirstReal] : k;
 
         public static string Name(ItemKind k)
@@ -136,6 +139,14 @@ namespace BlockForge.Items
                 case ItemKind.Rifle: return "Fusil d'assaut";
                 case ItemKind.Shotgun: return "Fusil à pompe";
                 case ItemKind.Sniper: return "Fusil de précision";
+                case ItemKind.Grapple: return "Grappin";
+                case ItemKind.FishingRod: return "Canne à pêche";
+                case ItemKind.Boomerang: return "Boomerang";
+                case ItemKind.FireworkLauncher: return "Lance-feux d'artifice";
+                case ItemKind.Cod: return "Morue";
+                case ItemKind.Salmon: return "Saumon";
+                case ItemKind.TropicalFish: return "Poisson tropical";
+                case ItemKind.Pufferfish: return "Poisson-globe";
                 default: return k.ToString();
             }
         }
@@ -491,6 +502,89 @@ namespace BlockForge.Items
                     rb.mass = 4f;
                     var sl = root.AddComponent<Sliceable>(); sl.Inside = new Color(0.8f, 0.62f, 0.4f); sl.Bleeds = false;
                     d = Dealer(root, 3f, 0.4f, false, ToolKind.None);
+                    break;
+                }
+                case ItemKind.Grapple:
+                {
+                    var dark = new Color(0.2f, 0.2f, 0.22f);
+                    Part(root, new Vector3(0, -0.05f, -0.01f), new Vector3(0.04f, 0.11f, 0.05f), new Color(0.35f, 0.22f, 0.12f));
+                    Part(root, new Vector3(0, 0.03f, 0.1f), new Vector3(0.07f, 0.07f, 0.3f), dark, 0.6f, 0.6f);
+                    Part(root, new Vector3(0, 0.03f, 0.06f), new Vector3(0.09f, 0.09f, 0.08f), new Color(0.75f, 0.2f, 0.15f), 0.5f, 0.3f);
+                    var hook = new GameObject("Crochet"); hook.transform.SetParent(root.transform, false);
+                    hook.transform.localPosition = new Vector3(0, 0.03f, 0.28f);
+                    NoCol(Part(hook, Vector3.zero, new Vector3(0.02f, 0.02f, 0.08f), Iron, 0.8f, 0.8f));
+                    for (int k = 0; k < 3; k++)
+                    {
+                        var prong = NoCol(Part(hook, Vector3.zero, new Vector3(0.012f, 0.05f, 0.012f), Iron, 0.8f, 0.8f));
+                        prong.transform.localRotation = Quaternion.Euler(0, 0, k * 120f) * Quaternion.Euler(-35f, 0, 0);
+                        prong.transform.localPosition = prong.transform.localRotation * new Vector3(0, 0.02f, 0) + new Vector3(0, 0, 0.03f);
+                    }
+                    rb.mass = 1.3f;
+                    g.SetGrip(new Vector3(0, -0.05f, -0.01f), Quaternion.LookRotation(Vector3.up, Vector3.back));
+                    d = Dealer(root, 3f, 0.5f, true, ToolKind.None);
+                    root.AddComponent<GrapplingHook>();
+                    break;
+                }
+                case ItemKind.FishingRod:
+                {
+                    Part(root, new Vector3(0, 0, 0.0f), new Vector3(0.035f, 0.035f, 0.3f), new Color(0.2f, 0.15f, 0.1f), 0.3f);
+                    Part(root, new Vector3(0, 0, 0.8f), new Vector3(0.018f, 0.018f, 1.5f), new Color(0.55f, 0.4f, 0.22f), 0.5f);
+                    NoCol(Part(root, new Vector3(0, -0.045f, 0.08f), new Vector3(0.03f, 0.06f, 0.06f), new Color(0.6f, 0.62f, 0.65f), 0.7f, 0.7f));
+                    NoCol(Part(root, new Vector3(0.025f, -0.045f, 0.08f), new Vector3(0.012f, 0.012f, 0.04f), new Color(0.15f, 0.15f, 0.15f)));
+                    rb.mass = 0.6f;
+                    g.SetGrip(Vector3.zero, Vector3.zero);
+                    g.SetShaft(-0.12f, 0.12f, false);
+                    root.AddComponent<FishingRod>();
+                    break;
+                }
+                case ItemKind.Boomerang:
+                {
+                    var c = new Color(0.75f, 0.45f, 0.2f);
+                    var a = Part(root, new Vector3(0.11f, 0, 0.06f), new Vector3(0.26f, 0.018f, 0.06f), c, 0.5f);
+                    a.transform.localRotation = Quaternion.Euler(0, -30f, 0);
+                    var b2 = Part(root, new Vector3(-0.11f, 0, 0.06f), new Vector3(0.26f, 0.018f, 0.06f), c, 0.5f);
+                    b2.transform.localRotation = Quaternion.Euler(0, 30f, 0);
+                    NoCol(Part(root, new Vector3(0, 0.01f, 0.12f), new Vector3(0.06f, 0.004f, 0.06f), new Color(0.15f, 0.45f, 0.75f)));
+                    rb.mass = 0.3f;
+                    g.SetGrip(new Vector3(0.2f, 0, 0.0f), Quaternion.Euler(0, 0, 90f));
+                    d = Dealer(root, 4f, 0.5f, false, ToolKind.None);
+                    root.AddComponent<Boomerang>();
+                    break;
+                }
+                case ItemKind.FireworkLauncher:
+                {
+                    Part(root, new Vector3(0, -0.05f, -0.01f), new Vector3(0.04f, 0.11f, 0.05f), new Color(0.2f, 0.2f, 0.2f));
+                    Part(root, new Vector3(0, 0.04f, 0.12f), new Vector3(0.09f, 0.09f, 0.46f), new Color(0.15f, 0.35f, 0.75f), 0.5f, 0.2f);
+                    for (int k = 0; k < 4; k++)
+                        NoCol(Part(root, new Vector3(0, 0.04f, -0.02f + k * 0.1f), new Vector3(0.095f, 0.095f, 0.025f), Color.HSVToRGB(k / 4f, 0.8f, 1f)));
+                    rb.mass = 1.6f;
+                    g.SetGrip(new Vector3(0, -0.05f, -0.01f), Quaternion.LookRotation(Vector3.up, Vector3.back));
+                    root.AddComponent<FireworkLauncher>();
+                    break;
+                }
+                case ItemKind.Cod: case ItemKind.Salmon: case ItemKind.TropicalFish: case ItemKind.Pufferfish:
+                {
+                    Color body, belly, fin; Vector3 size;
+                    switch (kind)
+                    {
+                        case ItemKind.Salmon: body = new Color(0.62f, 0.36f, 0.34f); belly = new Color(0.9f, 0.55f, 0.45f); fin = new Color(0.35f, 0.4f, 0.42f); size = new Vector3(0.07f, 0.1f, 0.34f); break;
+                        case ItemKind.TropicalFish: body = new Color(0.98f, 0.5f, 0.1f); belly = Color.white; fin = new Color(0.1f, 0.1f, 0.1f); size = new Vector3(0.04f, 0.1f, 0.15f); break;
+                        case ItemKind.Pufferfish: body = new Color(0.9f, 0.8f, 0.3f); belly = new Color(0.95f, 0.95f, 0.85f); fin = new Color(0.45f, 0.6f, 0.75f); size = new Vector3(0.13f, 0.13f, 0.15f); break;
+                        default: body = new Color(0.62f, 0.55f, 0.4f); belly = new Color(0.9f, 0.86f, 0.74f); fin = new Color(0.5f, 0.42f, 0.3f); size = new Vector3(0.06f, 0.09f, 0.3f); break;
+                    }
+                    Part(root, Vector3.zero, size, body, 0.75f);
+                    NoCol(Part(root, new Vector3(0, -size.y * 0.32f, 0), new Vector3(size.x * 1.02f, size.y * 0.4f, size.z * 0.9f), belly, 0.75f));
+                    NoCol(Part(root, new Vector3(0, 0, -size.z * 0.6f), new Vector3(size.x * 0.4f, size.y * 1.1f, size.z * 0.22f), fin, 0.5f));
+                    NoCol(Part(root, new Vector3(0, size.y * 0.55f, 0), new Vector3(size.x * 0.3f, size.y * 0.3f, size.z * 0.4f), fin, 0.5f));
+                    foreach (var sx in new[] { -1f, 1f })
+                        NoCol(Part(root, new Vector3(sx * size.x * 0.5f, size.y * 0.15f, size.z * 0.36f), new Vector3(0.006f, size.y * 0.16f, size.y * 0.16f), Color.black, 0.9f));
+                    if (kind == ItemKind.TropicalFish)
+                        foreach (var z in new[] { 0.02f, -0.03f }) NoCol(Part(root, new Vector3(0, 0, z), new Vector3(size.x * 1.05f, size.y * 1.02f, 0.015f), Color.white, 0.6f));
+                    if (kind == ItemKind.Pufferfish)
+                        for (int k = 0; k < 10; k++) { var sp = NoCol(Part(root, Random.onUnitSphere * 0.07f, new Vector3(0.01f, 0.01f, 0.03f), new Color(0.95f, 0.9f, 0.7f))); sp.transform.localRotation = Quaternion.LookRotation(sp.transform.localPosition); }
+                    MakeFood(root, rb, kind == ItemKind.Salmon ? 0.9f : 0.6f, FoodKind.Meat, kind == ItemKind.Pufferfish ? -20f : 18f, 4, false, new Color(0.95f, 0.75f, 0.65f));
+                    root.GetComponent<Sliceable>().Bleeds = true;
+                    root.AddComponent<FishFlop>();
                     break;
                 }
                 case ItemKind.Apple:

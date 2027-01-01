@@ -71,7 +71,8 @@ namespace BlockForge
         public static bool ShowSign = true;
         public static bool AmbientOcclusion = true;  // coins de blocs ombrés (au prochain lancement)
         public static bool HdTextures = true;        // textures haute définition lissées (au prochain lancement)
-        public static bool Cinematic = true;         // rendu cinéma : tonemapping + étalonnage des couleurs
+        public static bool Cinematic = true;
+        public static bool Wildlife = true;         // oiseaux, papillons, lucioles, poissons         // rendu cinéma : tonemapping + étalonnage des couleurs
         public static bool Collapse = true;          // blocs non soutenus qui s'effondrent
         public static bool WaterPhysics = true;      // flottaison et freinage dans l'eau
         public static bool LiveEnabled = true;       // mode Live TikTok (connexion au pont Termux)
@@ -127,7 +128,7 @@ namespace BlockForge
             Particles = F("parts", Particles); DayCycle = B("daycyc", DayCycle); DayMinutes = F("daymin", DayMinutes);
             TimeOfDay = F("tod", TimeOfDay); Msaa = I("msaa", Msaa); ShowFps = B("fps", ShowFps);
             ShowWrist = B("wrist", ShowWrist); ShowSign = B("sign", ShowSign);
-            AmbientOcclusion = B("ao", AmbientOcclusion); HdTextures = B("hdtex", HdTextures); Cinematic = B("cine", Cinematic);
+            AmbientOcclusion = B("ao", AmbientOcclusion); HdTextures = B("hdtex", HdTextures); Cinematic = B("cine", Cinematic); Wildlife = B("wild", Wildlife);
             Collapse = B("collapse", Collapse); WaterPhysics = B("wphys", WaterPhysics);
             LiveEnabled = B("live", LiveEnabled); LiveHost = PlayerPrefs.GetString("bf_livehost", LiveHost);
             MasterVolume = F("vol", MasterVolume); SfxVolume = F("sfx", SfxVolume); AmbienceVolume = F("amb", AmbienceVolume);
@@ -147,7 +148,7 @@ namespace BlockForge
             SF("laser", LaserRange); SB("ghost", ShowGhost); SB("lbreak", LaserBreak); SF("mine", MiningPower); SB("bfx", BreakEffects);
             SF("rscale", RenderScale); SI("shadows", Shadows); SF("fog", FogDistance); SF("parts", Particles); SB("daycyc", DayCycle);
             SF("daymin", DayMinutes); SF("tod", TimeOfDay); SI("msaa", Msaa); SB("fps", ShowFps); SB("wrist", ShowWrist); SB("sign", ShowSign);
-            SB("ao", AmbientOcclusion); SB("hdtex", HdTextures); SB("cine", Cinematic); SB("collapse", Collapse); SB("wphys", WaterPhysics); SB("live", LiveEnabled); PlayerPrefs.SetString("bf_livehost", LiveHost ?? "");
+            SB("ao", AmbientOcclusion); SB("hdtex", HdTextures); SB("cine", Cinematic); SB("wild", Wildlife); SB("collapse", Collapse); SB("wphys", WaterPhysics); SB("live", LiveEnabled); PlayerPrefs.SetString("bf_livehost", LiveHost ?? "");
             SF("vol", MasterVolume); SF("sfx", SfxVolume); SF("amb", AmbienceVolume); SI("wtype", WorldType); SI("map", MapType); SB("arenaprot", ArenaIndestructible); SB("towercp", TowerCheckpoints);
             SI("weather", Weather); SB("wauto", WeatherAuto); SF("wint", WeatherIntensity); SB("clouds", Clouds);
             PlayerPrefs.Save();

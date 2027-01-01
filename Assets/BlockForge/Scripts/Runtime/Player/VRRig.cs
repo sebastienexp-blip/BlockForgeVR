@@ -39,6 +39,9 @@ namespace BlockForge.Player
         public float VerticalSpeed => _vy;
         public CharacterController Controller => _cc;
         /// <summary>Élan donné au joueur (pouvoirs, explosions…).</summary>
+        public delegate bool MoveOverride(VRRig rig, float dt, out Vector3 vel);
+        /// <summary>Déplacements imposés par un objet (grappin…).</summary>
+        public static event MoveOverride ExternalMove;
         public void Launch(Vector3 v) { _vy = v.y; _knock = new Vector3(v.x, 0f, v.z); }
         Vector3 _knock;
         bool _snapReady = true;
@@ -224,6 +227,16 @@ namespace BlockForge.Player
                 AfterMove();
                 return;
             }
+            // Gadgets (grappin…) qui tirent le joueur
+            if (ExternalMove != null)
+                foreach (MoveOverride f in ExternalMove.GetInvocationList())
+                    if (f(this, dt, out var gv))
+                    {
+                        _vy = 0f; _knock = Vector3.zero; _overrideVel = gv; _wasOverride = true;
+                        _cc.Move(gv * dt);
+                        AfterMove();
+                        return;
+                    }
             // Pouvoirs : vol, balancement à la toile… (le pouvoir gère tout le déplacement)
             if (PowerSystem.Instance != null && PowerSystem.Instance.MovementOverride(this, L.Stick, dt, out var pv))
             {

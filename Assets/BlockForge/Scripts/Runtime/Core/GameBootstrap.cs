@@ -66,6 +66,8 @@ namespace BlockForge
             UI.WatchMenu.Create();
             EnvironmentController.Create(sun, sky, sign);
             PostFx.Create();
+            Achievements.Create();
+            Wildlife.Create();
             WaterPhysics.Create();
             Live.LiveLink.Create();
             CaptureDirector.TryStart();

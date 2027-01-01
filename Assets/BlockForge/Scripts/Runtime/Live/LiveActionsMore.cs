@@ -411,6 +411,7 @@ namespace BlockForge.Live
                 }
                 case LiveAct.ToutNormal: ResetAll(); break;
                 case LiveAct.Familier: LivePets.Adopt(who, r.what); break;
+                default: RunV29(j, r, who, n, pw); break;
             }
         }
 

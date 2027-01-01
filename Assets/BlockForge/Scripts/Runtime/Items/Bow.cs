@@ -215,6 +215,7 @@ namespace BlockForge.Items
             if (part != null && part.Owner != null)
             {
                 if (_hostile && part.Owner.IsHostile) { Destroy(gameObject); return; } // pas de tir ami
+                if (!_hostile) Achievements.Add("arrow");
                 float adm = (_damage > 0 ? _damage * speed / 30f : speed * 1.6f) * Settings.WeaponDamage;
                 part.Owner.TakeHit(part, adm, false, Vector3.zero, contact.point);
                 part.Owner.GoreHit(part, contact.point, -c.relativeVelocity, adm, true, false, true);

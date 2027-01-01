@@ -22,6 +22,8 @@ namespace BlockForge.Live
         Aimant, Levitation, GraviteInversee, GraviteLourde, SuperSaut, Vitesse, Invincible, Brouillard, Eclipse, TempsAccelere,
         Purge, Geler, Fete, Confettis, CommentaireGeant, PhotoGeante, Statue, RoueChance, ToutNormal, Glissade,
         Familier,
+        // v0.29
+        PluiePoissons, BouquetFinal, VoteDuChat, Trampolines, Aurore, Gadget,
         Count
     }
 
@@ -94,6 +96,12 @@ namespace BlockForge.Live
         public int petsMax = 30;                                // familiers présents en même temps
         public int petsAtStart = 8;                             // familiers déjà là au lancement
         // Panneau des cadeaux et effets (dans le monde)
+        // Événements : vote du chat, objectif de pièces
+        public int rev;                                         // version des réglages (ajout des nouvelles règles)
+        public int voteEvery = 0, voteOptions = 3;              // minutes entre deux votes automatiques (0 = à la main)
+        public float voteSeconds = 30f;
+        public int goalCoins = 0, goalAct = (int)LiveAct.Fete;   // objectif de pièces (0 = pas d'objectif)
+        public bool goalRepeat = true;
         public bool boardShow = true;
         public float boardX, boardY = -999f, boardZ, boardYaw, boardScale = 1f;
         public bool boardCoins = true, boardCommands = true, boardLikes = true;
@@ -124,7 +132,7 @@ namespace BlockForge.Live
             "!foudre", "!tnt", "!blocs", "!pluie", "!orage", "!neige", "!soleil", "!nuit", "!jour", "!lune", "!ralenti",
             "!saut", "!soin", "!tour", "!mur", "!cage", "!feu", "!ko", "!teleport", "!merci", "bonjour",
             "!photo", "!tornade", "!roue", "!fete", "!dis", "!troupeau", "!statue", "!aimant", "!trounoir", "!maison", "!coffre", "!or",
-            "!confettis", "!seisme", "!geler", "!purge", "!invasion", "!bagarre", "!garde", "!zoo", "!pyramide", "!escalier", "!piscine", "!vitesse", "!familier", "!chien", "!chat"
+            "!confettis", "!seisme", "!geler", "!purge", "!invasion", "!bagarre", "!garde", "!zoo", "!pyramide", "!escalier", "!piscine", "!vitesse", "!familier", "!chien", "!chat", "!poisson", "!fusee", "!vote", "!trampoline", "!aurore", "!gadget"
         };
 
         public static readonly string[] TrigNames = { "Cadeau", "Commentaire", "Likes", "Abonnement", "Partage", "Arrivée" };
@@ -144,7 +152,8 @@ namespace BlockForge.Live
             "Brouillard", "Éclipse", "Temps accéléré",
             "Purge des ennemis", "Geler tout le monde", "Fête", "Confettis", "Commentaire en grand", "Photo géante",
             "Statue du spectateur", "Roue de la chance", "Tout redevient normal", "Tout rebondit",
-            "Familier (chien ou chat)"
+            "Familier (chien ou chat)",
+            "Pluie de poissons", "Bouquet final (fusées)", "Vote du chat", "Trampolines", "Aurore boréale", "Gadget dans la main"
         };
 
         public static readonly string[] CatNames = { "Créatures", "Objets", "Constructions", "Destruction", "Ciel & météo", "Physique", "Joueur", "Spécial" };
@@ -158,16 +167,16 @@ namespace BlockForge.Live
                 case LiveAct.Tireurs: case LiveAct.ArmeeAllies: case LiveAct.Troupeau: case LiveAct.Zoo: case LiveAct.PluieAnimaux: case LiveAct.Familier:
                     return LiveCat.Creatures;
                 case LiveAct.Arme: case LiveAct.PluieArmes: case LiveAct.Objet: case LiveAct.Coffre: case LiveAct.PluieNourriture:
-                case LiveAct.PluieOr: case LiveAct.PluieBallons: case LiveAct.PluieCaisses: case LiveAct.PluieFleches: case LiveAct.PluieBlocs:
+                case LiveAct.PluieOr: case LiveAct.PluieBallons: case LiveAct.PluieCaisses: case LiveAct.PluieFleches: case LiveAct.PluieBlocs: case LiveAct.PluiePoissons: case LiveAct.Gadget:
                     return LiveCat.Objets;
                 case LiveAct.Tour: case LiveAct.Mur: case LiveAct.Cage: case LiveAct.Maison: case LiveAct.Pyramide: case LiveAct.Escalier:
-                case LiveAct.ArbreGeant: case LiveAct.Piscine: case LiveAct.Statue:
+                case LiveAct.ArbreGeant: case LiveAct.Piscine: case LiveAct.Statue: case LiveAct.Trampolines:
                     return LiveCat.Construction;
                 case LiveAct.Explosion: case LiveAct.Meteores: case LiveAct.Foudre: case LiveAct.PluieTnt: case LiveAct.Trappe: case LiveAct.Inondation:
                 case LiveAct.ChampDeMines: case LiveAct.BombeNucleaire: case LiveAct.FrappeAerienne: case LiveAct.Seisme: case LiveAct.Purge:
                     return LiveCat.Destruction;
                 case LiveAct.Meteo: case LiveAct.Nuit: case LiveAct.Jour: case LiveAct.Brouillard: case LiveAct.Eclipse: case LiveAct.TempsAccelere:
-                case LiveAct.FeuArtifice: case LiveAct.Confettis:
+                case LiveAct.FeuArtifice: case LiveAct.Confettis: case LiveAct.BouquetFinal: case LiveAct.Aurore:
                     return LiveCat.Ciel;
                 case LiveAct.GraviteLune: case LiveAct.Ralenti: case LiveAct.Tornade: case LiveAct.TrouNoir: case LiveAct.OndeDeChoc: case LiveAct.Aimant:
                 case LiveAct.Levitation: case LiveAct.GraviteInversee: case LiveAct.GraviteLourde: case LiveAct.TousAuSol: case LiveAct.Geler: case LiveAct.Glissade:
@@ -197,7 +206,7 @@ namespace BlockForge.Live
         {
             LiveAct.Ennemi, LiveAct.PluieZombies, LiveAct.Invasion, LiveAct.Bagarre, LiveAct.GardeDuCorps, LiveAct.Tireurs, LiveAct.ArmeeAllies,
             LiveAct.Troupeau, LiveAct.Zoo, LiveAct.PluieAnimaux, LiveAct.Coffre, LiveAct.PluieNourriture, LiveAct.PluieOr, LiveAct.PluieBallons,
-            LiveAct.PluieCaisses, LiveAct.PluieFleches, LiveAct.ChampDeMines, LiveAct.FrappeAerienne, LiveAct.Confettis
+            LiveAct.PluieCaisses, LiveAct.PluieFleches, LiveAct.ChampDeMines, LiveAct.FrappeAerienne, LiveAct.Confettis, LiveAct.PluiePoissons, LiveAct.BouquetFinal, LiveAct.Trampolines
         };
         static readonly HashSet<LiveAct> PowerActs = new HashSet<LiveAct>
         {
@@ -207,11 +216,11 @@ namespace BlockForge.Live
         static readonly HashSet<LiveAct> DurationActs = new HashSet<LiveAct>
         {
             LiveAct.Tornade, LiveAct.TrouNoir, LiveAct.Seisme, LiveAct.Aimant, LiveAct.Levitation, LiveAct.GraviteInversee, LiveAct.GraviteLourde,
-            LiveAct.SuperSaut, LiveAct.Vitesse, LiveAct.Invincible, LiveAct.Brouillard, LiveAct.Eclipse, LiveAct.TempsAccelere, LiveAct.Geler, LiveAct.Glissade, LiveAct.Fete
+            LiveAct.SuperSaut, LiveAct.Vitesse, LiveAct.Invincible, LiveAct.Brouillard, LiveAct.Eclipse, LiveAct.TempsAccelere, LiveAct.Geler, LiveAct.Glissade, LiveAct.Fete, LiveAct.Aurore, LiveAct.Trampolines
         };
         static readonly HashSet<LiveAct> WhatActs = new HashSet<LiveAct>
         {
-            LiveAct.Ennemi, LiveAct.Troupeau, LiveAct.PluieAnimaux, LiveAct.GardeDuCorps, LiveAct.Familier, LiveAct.Maison, LiveAct.Pyramide, LiveAct.Escalier, LiveAct.Statue
+            LiveAct.Ennemi, LiveAct.Troupeau, LiveAct.PluieAnimaux, LiveAct.GardeDuCorps, LiveAct.Familier, LiveAct.Maison, LiveAct.Pyramide, LiveAct.Escalier, LiveAct.Statue, LiveAct.Gadget
         };
 
         public static bool UsesPower(LiveAct a) => PowerActs.Contains(a) || a == LiveAct.Boss || a == LiveAct.Explosion || a == LiveAct.Meteores || a == LiveAct.Foudre || a == LiveAct.Propulsion
@@ -228,7 +237,13 @@ namespace BlockForge.Live
                 if (File.Exists(PathFile))
                 {
                     var c = JsonUtility.FromJson<LiveConfig>(File.ReadAllText(PathFile));
-                    if (c != null && c.rules != null) { Cfg = c; foreach (var r in Cfg.rules) r.lastByUser = new Dictionary<string, float>(); ApplyDisplay(); return; }
+                    if (c != null && c.rules != null)
+                    {
+                        Cfg = c;
+                        if (Cfg.rev < 29) { Cfg.rules.AddRange(V29Rules().FindAll(nr => !Cfg.rules.Exists(x => x.trig == nr.trig && x.gift == nr.gift && x.word == nr.word))); Cfg.rev = 29; try { File.WriteAllText(PathFile, JsonUtility.ToJson(Cfg, true)); } catch { } }
+                        foreach (var r in Cfg.rules) r.lastByUser = new Dictionary<string, float>();
+                        ApplyDisplay(); return;
+                    }
                 }
             }
             catch (Exception e) { Debug.LogWarning("[Live] Règles illisibles : " + e.Message); }
@@ -275,6 +290,16 @@ namespace BlockForge.Live
             => new LiveRule { trig = LiveTrigger.Cadeau, gift = gift, act = a, count = count, what = what, power = power, combo = combo };
         static LiveRule C(string word, LiveAct a, int count = 1, string what = "", float userCd = 20f, float cd = 3f)
             => new LiveRule { trig = LiveTrigger.Commentaire, word = word, act = a, count = count, what = what, userCooldown = userCd, cooldown = cd, announce = false };
+
+        /// <summary>Règles ajoutées en v0.29 (aussi ajoutées aux réglages déjà sauvegardés).</summary>
+        static List<LiveRule> V29Rules() => new List<LiveRule>
+        {
+            C("!poisson", LiveAct.PluiePoissons, 1, "", 45f, 8f),
+            C("!fusee", LiveAct.BouquetFinal, 1, "", 60f, 10f),
+            C("!trampoline", LiveAct.Trampolines, 1, "", 40f, 8f),
+            C("!aurore", LiveAct.Aurore, 1, "", 120f, 60f),
+            C("!gadget", LiveAct.Gadget, 1, "", 60f, 10f),
+        };
 
         public static LiveConfig Defaults()
         {
@@ -334,6 +359,8 @@ namespace BlockForge.Live
             r.Add(C("!familier", LiveAct.Familier, 1, "", 30f, 2f));
             r.Add(new LiveRule { trig = LiveTrigger.Partage, act = LiveAct.FeuArtifice, count = 2 });
             r.Add(new LiveRule { on = false, trig = LiveTrigger.Arrivee, act = LiveAct.Pnj, count = 1, announce = false, userCooldown = 600f });
+            r.AddRange(V29Rules());
+            c.rev = 29;
             return c;
         }
 
@@ -416,9 +443,11 @@ namespace BlockForge.Live
                 case "gift":
                     Remember(RecentGifts, m.g, 24);
                     LearnPrice(m.g, m.d);
+                    LiveEvents.OnGift(who, Math.Max(1, m.c) * Math.Max(1, m.d > 0 ? m.d : PriceOf(m.g)));
                     FireMatching(r => r.trig == LiveTrigger.Cadeau && GiftMatches(r, m), who, uid, Mathf.Max(1, m.c), "pour " + m.g + (m.c > 1 ? " x" + m.c : ""), true);
                     break;
                 case "chat":
+                    if (LiveEvents.OnChat(who, m.m)) break;   // c'était un vote
                     var words = Norm(m.m).Split(new[] { ' ', ',', '.', '?' }, StringSplitOptions.RemoveEmptyEntries);
                     if (words.Length > 0 && words[0].StartsWith("!")) Remember(RecentWords, words[0], 24);
                     FireMatching(r => r.trig == LiveTrigger.Commentaire && WordMatches(r, m.m), who, uid, 1, "", false);
