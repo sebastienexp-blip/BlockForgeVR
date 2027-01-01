@@ -71,10 +71,10 @@ namespace BlockForge
         static void Cell(int x, int z, int y)
         {
             uint h = (uint)(x * 73856093 ^ z * 19349663); float R() { h ^= h << 13; h ^= h >> 17; h ^= h << 5; return (h & 0xFFFFFF) / 16777216f; } R(); R();
-            float dens = Mathf.PerlinNoise(x * 0.13f + 31f, z * 0.13f + 7f); int n = 9 + Mathf.RoundToInt(dens * 12f); float tall = 0.14f + dens * 0.16f;
+            float dens = Mathf.PerlinNoise(x * 0.13f + 31f, z * 0.13f + 7f); int n = 14 + Mathf.RoundToInt(dens * 15f); float tall = 0.12f + dens * 0.15f;
             for (int i = 0; i < n; i++)
             {
-                float px = x + R(), pz = z + R(), a = R() * 6.2832f, hh = tall * (0.65f + R() * 0.75f), wd = 0.011f + R() * 0.009f, sd = R(); var s = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)); var f = new Vector3(-s.z, 0f, s.x) * hh * (0.12f + R() * 0.35f); var b = new Vector3(px, y - 0.01f, pz);
+                float px = x + R(), pz = z + R(), a = R() * 6.2832f, hh = tall * (0.65f + R() * 0.75f), wd = 0.0075f + R() * 0.0065f, sd = R(); var s = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)); var f = new Vector3(-s.z, 0f, s.x) * hh * (0.12f + R() * 0.35f); var b = new Vector3(px, y - 0.01f, pz);
                 int k = V.Count; void A(Vector3 p, float t) { V.Add(p); U.Add(new Vector4(t, sd, px, pz)); C.Add(new Color(0, 0, 0, 0)); }
                 A(b - s * wd, 0f); A(b + s * wd, 0f); A(b + f * 0.35f - s * wd * 0.8f + Vector3.up * hh * 0.55f, 0.55f); A(b + f * 0.35f + s * wd * 0.8f + Vector3.up * hh * 0.55f, 0.55f); A(b + f + Vector3.up * hh, 1f);
                 T.Add(k); T.Add(k + 2); T.Add(k + 1); T.Add(k + 1); T.Add(k + 2); T.Add(k + 3); T.Add(k + 2); T.Add(k + 4); T.Add(k + 3);

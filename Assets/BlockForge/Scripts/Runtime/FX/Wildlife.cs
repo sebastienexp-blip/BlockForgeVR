@@ -149,6 +149,24 @@ namespace BlockForge
             return new Vector3(x + Random.value, w.GroundNear(x, z, head.y - 1.5f) + Random.Range(y0, y1), z + Random.value);
         }
 
+        static Material _wingMat;
+        static void WingObj(Transform p, Mesh m, float side) { var g = new GameObject("aile"); g.transform.SetParent(p, false); g.transform.localScale = new Vector3(side, 1f, 1f); g.AddComponent<MeshFilter>().sharedMesh = m; var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = _wingMat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; }
+
+        /// <summary>Aile de papillon : aile avant et aile arrière dessinées, cœur coloré, bord sombre et petits points clairs.</summary>
+        static Mesh Wing(Color c)
+        {
+            var V = new List<Vector3>(); var C = new List<Color>(); var T = new List<int>(); var dark = new Color(0.06f, 0.045f, 0.05f, 1f); c.a = 1f; var deep = c * 0.62f; deep.a = 1f;
+            void Part(Vector2[] o, Vector2 mid, float h)
+            {
+                int n = o.Length, k = V.Count; V.Add(new Vector3(mid.x, h, mid.y)); C.Add(c); for (int i = 0; i < n; i++) { var q = Vector2.Lerp(mid, o[i], 0.66f); V.Add(new Vector3(q.x, h, q.y)); C.Add(Color.Lerp(c, deep, 0.6f)); } for (int i = 0; i < n; i++) { var q = Vector2.Lerp(mid, o[i], 0.76f); V.Add(new Vector3(q.x, h, q.y)); C.Add(dark); } for (int i = 0; i < n; i++) { V.Add(new Vector3(o[i].x, h, o[i].y)); C.Add(dark); }
+                for (int i = 0; i < n; i++) { int j = (i + 1) % n; T.AddRange(new[] { k, k + 1 + i, k + 1 + j }); for (int r = 0; r < 2; r++) { int a = k + 1 + r * n + i, b = k + 1 + r * n + j; T.AddRange(new[] { a, a + n, b, b, a + n, b + n }); } }
+                for (int i = 1; i < n - 1; i++) { var q = Vector2.Lerp(mid, o[i], 0.88f); int d = V.Count; const float s = 0.0016f; V.Add(new Vector3(q.x - s, h + 0.0004f, q.y)); V.Add(new Vector3(q.x, h + 0.0004f, q.y + s)); V.Add(new Vector3(q.x + s, h + 0.0004f, q.y)); V.Add(new Vector3(q.x, h + 0.0004f, q.y - s)); for (int z = 0; z < 4; z++) C.Add(new Color(1f, 0.97f, 0.9f, 1f)); T.AddRange(new[] { d, d + 1, d + 2, d, d + 2, d + 3 }); }
+            }
+            Part(new[] { new Vector2(0.001f, 0.006f), new Vector2(0.012f, 0.024f), new Vector2(0.030f, 0.039f), new Vector2(0.043f, 0.040f), new Vector2(0.046f, 0.030f), new Vector2(0.040f, 0.013f), new Vector2(0.024f, 0.002f) }, new Vector2(0.024f, 0.019f), 0.0006f);
+            Part(new[] { new Vector2(0.001f, 0.003f), new Vector2(0.022f, 0.003f), new Vector2(0.035f, -0.006f), new Vector2(0.034f, -0.019f), new Vector2(0.024f, -0.031f), new Vector2(0.013f, -0.030f), new Vector2(0.005f, -0.016f) }, new Vector2(0.018f, -0.012f), 0f);
+            var m = new Mesh { name = "Aile" }; m.SetVertices(V); m.SetColors(C); m.SetTriangles(T, 0); m.RecalculateBounds(); return m;
+        }
+
         void UpdateButterflies(VRRig rig, VoxelWorld w, bool want)
         {
             if (!want) { HideBugs(_butterflies); return; }
@@ -157,13 +175,14 @@ namespace BlockForge
             {
                 var t = new GameObject("Papillon").transform;
                 t.SetParent(transform, false);
-                t.localScale = Vector3.one * Random.Range(1.1f, 1.7f);
+                t.localScale = Vector3.one * Random.Range(0.85f, 1.35f);
                 var bug = new Bug { T = t, Phase = Random.value * 10f };
                 var c = Color.HSVToRGB(new[] { 0.08f, 0.14f, 0.58f, 0.82f, 0.0f, 0.55f }[Random.Range(0, 6)], Random.Range(0.55f, 0.9f), 1f);
-                var m = Mats.Lit(c, 0.3f);
-                Box(t, Vector3.zero, new Vector3(0.012f, 0.012f, 0.06f), _birdMat);
-                bug.WL = new GameObject("g").transform; bug.WL.SetParent(t, false); Box(bug.WL, new Vector3(-0.037f, 0, 0.008f), new Vector3(0.074f, 0.003f, 0.07f), m);
-                bug.WR = new GameObject("d").transform; bug.WR.SetParent(t, false); Box(bug.WR, new Vector3(0.037f, 0, 0.008f), new Vector3(0.074f, 0.003f, 0.07f), m);
+                if (_wingMat == null) { _wingMat = Mats.Fx(false, null, true, false, true, 1.15f); _wingMat.SetFloat("_ZW", 1f); _wingMat.renderQueue = 2450; }
+                var wm = Wing(c);
+                Box(t, new Vector3(0, 0, 0.002f), new Vector3(0.0055f, 0.0055f, 0.040f), _birdMat);
+                bug.WL = new GameObject("g").transform; bug.WL.SetParent(t, false); WingObj(bug.WL, wm, -1f);
+                bug.WR = new GameObject("d").transform; bug.WR.SetParent(t, false); WingObj(bug.WR, wm, 1f);
                 bug.Home = new Vector3(99999f, 0, 0);
                 _butterflies.Add(bug);
             }

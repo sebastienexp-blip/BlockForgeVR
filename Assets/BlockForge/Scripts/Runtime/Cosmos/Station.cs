@@ -91,11 +91,11 @@ namespace BlockForge.Cosmos
             foreach (float s in new[] { -1f, 1f }) { Cube(new Vector3(s * 6.3f, 5.6f, hd - 0.25f), new Vector3(0.12f, 4.7f, 0.25f), _stripM, false); Cube(new Vector3(0, 5.6f + s * 2.35f, hd - 0.25f), new Vector3(12.7f, 0.12f, 0.25f), _stripM, false); }
             _board = WristDisplay.MakeText(_hall, "Écran", 0.075f, new Color(0.65f, 0.95f, 1f), TextAnchor.MiddleCenter); _board.alignment = TextAlignment.Center; _board.transform.localPosition = new Vector3(0, 5.6f, hd - 0.34f); _board.transform.localRotation = Quaternion.identity;
             Bot(new Vector3(-2f, 1.75f, hd - 2.0f), 0f); Bot(new Vector3(2.2f, 1.75f, hd - 2.0f), 2f);
-            Stands(hw, hd);
+            Stands(hw, hd); Honors(hw);
             StaticCombine();
         }
         Material _goldBrass => Mats.Lit(new Color(0.85f, 0.55f, 0.22f), 0.75f, 0.8f);
-        void StaticCombine() { var l = new List<GameObject>(); foreach (var r in _hall.GetComponentsInChildren<MeshRenderer>()) { bool dyn = r.GetComponent<TextMesh>() != null; foreach (var b in _bots) if (r.transform.IsChildOf(b.t)) dyn = true; foreach (var s in _stands) if (s.Icon != null && r.transform.IsChildOf(s.Icon)) dyn = true; if (!dyn) l.Add(r.gameObject); } StaticBatchingUtility.Combine(l.ToArray(), _hall.gameObject); }
+        void StaticCombine() { var l = new List<GameObject>(); foreach (var r in _hall.GetComponentsInChildren<MeshRenderer>()) { bool dyn = r.GetComponent<TextMesh>() != null; foreach (var b in _bots) if (r.transform.IsChildOf(b.t)) dyn = true; foreach (var s in _stands) if (s.Icon != null && r.transform.IsChildOf(s.Icon)) dyn = true; foreach (var h in _holo) if (r.transform.IsChildOf(h.t)) dyn = true; if (!dyn) l.Add(r.gameObject); } StaticBatchingUtility.Combine(l.ToArray(), _hall.gameObject); }
 
         void Bot(Vector3 p, float ph)
         {
@@ -103,6 +103,32 @@ namespace BlockForge.Cosmos
             Prim(PrimitiveType.Sphere, t, new Vector3(0, -0.42f, 0), new Vector3(0.5f, 0.62f, 0.44f), w); Prim(PrimitiveType.Sphere, t, new Vector3(0, -0.3f, -0.17f), new Vector3(0.16f, 0.16f, 0.1f), e);
             var h = new GameObject("Tête").transform; h.SetParent(t, false); Prim(PrimitiveType.Sphere, h, Vector3.zero, new Vector3(0.46f, 0.38f, 0.42f), w); Prim(PrimitiveType.Sphere, h, new Vector3(0, 0, -0.07f), new Vector3(0.38f, 0.26f, 0.34f), d); foreach (float s in new[] { -1f, 1f }) { Prim(PrimitiveType.Sphere, h, new Vector3(s * 0.075f, 0.01f, -0.235f), new Vector3(0.05f, 0.08f, 0.02f), e); Prim(PrimitiveType.Sphere, t, new Vector3(s * 0.33f, -0.42f, -0.02f), new Vector3(0.13f, 0.34f, 0.15f), w, false, Quaternion.Euler(0, 0, s * 14f)); } Prim(PrimitiveType.Cylinder, h, new Vector3(0, 0.24f, 0), new Vector3(0.02f, 0.07f, 0.02f), d); Prim(PrimitiveType.Sphere, h, new Vector3(0, 0.33f, 0), Vector3.one * 0.05f, e);
             _bots.Add((t, h, ph));
+        }
+
+        // ───────────────────────── Équipage d'honneur : les trois meilleurs donateurs en hologramme ─────────────────────────
+        readonly List<(Transform t, MeshRenderer photo, TextMesh name, float y)> _holo = new List<(Transform, MeshRenderer, TextMesh, float)>(); float _nextHolo; string _holoKey = "";
+        void Honors(float hw)
+        {
+            var beam = Mats.Fx(true, null, false, false, false, 0.9f); beam.SetColor("_BaseColor", new Color(0.25f, 0.7f, 1f)); beam.SetFloat("_Cull", 0f);
+            for (int i = 0; i < 3; i++)
+            {
+                var p = new Vector3(hw - 2.4f, 0f, -7.5f + i * 3.6f); Prim(PrimitiveType.Cylinder, _hall, p + Vector3.up * 0.12f, new Vector3(1.5f, 0.12f, 1.5f), _darkM, true); Prim(PrimitiveType.Cylinder, _hall, p + Vector3.up * 0.245f, new Vector3(1.25f, 0.01f, 1.25f), _stripM);
+                // faisceau : cône de lumière qui s'évase
+                var v = new List<Vector3>(); var c = new List<Color>(); var t = new List<int>(); for (int k = 0; k <= 28; k++) { float a = k * Mathf.PI * 2f / 28f; v.Add(new Vector3(Mathf.Cos(a) * 0.45f, 0f, Mathf.Sin(a) * 0.45f)); c.Add(new Color(1, 1, 1, 0.34f)); v.Add(new Vector3(Mathf.Cos(a) * 0.95f, 2.5f, Mathf.Sin(a) * 0.95f)); c.Add(new Color(1, 1, 1, 0f)); if (k < 28) { int b = k * 2; t.AddRange(new[] { b, b + 1, b + 2, b + 2, b + 1, b + 3 }); } }
+                var m = new Mesh { name = "Faisceau" }; m.SetVertices(v); m.SetColors(c); m.SetTriangles(t, 0); m.RecalculateBounds(); var root = new GameObject("Hologramme").transform; root.SetParent(_hall, false); root.localPosition = p + Vector3.up * 0.25f; var bg = new GameObject("Faisceau"); bg.transform.SetParent(root, false); bg.AddComponent<MeshFilter>().sharedMesh = m; bg.AddComponent<MeshRenderer>().sharedMaterial = beam;
+                var q = GameObject.CreatePrimitive(PrimitiveType.Quad); Destroy(q.GetComponent<Collider>()); q.transform.SetParent(root, false); q.transform.localPosition = new Vector3(0, 1.55f, 0); q.transform.localScale = Vector3.one * (i == 1 ? 1.25f : 1.05f); var mr = q.GetComponent<MeshRenderer>(); mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                var n = WristDisplay.MakeText(root, "Nom", 0.021f, new Color(0.75f, 0.95f, 1f), TextAnchor.MiddleCenter); n.alignment = TextAlignment.Center; n.transform.localPosition = new Vector3(0, 0.62f, 0); _holo.Add((root, mr, n, 1.55f));
+            }
+            var tt = WristDisplay.MakeText(_hall, "Titre", 0.034f, new Color(0.65f, 0.9f, 1f), TextAnchor.MiddleCenter); tt.text = "ÉQUIPAGE D'HONNEUR"; tt.transform.localPosition = new Vector3(hw - 0.7f, 6.9f, -3.9f); tt.transform.localRotation = Quaternion.Euler(0, 90f, 0);
+        }
+        void UpdateHonors(Vector3 head)
+        {
+            if (Time.time > _nextHolo)
+            {
+                _nextHolo = Time.time + 4f; var top = Live.LivePantheon.Top(3); string key = ""; foreach (var l in top) key += l.id + l.coins + "|"; int[] order = { 1, 0, 2 };
+                if (key != _holoKey || _holoKey == "") { _holoKey = key == "" ? " " : key; for (int i = 0; i < 3; i++) { int r = order[i]; bool on = r < top.Count; var h = _holo[i]; h.photo.gameObject.SetActive(on); h.name.text = on ? "<size=82>n° " + (r + 1) + "</size>\n" + top[r].name : "<size=70>place libre\noffre un cadeau</size>"; if (on) { var ph = h.photo; ph.sharedMaterial = Live.LiveAvatars.Get(new Live.Viewer(top[r].name, top[r].id, top[r].av), m => { if (ph != null) ph.sharedMaterial = m; }); } } }
+            }
+            foreach (var h in _holo) { var d = h.t.position - head; d.y = 0; if (d.sqrMagnitude > 0.05f) { var rot = Quaternion.LookRotation(d); h.photo.transform.rotation = rot; h.name.transform.rotation = rot; } h.photo.transform.localPosition = new Vector3(0, h.y + Mathf.Sin(Time.time * 1.4f + h.t.localPosition.z) * 0.05f, 0); }
         }
 
         // ───────────────────────── Boutique ─────────────────────────
@@ -132,6 +158,7 @@ namespace BlockForge.Cosmos
             var rig = VRRig.Instance; if (rig == null || _hall == null) return; float tm = Time.time; _ring.localRotation = Quaternion.Euler(0, 0, tm * 1.6f); var hp = rig.Head.position; float far = Distance(hp); if (far > 260f) return;
             _fieldM.SetColor("_BaseColor", new Color(0.25f, 0.65f, 1f, 0.07f + 0.03f * Mathf.Sin(tm * 1.7f)));
             foreach (var b in _bots) { b.t.localPosition = new Vector3(b.t.localPosition.x, 1.75f + Mathf.Sin(tm * 1.3f + b.ph) * 0.07f, b.t.localPosition.z); var d = hp - b.eye.position; if (d.sqrMagnitude > 0.1f) b.eye.rotation = Quaternion.Slerp(b.eye.rotation, Quaternion.LookRotation(-d), Time.deltaTime * 3f); }
+            UpdateHonors(hp);
             bool inside = Inside(rig.transform.position + Vector3.up * 0.5f);
             if (inside && !_in && (rig.Grounded || Ship.Aboard)) { _in = true; Missions.Event("station"); Achievements.Set("station", 1); Toast.Show("BIENVENUE À BORD", StationName, "Approche-toi d'un présentoir et appuie sur A pour acheter.\nTu as " + Credits.Value + " ◆ crédits.", new Color(0.5f, 0.85f, 1f), 5f, "✦", "ui/discover"); }
             if (!inside && far > 40f) _in = false;
