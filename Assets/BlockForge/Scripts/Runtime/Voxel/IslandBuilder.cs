@@ -16,12 +16,12 @@ namespace BlockForge.Voxel
             var rng = new System.Random(seed);
             int W = SeaLevel;
             int cx = SizeX / 2, cz = SizeZ / 2;
-            Block palmLog = Blocks.Find("Bois de palmier"), palmLeaves = Blocks.Find("Feuilles de palmier"), palmPlanks = Blocks.Find("Planches de palmier");
+            Block palmLog = Blocks.Find("Bois de palmier"), palmLeaves = Blocks.Find("Feuilles de jungle"), palmPlanks = Blocks.Find("Planches de palmier");
             Block jungleLog = Blocks.Find("Bois de jungle"), jungleLeaves = Blocks.Find("Feuilles de jungle");
             Block darkPlanks = Blocks.Find("Planches de chêne noir"), darkLog = Blocks.Find("Bois de chêne noir");
             Block magma = Blocks.Find("Magma"), hay = Blocks.Find("Botte de foin"), lantern = Blocks.Find("Lanterne marine");
             Block coralR = Blocks.Find("Corail rouge"), coralB = Blocks.Find("Corail bleu"), coralP = Blocks.Find("Corail rose");
-            Block basalt = Blocks.Find("Roche infernale"), moss = Blocks.Find("Mousse"), sandstone = Blocks.Find("Grès");
+            Block basalt = Blocks.Find("Basalte"), moss = Blocks.Find("Mousse"), sandstone = Blocks.Find("Grès");
             if (palmLog == Block.Air) palmLog = Block.Log; if (palmLeaves == Block.Air) palmLeaves = Block.Leaves; if (palmPlanks == Block.Air) palmPlanks = Block.Planks;
             if (jungleLog == Block.Air) jungleLog = Block.Log; if (jungleLeaves == Block.Air) jungleLeaves = Block.Leaves;
             if (darkPlanks == Block.Air) darkPlanks = Block.Planks; if (darkLog == Block.Air) darkLog = Block.Log;

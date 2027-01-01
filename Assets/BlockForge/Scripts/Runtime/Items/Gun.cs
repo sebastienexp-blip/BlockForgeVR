@@ -43,7 +43,7 @@ namespace BlockForge.Items
             t.transform.SetParent(transform, false);
             _tracer = t.AddComponent<LineRenderer>();
             _tracer.positionCount = 2; _tracer.startWidth = 0.012f; _tracer.endWidth = 0.004f;
-            _tracer.sharedMaterial = Mats.Additive(); _tracer.startColor = new Color(1f, 0.9f, 0.5f, 0.9f); _tracer.endColor = new Color(1f, 0.7f, 0.3f, 0f);
+            _tracer.sharedMaterial = Mats.Beam(); _tracer.startColor = new Color(1f, 0.9f, 0.5f, 0.9f); _tracer.endColor = new Color(1f, 0.7f, 0.3f, 0f);
             _tracer.enabled = false;
             var f = new GameObject("Flash");
             f.transform.SetParent(transform, false);

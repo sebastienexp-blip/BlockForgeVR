@@ -50,7 +50,7 @@ namespace BlockForge
                 var lg = new GameObject("Rayon" + h);
                 lg.transform.SetParent(transform, false);
                 var lr = lg.AddComponent<LineRenderer>();
-                lr.sharedMaterial = new Material(Mats.Additive());
+                lr.sharedMaterial = Mats.Beam();
                 lr.positionCount = 2; lr.enabled = false; lr.numCapVertices = 4;
                 lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 _beam[h] = lr;
@@ -75,7 +75,7 @@ namespace BlockForge
             main.simulationSpace = ParticleSystemSimulationSpace.World; main.startColor = new Color(1f, 0.85f, 0.25f, 0.7f); main.gravityModifier = -0.6f;
             var em = _aura.emission; em.rateOverTime = 120f;
             var sh = _aura.shape; sh.shapeType = ParticleSystemShapeType.Sphere; sh.radius = 0.5f;
-            ag.GetComponent<ParticleSystemRenderer>().sharedMaterial = new Material(Mats.Additive());
+            ag.GetComponent<ParticleSystemRenderer>().sharedMaterial = Mats.Fx(true, Mats.GlowTex, false, false, false, 1.5f);
         }
 
         public void OnChanged()
@@ -187,7 +187,7 @@ namespace BlockForge
                 lr.startWidth = lr.endWidth = 0.015f; lr.startColor = lr.endColor = Color.white;
                 return true;
             }
-            if (!_flying) return false;
+            if (!_flying && !Cosmos.SpaceTravel.FreeFlight) return false;
             var L = XRInput.Left; var R = XRInput.Right;
             var head = rig.Head;
             float speed = _saiyan ? 14f : 18f;
@@ -200,7 +200,11 @@ namespace BlockForge
             if (superman) { dir = reach.normalized; speed = 55f; }
             if (R.Primary && !superman) dir += Vector3.up;
             if (L.StickClick) dir += Vector3.down;
-            velocity = Vector3.ClampMagnitude(dir, 1f) * speed;
+            velocity = Vector3.ClampMagnitude(dir, 1f) * speed * Cosmos.SpaceTravel.SpeedFactor(head.position);
+            // en altitude, la vitesse monte et descend progressivement (inertie)
+            float inert = Mathf.InverseLerp(80f, 400f, head.position.y);
+            _flyVel = Vector3.Lerp(_flyVel, velocity, 1f - Mathf.Exp(-dt * Mathf.Lerp(30f, 2.2f, inert)));
+            velocity = _flyVel;
             // Petit flottement en vol stationnaire
             if (dir.sqrMagnitude < 0.01f) velocity = Vector3.up * Mathf.Sin(Time.time * 2f) * 0.15f;
             if (rig.Grounded && stick.sqrMagnitude < 0.01f && !R.Primary && Vector3.Dot(velocity, Vector3.up) <= 0.1f && _flyTime > 1f) { _flying = false; _flyTime = 0f; return false; }
@@ -208,6 +212,9 @@ namespace BlockForge
             return true;
         }
         float _flyTime;
+        Vector3 _flyVel;
+        /// <summary>Le joueur vole avec un pouvoir.</summary>
+        public static bool Flying => Instance != null && Instance._flying;
 
         /// <summary>Atterrissage après une chute : onde de choc du héros.</summary>
         public void OnLand(VRRig rig, float speed)
@@ -516,7 +523,7 @@ namespace BlockForge
             go.GetComponent<Renderer>().sharedMaterial = Mats.Unlit(col);
             var tr = go.AddComponent<TrailRenderer>();
             tr.time = 0.25f; tr.startWidth = size * 1.6f; tr.endWidth = 0f;
-            tr.sharedMaterial = new Material(Mats.Additive()); tr.startColor = col; tr.endColor = new Color(col.r, col.g, col.b, 0f);
+            tr.sharedMaterial = Mats.Beam(); tr.startColor = col; tr.endColor = new Color(col.r, col.g, col.b, 0f);
             tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             var pr = go.AddComponent<PowerProjectile>();
             pr.Velocity = dir * speed; pr.Gravity = gravity; pr.OnHit = onHit; pr.Radius = size;
@@ -662,7 +669,7 @@ namespace BlockForge
         {
             var g = new GameObject("Eclair");
             var lr = g.AddComponent<LineRenderer>();
-            lr.sharedMaterial = new Material(Mats.Additive()); lr.startColor = lr.endColor = c; lr.startWidth = lr.endWidth = 0.06f;
+            lr.sharedMaterial = Mats.Beam(); lr.startColor = lr.endColor = c; lr.startWidth = lr.endWidth = 0.06f;
             float t = 0f;
             while (t < dur)
             {
@@ -705,7 +712,7 @@ namespace BlockForge
                 go.transform.position = target + new Vector3(Random.Range(-20f, 20f), 70f, Random.Range(-20f, 20f));
                 go.transform.localScale = Vector3.one * Random.Range(0.6f, 1.4f);
                 go.GetComponent<Renderer>().sharedMaterial = Mats.Unlit(new Color(1f, 0.45f, 0.1f));
-                var tr = go.AddComponent<TrailRenderer>(); tr.time = 0.6f; tr.startWidth = 1f; tr.endWidth = 0f; tr.sharedMaterial = new Material(Mats.Additive()); tr.startColor = new Color(1f, 0.5f, 0.1f); tr.endColor = new Color(0.3f, 0.3f, 0.3f, 0f);
+                var tr = go.AddComponent<TrailRenderer>(); tr.time = 0.6f; tr.startWidth = 1f; tr.endWidth = 0f; tr.sharedMaterial = Mats.Beam(); tr.startColor = new Color(1f, 0.5f, 0.1f); tr.endColor = new Color(0.3f, 0.3f, 0.3f, 0f);
                 var pr = go.AddComponent<PowerProjectile>();
                 pr.Velocity = (target - go.transform.position).normalized * 45f; pr.Radius = 0.6f;
                 pr.OnHit = (p, n, col) => Explosion.Detonate(p, 2.5f, 1f);
@@ -722,7 +729,7 @@ namespace BlockForge
             var em = ps.emission; em.rateOverTime = 300f;
             var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = 25f; sh.radius = 0.5f; sh.rotation = new Vector3(-90f, 0f, 0f);
             var vel = ps.velocityOverLifetime; vel.enabled = true; vel.orbitalY = 6f; vel.y = 8f;
-            root.GetComponent<ParticleSystemRenderer>().sharedMaterial = Mats.Particle();
+            root.GetComponent<ParticleSystemRenderer>().sharedMaterial = Mats.Fx(false, Mats.GlowTex, true, false, true);
             float t = 0f; var pos = start;
             Sfx.Play("power/tornado", start, 1f, 1f);
             while (t < 8f)

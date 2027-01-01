@@ -174,6 +174,7 @@ namespace BlockForge
         /// <summary>Refait apparaître l'armurerie et le mannequin près du point de départ.</summary>
         public void RebuildStart()
         {
+            if (VoxelWorld.Instance.IsPlanet) { Cosmos.PlanetFauna.Populate(Cosmos.StarSystem.Here); return; }
             var spawn = VoxelWorld.Instance.SpawnPoint();
             BuildArmory(spawn, VoxelWorld.Instance.SpawnForward);
             SpawnAnimals(AnimalsForMap);
@@ -181,7 +182,7 @@ namespace BlockForge
         }
 
         /// <summary>Animaux au démarrage : beaucoup en monde ouvert, quelques-uns autour de la tour, aucun dans l'arène.</summary>
-        public static int AnimalsForMap { get { int m = VoxelWorld.Instance != null ? VoxelWorld.Instance.CurrentMap : 0; return m == 0 ? 40 : m == 2 ? 12 : 0; } }
+        public static int AnimalsForMap { get { int m = VoxelWorld.Instance != null ? VoxelWorld.Instance.CurrentMap : 0; return m == 0 ? 40 : m == 2 ? 12 : m == VoxelWorld.SandboxMap ? 14 : m == VoxelWorld.IslandMap ? 30 : 0; } }
 
         float _nextAutoSpawn = 20f;
 

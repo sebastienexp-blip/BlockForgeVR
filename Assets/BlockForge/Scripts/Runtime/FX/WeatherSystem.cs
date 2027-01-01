@@ -82,7 +82,7 @@ namespace BlockForge
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.startLifetime = stretch ? 1.1f : 6f;
             main.startSpeed = 0f;
-            main.startSize = stretch ? 0.03f : 0.07f;
+            main.startSize = stretch ? new ParticleSystem.MinMaxCurve(0.018f, 0.03f) : new ParticleSystem.MinMaxCurve(0.07f, 0.16f);
             main.startColor = c;
             main.gravityModifier = 0f;
             var shape = ps.shape;
@@ -112,7 +112,7 @@ namespace BlockForge
             var em = ps.emission;
             em.rateOverTime = 0f;
             var r = g.GetComponent<ParticleSystemRenderer>();
-            r.sharedMaterial = Mats.Particle();
+            r.sharedMaterial = stretch ? Mats.Particle() : Mats.Fx(false, Mats.GlowTex, true, false, true);
             r.renderMode = stretch ? ParticleSystemRenderMode.Stretch : ParticleSystemRenderMode.Billboard;
             r.velocityScale = stretch ? 0.035f : 0f;
             r.lengthScale = stretch ? 1f : 2f;
@@ -152,7 +152,7 @@ namespace BlockForge
                 case Kind.Snow: snow = 1f; sun = 0.7f; gray = 0.5f; clouds = 1f; fog = 0.55f; break;
                 case Kind.Fog: sun = 0.6f; gray = 0.6f; clouds = 0.6f; fog = 0.28f; break;
             }
-            if (!Settings.Clouds) clouds = 0f;
+            if (!Settings.Clouds || (SkySystem.Active && !Settings.CubeClouds)) clouds = 0f;
             float blend = 1f - Mathf.Exp(-dt * 0.6f);
             _sun = Mathf.Lerp(_sun, Mathf.Lerp(1f, sun, Mathf.Min(1f, k)), blend);
             _fog = Mathf.Lerp(_fog, Mathf.Lerp(1f, fog, Mathf.Min(1f, k)), blend);

@@ -21,7 +21,7 @@ namespace BlockForge.UI
         const float S = 0.46f;                 // côté du panneau (carré)
         const int Cols = 4, Rows = 3, Per = Cols * Rows;
         const float Tile = 0.1f, Gap = 0.008f;
-        static readonly string[] Tabs = { "Main", "Objets", "Blocs", "Créatures", "Joueur", "Live", "Succès" };
+        static readonly string[] Tabs = { "Main", "Objets", "Blocs", "Êtres", "Joueur", "Live", "Succès", "Espace" };
         static readonly string[] ItemSubs = { "Tous", "Réalistes", "Cubiques", "Armes à feu", "Nourriture", "Gadgets" };
         static readonly string[] CreatureSubs = { "Réalistes", "Personnages", "Extras", "Monstres", "Animaux" };
 
@@ -137,7 +137,7 @@ namespace BlockForge.UI
                 int idx = i;
                 float x = -S / 2f + 0.01f + tw / 2f + i * (tw + Gap);
                 VRUI.Button(_root, Tabs[i], new Vector2(x, S / 2f - 0.03f), new Vector2(tw, 0.042f),
-                    () => { _tab = idx; _sub = 0; _page = 0; _editRule = -1; Rebuild(); }, i == _tab ? (idx == 5 ? new Color(0.85f, 0.2f, 0.4f) : VRUI.Accent) : TabOff, 0.0023f);
+                    () => { _tab = idx; _sub = 0; _page = 0; _editRule = -1; _sysPick = -1; Rebuild(); }, i == _tab ? (idx == 5 ? new Color(0.85f, 0.2f, 0.4f) : idx == 7 ? new Color(0.42f, 0.34f, 0.85f) : idx == 6 ? new Color(0.75f, 0.55f, 0.12f) : VRUI.Accent) : TabOff, 0.0023f);
             }
             VRUI.Button(_root, "X", new Vector2(S / 2f - 0.035f, S / 2f - 0.03f), new Vector2(0.042f, 0.042f), Close, VRUI.Danger, 0.0045f);
 
@@ -150,6 +150,7 @@ namespace BlockForge.UI
                 case 4: BuildPlayer(); break;
                 case 5: BuildLive(); break;
                 case 6: BuildAchievements(); break;
+                case 7: BuildSpace(); break;
             }
         }
 

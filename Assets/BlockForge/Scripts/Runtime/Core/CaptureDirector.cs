@@ -718,6 +718,7 @@ namespace BlockForge
             if (_only == "v26") { yield return V26Scenes(rig, head); yield break; }
             if (_only == "live") { yield return LiveScenes(rig, head, headLocal, pose); yield break; }
             if (_only == "v28") { yield return V28Scenes(rig, head, headLocal, pose); yield break; }
+            if (_only.StartsWith("v29b")) { yield return V29bScenes(rig, head, headLocal, pose, _only.Substring(4)); yield break; }
             if (_only == "v29") { yield return V29Scenes(rig, head, headLocal, pose); yield break; }
             var w = VoxelWorld.Instance;
             var fw = rig.transform.forward; fw.y = 0f; fw.Normalize();

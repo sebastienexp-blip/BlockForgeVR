@@ -28,6 +28,8 @@ Shader "BlockForge/VoxelLit"
             half _Spec;
         CBUFFER_END
         float _BF_Rain;
+        float4 _BF_Flora;    // couleur de la végétation de la planète (a = force)
+        float4 _BF_Ground;   // teinte du sol
         ENDHLSL
 
         Pass
@@ -90,6 +92,10 @@ Shader "BlockForge/VoxelLit"
                 UNITY_SETUP_INSTANCE_ID(i);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 half4 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv) * _BaseColor;
+                // Planètes : l'herbe et les feuillages prennent la couleur de la flore locale
+                half veg = saturate((albedo.g - max(albedo.r, albedo.b)) * 14.0h) * _BF_Flora.a;
+                half lumV = dot(albedo.rgb, half3(0.25, 0.6, 0.15));
+                albedo.rgb = lerp(albedo.rgb, _BF_Flora.rgb * (lumV * 4.2h + 0.12h), veg);
                 float3 n = normalize(i.normalWS);
                 float3 V = normalize(GetWorldSpaceViewDir(i.positionWS));
                 // Relief par pixel (gradient de surface, méthode des dérivées) : la luminance de la texture sert de hauteur

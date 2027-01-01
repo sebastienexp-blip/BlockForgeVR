@@ -5,7 +5,7 @@ namespace BlockForge
     /// <summary>Effets visuels : éclats de blocs, poussière, étincelles, flammes/fumée d'explosion, éclats physiques.</summary>
     public sealed class FX : MonoBehaviour
     {
-        static ParticleSystem _debris, _smoke, _fire;
+        static ParticleSystem _debris, _smoke, _fire, _spark, _glow, _star;
         static Light _flash;
         static float _flashT;
         static Mesh _cube;
@@ -15,9 +15,18 @@ namespace BlockForge
         {
             var go = new GameObject("FX");
             go.AddComponent<FX>();
-            _debris = MakeSystem(go.transform, "Debris", Mats.Particle(), 1.6f, 1500);
-            _smoke = MakeSystem(go.transform, "Smoke", Mats.Particle(), -0.05f, 400);
-            _fire = MakeSystem(go.transform, "Fire", Mats.Additive(), -0.2f, 300);
+            _debris = MakeSystem(go.transform, "Debris", Mats.Fx(false, null, true, false, true), 1.6f, 1500);
+            _smoke = MakeSystem(go.transform, "Smoke", Mats.Fx(false, Mats.Tex("Puff"), true, false, true), -0.04f, 500, true, 1.9f);
+            _fire = MakeSystem(go.transform, "Fire", Mats.Fx(true, Mats.Tex("Flame"), true, false, false, 1.6f), -0.18f, 400, true, 1.5f);
+            _spark = MakeSystem(go.transform, "Sparks", Mats.Fx(true, Mats.GlowTex, true, false, false, 2.6f), 0.9f, 600);
+            _glow = MakeSystem(go.transform, "Glow", Mats.Fx(true, Mats.GlowTex, true, false, false, 1.5f), 0f, 80, false, 0.6f);
+            _star = MakeSystem(go.transform, "Stars", Mats.Fx(true, Mats.GlowTex, false, false, false, 2.4f), 0.16f, 2200, false, 0.35f);
+            foreach (var st in new[] { _spark, _star })
+            {
+                var sr = st.GetComponent<ParticleSystemRenderer>();
+                sr.renderMode = ParticleSystemRenderMode.Stretch; sr.velocityScale = st == _star ? 0.055f : 0.045f; sr.lengthScale = 1f;
+            }
+            var lim = _star.limitVelocityOverLifetime; lim.enabled = true; lim.limit = 1.2f; lim.dampen = 0.055f;
 
             var lg = new GameObject("Flash");
             lg.transform.SetParent(go.transform, false);
@@ -34,7 +43,9 @@ namespace BlockForge
             Destroy(tmp);
         }
 
-        static ParticleSystem MakeSystem(Transform parent, string name, Material mat, float gravity, int max)
+        /// <param name="sheet">Planche de 4 images (fumée, flammes) avec rotation.</param>
+        /// <param name="grow">Taille finale par rapport à la taille de départ.</param>
+        static ParticleSystem MakeSystem(Transform parent, string name, Material mat, float gravity, int max, bool sheet = false, float grow = 1f)
         {
             var g = new GameObject(name);
             g.transform.SetParent(parent, false);
@@ -58,6 +69,18 @@ namespace BlockForge
             grad.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
                          new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 0.7f), new GradientAlphaKey(0f, 1f) });
             col.color = grad;
+            if (sheet)
+            {
+                var ts = ps.textureSheetAnimation; ts.enabled = true; ts.numTilesX = 2; ts.numTilesY = 2;
+                ts.frameOverTime = new ParticleSystem.MinMaxCurve(0f); ts.startFrame = new ParticleSystem.MinMaxCurve(0f, 0.999f);
+                main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+                var ro = ps.rotationOverLifetime; ro.enabled = true; ro.z = new ParticleSystem.MinMaxCurve(-0.7f, 0.7f);
+            }
+            if (!Mathf.Approximately(grow, 1f))
+            {
+                var so = ps.sizeOverLifetime; so.enabled = true;
+                so.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, Mathf.Min(1f, 1f)), new Keyframe(1f, grow)));
+            }
             var r = g.GetComponent<ParticleSystemRenderer>();
             r.sharedMaterial = mat;
             r.renderMode = ParticleSystemRenderMode.Billboard;
@@ -119,10 +142,44 @@ namespace BlockForge
 
         public static void Sparks(Vector3 pos, int count)
         {
-            if (_fire == null) return;
+            if (_spark == null) return;
             count = Scale(count);
             for (int i = 0; i < count; i++)
-                Emit(_fire, pos, Random.insideUnitSphere * 3f, new Color(1f, 0.8f, 0.4f), Random.Range(0.02f, 0.05f), Random.Range(0.15f, 0.35f));
+                Emit(_spark, pos, Random.insideUnitSphere * 3.6f + Vector3.up * 0.8f, new Color(1f, Random.Range(0.55f, 0.85f), 0.3f), Random.Range(0.025f, 0.06f), Random.Range(0.18f, 0.5f));
+            if (count >= 4) Emit(_glow, pos, Vector3.zero, new Color(1f, 0.75f, 0.4f, 0.55f), 0.35f, 0.09f);
+        }
+
+        /// <summary>Lueur brève (tir, magie, impact).</summary>
+        public static void Glow(Vector3 pos, Color c, float size, float life = 0.15f) { if (_glow != null) Emit(_glow, pos, Vector3.zero, c, size, life); }
+
+        /// <summary>Flammes (torche, brasier, incendie).</summary>
+        public static void Flame(Vector3 pos, float size, int count = 1)
+        {
+            if (_fire == null) return;
+            for (int i = 0; i < count; i++) Emit(_fire, pos + Random.insideUnitSphere * size * 0.25f, Vector3.up * Random.Range(0.5f, 1.3f), Color.Lerp(new Color(1f, 0.62f, 0.18f), new Color(1f, 0.3f, 0.06f), Random.value), size * Random.Range(0.6f, 1.2f), Random.Range(0.3f, 0.6f));
+        }
+
+        /// <summary>Vrai feu d'artifice : gerbe de traînées lumineuses (boule, anneau, saule ou double couleur).</summary>
+        public static void Firework(Vector3 pos, Color c, float size = 1f)
+        {
+            if (_star == null) return;
+            Color.RGBToHSV(c, out float h, out _, out _);
+            var c2 = Color.HSVToRGB(Mathf.Repeat(h + 0.45f, 1f), 0.7f, 1f);
+            int style = Random.Range(0, 4), n = Scale(style == 1 ? 90 : 150);
+            var axis = Random.onUnitSphere; var side = Vector3.Cross(axis, Vector3.up).normalized; if (side.sqrMagnitude < 0.1f) side = Vector3.right; var up = Vector3.Cross(axis, side);
+            for (int i = 0; i < n; i++)
+            {
+                Vector3 d; float sp, life; var col = c;
+                if (style == 1) { float a = i * Mathf.PI * 2f / n; d = side * Mathf.Cos(a) + up * Mathf.Sin(a); sp = 15f; life = 1.5f; }
+                else if (style == 2) { d = Random.onUnitSphere; sp = Random.Range(8f, 13f); life = Random.Range(2.2f, 3.1f); col = Color.Lerp(new Color(1f, 0.78f, 0.35f), c, 0.25f); }
+                else { d = Random.onUnitSphere; sp = Random.Range(12f, 16f); life = Random.Range(1.2f, 1.9f); if (style == 3 && i % 2 == 0) { sp *= 0.55f; col = c2; } }
+                Emit(_star, pos, d * sp * size, col, Random.Range(0.16f, 0.26f) * size, life);
+            }
+            for (int i = 0; i < Scale(26); i++) Emit(_star, pos, Random.insideUnitSphere * 6f * size, Color.white, 0.12f, Random.Range(0.5f, 0.9f));
+            Emit(_glow, pos, Vector3.zero, new Color(c.r, c.g, c.b, 0.8f), 9f * size, 0.28f);
+            Emit(_glow, pos, Vector3.zero, new Color(1f, 1f, 1f, 0.9f), 3.5f * size, 0.16f);
+            for (int i = 0; i < Scale(7); i++) Emit(_smoke, pos + Random.insideUnitSphere, Random.insideUnitSphere * 1.5f, new Color(0.55f, 0.55f, 0.6f, 0.22f), Random.Range(2f, 3.6f), Random.Range(1.8f, 3f));
+            _flash.transform.position = pos; _flash.color = c; _flash.range = 45f; _flash.enabled = true; _flash.intensity = 7f; _flashT = 0.4f;
         }
 
         /// <summary>Impact sur un corps : poussière, ou gouttes rouges si l'option « Sang » est activée.</summary>
@@ -144,26 +201,34 @@ namespace BlockForge
             count = Scale(count);
             for (int i = 0; i < count; i++)
             {
-                var col = Color.Lerp(c, Color.white, Random.Range(0f, 0.4f)); col.a = 0.9f;
-                Emit(_smoke, pos + Random.insideUnitSphere * 0.15f, Random.insideUnitSphere * 1.5f, col, Random.Range(0.12f, 0.25f), Random.Range(0.4f, 0.9f));
+                var col = Color.Lerp(c, Color.white, Random.Range(0f, 0.4f)); col.a = 0.62f;
+                Emit(_smoke, pos + Random.insideUnitSphere * 0.15f, Random.insideUnitSphere * 1.3f, col, Random.Range(0.28f, 0.6f), Random.Range(0.5f, 1.1f));
             }
         }
 
         public static void Explosion(Vector3 pos, float radius)
         {
             if (_fire == null) return;
-            for (int i = 0; i < Scale(70); i++)
-            {
+            float r = Mathf.Max(0.4f, radius);
+            Emit(_glow, pos, Vector3.zero, new Color(1f, 0.82f, 0.5f, 1f), r * 4.5f, 0.16f);
+            for (int i = 0; i < Scale(26); i++)
+            {   // boule de feu
                 var d = Random.insideUnitSphere;
-                Emit(_fire, pos + d * radius * 0.3f, d * radius * 2.2f, Color.Lerp(new Color(1f, 0.85f, 0.3f), new Color(1f, 0.3f, 0.05f), Random.value),
-                     Random.Range(0.4f, 1.1f), Random.Range(0.25f, 0.6f));
+                Emit(_fire, pos + d * r * 0.35f, d * r * 1.5f + Vector3.up * 0.8f, Color.Lerp(new Color(1f, 0.72f, 0.28f), new Color(1f, 0.28f, 0.05f), Random.value), r * Random.Range(0.55f, 1.15f), Random.Range(0.28f, 0.7f));
             }
-            for (int i = 0; i < Scale(45); i++)
-            {
-                var d = Random.insideUnitSphere;
-                float g = Random.Range(0.15f, 0.4f);
-                Emit(_smoke, pos + d * radius * 0.4f, d * radius * 0.9f + Vector3.up * 1.5f, new Color(g, g, g, 0.85f), Random.Range(0.8f, 1.8f), Random.Range(1.2f, 2.6f));
+            for (int i = 0; i < Scale(50); i++)
+                Emit(_spark, pos, (Random.onUnitSphere + Vector3.up * 0.35f) * r * Random.Range(2.5f, 6f), new Color(1f, Random.Range(0.5f, 0.85f), 0.25f), Random.Range(0.04f, 0.09f), Random.Range(0.5f, 1.3f));
+            for (int i = 0; i < Scale(26); i++)
+            {   // colonne de fumée
+                var d = Random.insideUnitSphere; float g = Random.Range(0.10f, 0.32f);
+                Emit(_smoke, pos + d * r * 0.5f, d * r * 0.65f + Vector3.up * Random.Range(0.8f, 2.4f), new Color(g, g * 0.97f, g * 0.94f, 0.72f), r * Random.Range(0.5f, 1.05f), Random.Range(1.6f, 3.4f));
             }
+            for (int i = 0; i < Scale(20); i++)
+            {   // souffle au sol
+                float a = i * Mathf.PI * 2f / 20f; var d = new Vector3(Mathf.Cos(a), 0.06f, Mathf.Sin(a));
+                Emit(_smoke, pos + d * r * 0.3f, d * r * 2.6f, new Color(0.55f, 0.5f, 0.44f, 0.38f), r * 0.45f, Random.Range(0.5f, 0.95f));
+            }
+            _flash.color = new Color(1f, 0.7f, 0.35f); _flash.range = 14f + r * 3f;
             _flash.transform.position = pos;
             _flash.enabled = true;
             _flash.intensity = 8f;

@@ -491,6 +491,7 @@ namespace BlockForge.UI
             Toggle("Météo changeante", () => Settings.WeatherAuto, v => Settings.WeatherAuto = v, "Change toute seule de temps en temps");
             Slider("Intensité (pluie, neige…)", 0.1f, 1.5f, 0.05f, () => Settings.WeatherIntensity, v => Settings.WeatherIntensity = v, Pct);
             Toggle("Nuages", () => Settings.Clouds, v => Settings.Clouds = v);
+            Toggle("Nuages en cubes", () => Settings.CubeClouds, v => Settings.CubeClouds = v, "À la place des nuages réalistes");
             Slider("Heure", 0f, 23.75f, 0.25f, () => Settings.TimeOfDay, v => Settings.TimeOfDay = v, Hour);
             _rows.Add((p, y) =>
             {

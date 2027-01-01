@@ -85,7 +85,7 @@ namespace BlockForge
             Debug.Log("[Sfx] " + Groups.Count + " familles de sons chargées");
         }
 
-        static AudioClip First(string key) => Groups.TryGetValue(key, out var a) && a.Length > 0 ? a[0] : null;
+        public static AudioClip First(string key) => Groups.TryGetValue(key, out var a) && a.Length > 0 ? a[0] : null;
 
         public static bool Has(string key) => Groups.ContainsKey(key);
 

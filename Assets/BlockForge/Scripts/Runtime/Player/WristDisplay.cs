@@ -13,11 +13,29 @@ namespace BlockForge.Player
         string _last;
         GameObject _bgGo;
 
+        static Font _font;
+        static Material _textMat;
+
+        /// <summary>Matériau de texte partagé : police du jeu, caché par les objets devant lui.</summary>
+        public static Material TextMat(Font font)
+        {
+            if (_textMat != null) { if (_textMat.mainTexture == null) _textMat.mainTexture = font.material.mainTexture; return _textMat; }
+            var own = Mats.Own("BF_Text");
+            if (own == null) return font.material;
+            _textMat = own;
+            _textMat.mainTexture = font.material.mainTexture;
+            _textMat.renderQueue = 3060;
+            Font.textureRebuilt += f => { if (f == font && _textMat != null) _textMat.mainTexture = f.material.mainTexture; };
+            return _textMat;
+        }
+
         public static Font UiFont
         {
             get
             {
-                Font f = null;
+                if (_font != null) return _font;
+                Font f = Resources.Load<Font>("BFTex/BFUI");
+                if (f != null) { _font = f; return f; }
                 try { f = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); } catch { }
                 if (f == null) { try { f = Resources.GetBuiltinResource<Font>("Arial.ttf"); } catch { } }
                 return f;
@@ -33,7 +51,7 @@ namespace BlockForge.Player
             if (font != null)
             {
                 tm.font = font;
-                go.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+                go.GetComponent<MeshRenderer>().sharedMaterial = TextMat(font);
             }
             tm.fontSize = 64;
             tm.characterSize = charSize;

@@ -63,10 +63,14 @@ namespace BlockForge.Items
 
         Vector3 Muzzle => transform.TransformPoint(new Vector3(0, 0.03f, 0.3f));
 
-        public void Use(PhysicsHand hand)
+        /// <summary>Essais automatiques : tire comme si la gâchette restait appuyée.</summary>
+        public bool DebugPull;
+        public void FireAt(PhysicsHand hand, Vector3 dir) => Fire(hand, dir);
+        public void Use(PhysicsHand hand) => Fire(hand, transform.forward);
+
+        void Fire(PhysicsHand hand, Vector3 dir)
         {
             Release();
-            var dir = transform.forward;
             if (Physics.Raycast(Muzzle, dir, out var hit, Range, GadgetUtil.HitMask, QueryTriggerInteraction.Ignore))
             {
                 _shotAt = Time.time;
@@ -95,7 +99,7 @@ namespace BlockForge.Items
         void Update()
         {
             var hand = GadgetUtil.Holder(_rb);
-            bool held = hand != null && hand.Ctrl.TriggerHeld;
+            bool held = hand != null && (hand.Ctrl.TriggerHeld || DebugPull);
             if ((_hooked || _pulled != null) && (!held && Time.time > _shotAt + 0.15f)) Release();
             if (hand == null) Release();
             if (_pulled != null)
@@ -142,6 +146,11 @@ namespace BlockForge.Items
         Rigidbody _bob;
         float _biteAt = -1f, _biteEnd = -1f, _nextHaptic;
         bool _inWater;
+
+        public bool InWater => _inWater;
+        public string Debug() => _bob == null ? "pas de bouchon" : "bouchon " + _bob.position.ToString("0.0");
+        /// <summary>Un poisson mord tout de suite (essais).</summary>
+        public void ForceBite() { _biteAt = Time.time; _biteEnd = Time.time + 1.4f; }
 
         static readonly ItemKind[] Catch = { ItemKind.Cod, ItemKind.Cod, ItemKind.Salmon, ItemKind.Salmon, ItemKind.TropicalFish, ItemKind.Pufferfish };
 
@@ -259,7 +268,7 @@ namespace BlockForge.Items
             if (_rb.linearVelocity.sqrMagnitude > 0.3f) return;
             _next = Time.time + Random.Range(0.4f, 1.4f);
             _rb.AddForce(Vector3.up * Random.Range(0.6f, 1.2f) * _rb.mass * 4f + Random.insideUnitSphere * _rb.mass * 1.5f, ForceMode.Impulse);
-            _rb.AddTorque(Random.insideUnitSphere * _rb.mass * 0.6f, ForceMode.Impulse);
+            _rb.AddTorque(Random.insideUnitSphere * 9f, ForceMode.VelocityChange);
             if (Random.value < 0.5f) Sfx.Play("combat/gore_squelch", transform.position, 0.15f, 2f);
         }
     }
@@ -289,19 +298,36 @@ namespace BlockForge.Items
             if (!_flying) return;
             float t = Time.time - _thrownAt;
             var rig = VRRig.Instance;
-            var home = rig != null ? rig.Head.position - Vector3.up * 0.3f : _origin;
+            // il revient vers une main libre (ouverte), sinon vers la poitrine
+            var home = rig != null ? rig.Head.position - Vector3.up * 0.35f : _origin;
+            PhysicsHand catcher = null; float bestD = 1.4f;
+            if (rig != null)
+                for (int i = 0; i < 2; i++)
+                {
+                    var h = i == 0 ? rig.RightHand : rig.LeftHand;
+                    if (h == null || h.Busy) continue;
+                    float hd = (h.transform.position - _rb.position).magnitude;
+                    if (i == 0 || hd < bestD) { if (catcher == null || hd < bestD) { catcher = h; bestD = hd; } }
+                }
+            if (catcher != null) home = catcher.transform.position;
             var v = _rb.linearVelocity;
-            // force de retour qui grandit avec le temps, petite courbe vers la gauche
-            var back = (home - _rb.position);
+            var back = home - _rb.position; float dist = back.magnitude;
+            float ret = Mathf.Clamp01((t - 0.35f) / 1.1f);                       // part droit, puis tourne et revient
             var side = Vector3.Cross(Vector3.up, v).normalized;
-            v += (back.normalized * Mathf.Clamp(t * 14f, 0f, 22f) + side * 4f * Mathf.Clamp01(1.2f - t)) * Time.fixedDeltaTime;
-            v = Vector3.ClampMagnitude(v, 24f);
-            v.y -= 1.5f * Time.fixedDeltaTime;
-            _rb.linearVelocity = v;
-            _rb.angularVelocity = new Vector3(0, 30f, 0);
-            if (Time.frameCount % 12 == 0) Sfx.Play("combat/swish_light", transform.position, 0.35f, 1.4f);
-            if (t > 4.5f || (t > 0.6f && back.magnitude < 1.2f)) Land();
+            var want = back.normalized * Mathf.Lerp(4.5f, 17f, Mathf.Clamp01(dist / 7f));
+            v = Vector3.Lerp(v, want, ret * ret * 5f * Time.fixedDeltaTime) + side * (5f * Mathf.Clamp01(1.3f - t)) * Time.fixedDeltaTime;
+            _rb.linearVelocity = Vector3.ClampMagnitude(v, 24f);
+            // il vole à plat, légèrement incliné dans le virage
+            var flat = Quaternion.FromToRotation(transform.up, (Vector3.up + side * 0.35f * (1f - ret)).normalized) * _rb.rotation;
+            _rb.MoveRotation(Quaternion.Slerp(_rb.rotation, flat, 0.25f) );
+            _rb.angularVelocity = Vector3.up * 30f;
+            if (Time.time > _nextWhoosh) { _nextWhoosh = Time.time + 0.16f; Sfx.Play("combat/swish_light", transform.position, 0.3f, 1.4f); }
+            // rattrapé : il suffit de tendre la main en serrant le poing
+            if (catcher != null && t > 0.5f && dist < 0.28f && catcher.Ctrl.GripHeld) { catcher.ForceGrab(_rb); return; }
+            if (t > 7f || (t > 1f && dist < 0.16f)) Land();
         }
+        float _nextWhoosh;
+        public void DebugThrow(Vector3 v) { _rb.linearVelocity = v; _heldFrames = 5; }
 
         void OnCollisionEnter(Collision c)
         {
@@ -366,12 +392,7 @@ namespace BlockForge.Items
         void Burst()
         {
             var p = transform.position;
-            FX.Poof(p, _c, 70);
-            FX.Sparks(p, 40);
-            FX.BlockBurst(p, Color.Lerp(_c, Color.white, 0.4f), 24);
-            var l = new GameObject("Éclat").AddComponent<Light>();
-            l.transform.position = p; l.color = _c; l.range = 30f; l.intensity = 4f;
-            l.gameObject.AddComponent<AutoDestroy>().Init(0.25f);
+            FX.Firework(p, _c, 1f);
             Sfx.Play("combat/explosion", p, 0.45f, Random.Range(1.5f, 1.9f));
             // petit souffle pour les ennemis tout proches
             foreach (var e in RagdollEnemy.All)

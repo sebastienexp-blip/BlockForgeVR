@@ -31,6 +31,8 @@ namespace BlockForge.Live
         TextMesh _title, _sub;
         readonly TextMesh[] _optText = new TextMesh[4];
         readonly Transform[] _bars = new Transform[4];
+        readonly GameObject[] _rows = new GameObject[4];
+        float _nextText;
         Transform _goalFill;
         TextMesh _goalText;
         GameObject _votePart, _goalPart;
@@ -109,7 +111,7 @@ namespace BlockForge.Live
             var cfg = LiveRules.Cfg;
             if (cfg.goalCoins <= 0 || coins <= 0) return;
             GoalCoins += coins;
-            if (GoalCoins >= cfg.goalCoins)
+            for (int guard = 0; guard < 5 && cfg.goalCoins > 0 && GoalCoins >= cfg.goalCoins; guard++)
             {
                 GoalCoins -= cfg.goalCoins;
                 _goalsReached++;
@@ -129,19 +131,20 @@ namespace BlockForge.Live
         {
             _screen = new GameObject("Écran géant").transform;
             _screen.SetParent(transform, false);
-            VRUI.Quad(_screen, "Cadre", Vector2.zero, new Vector2(1.66f, 0.98f), new Color(0.95f, 0.75f, 0.2f), -0.5f);
-            VRUI.Quad(_screen, "Fond", Vector2.zero, new Vector2(1.6f, 0.92f), new Color(0.06f, 0.05f, 0.1f), 0f);
             _votePart = new GameObject("Vote"); _votePart.transform.SetParent(_screen, false);
             var vp = _votePart.transform;
-            _title = VRUI.Label(vp, "VOTE DU CHAT", new Vector2(0, 0.38f), 0.012f, new Color(1f, 0.82f, 0.3f), TextAnchor.MiddleCenter);
-            _sub = VRUI.Label(vp, "", new Vector2(0, 0.3f), 0.007f, Color.white, TextAnchor.MiddleCenter);
+            VRUI.Quad(vp, "Cadre", Vector2.zero, new Vector2(1.66f, 0.98f), new Color(0.95f, 0.75f, 0.2f), -2f);
+            VRUI.Quad(vp, "Fond", Vector2.zero, new Vector2(1.63f, 0.95f), new Color(0.05f, 0.05f, 0.09f), 0f);
+            _title = VRUI.Label(vp, "VOTE DU CHAT", new Vector2(0, 0.385f), 0.015f, new Color(1f, 0.82f, 0.3f), TextAnchor.MiddleCenter);
+            _sub = VRUI.Label(vp, "", new Vector2(0, 0.295f), 0.0092f, new Color(0.85f, 0.88f, 1f), TextAnchor.MiddleCenter);
             for (int i = 0; i < 4; i++)
             {
                 float y = 0.17f - i * 0.15f;
-                VRUI.Quad(vp, "Case", new Vector2(0, y), new Vector2(1.5f, 0.12f), new Color(0.14f, 0.13f, 0.2f), 0.2f);
-                _bars[i] = VRUI.Quad(vp, "Barre", new Vector2(-0.75f, y), new Vector2(0.01f, 0.12f), Color.HSVToRGB(i * 0.22f + 0.55f, 0.6f, 0.75f), 0.4f).transform;
-                VRUI.Label(vp, (i + 1).ToString(), new Vector2(-0.7f, y), 0.011f, Color.white, TextAnchor.MiddleCenter, 1f);
-                _optText[i] = VRUI.Label(vp, "", new Vector2(-0.62f, y), 0.0085f, Color.white, TextAnchor.MiddleLeft, 1f);
+                _rows[i] = new GameObject("Ligne " + (i + 1)); _rows[i].transform.SetParent(vp, false); var rw = _rows[i].transform;
+                VRUI.Quad(rw, "Case", new Vector2(0, y), new Vector2(1.5f, 0.12f), new Color(0.14f, 0.13f, 0.2f), 0.2f);
+                _bars[i] = VRUI.Quad(rw, "Barre", new Vector2(-0.75f, y), new Vector2(0.01f, 0.12f), Color.HSVToRGB(i * 0.22f + 0.55f, 0.6f, 0.75f), 0.4f).transform;
+                VRUI.Label(rw, (i + 1).ToString(), new Vector2(-0.69f, y), 0.015f, Color.white, TextAnchor.MiddleCenter, 2f);
+                _optText[i] = VRUI.Label(rw, "", new Vector2(-0.61f, y), 0.0115f, Color.white, TextAnchor.MiddleLeft, 2f);
             }
             _goalPart = new GameObject("Objectif"); _goalPart.transform.SetParent(_screen, false);
             var gp = _goalPart.transform;
@@ -149,8 +152,8 @@ namespace BlockForge.Live
             VRUI.Quad(gp, "Cadre", new Vector2(0, -0.58f), new Vector2(1.72f, 0.26f), new Color(0.95f, 0.75f, 0.2f), -0.5f);
             VRUI.Quad(gp, "Rail", new Vector2(0, -0.61f), new Vector2(1.5f, 0.07f), new Color(0.15f, 0.13f, 0.08f), 0.2f);
             _goalFill = VRUI.Quad(gp, "Rempli", new Vector2(-0.75f, -0.61f), new Vector2(0.01f, 0.07f), new Color(1f, 0.75f, 0.15f), 0.4f).transform;
-            _goalText = VRUI.Label(gp, "", new Vector2(0, -0.53f), 0.0075f, Color.white, TextAnchor.MiddleCenter, 1f);
-            var coin = VRUI.Quad(gp, "Pièce", new Vector2(-0.78f, -0.53f), new Vector2(0.07f, 0.07f), Color.white, 1f);
+            _goalText = VRUI.Label(gp, "", new Vector2(0.02f, -0.535f), 0.0098f, Color.white, TextAnchor.MiddleCenter, 2f);
+            var coin = VRUI.Quad(gp, "Pièce", new Vector2(-0.765f, -0.535f), new Vector2(0.08f, 0.08f), Color.white, 2f);
             coin.sharedMaterial = LiveBoard.CoinMat();
         }
 
@@ -183,6 +186,8 @@ namespace BlockForge.Live
                 _screen.localScale = Vector3.one * (Voting ? 1f : 0.8f);
             }
 
+            if (Time.unscaledTime < _nextText) return;      // textes et barres : 5 fois par seconde suffisent
+            _nextText = Time.unscaledTime + 0.2f;
             if (Voting)
             {
                 int total = 0; for (int i = 0; i < _optCount; i++) total += _votes[i];
@@ -191,8 +196,7 @@ namespace BlockForge.Live
                 for (int i = 0; i < 4; i++)
                 {
                     bool on = i < _optCount;
-                    _optText[i].gameObject.SetActive(on);
-                    _bars[i].gameObject.SetActive(on);
+                    if (_rows[i].activeSelf != on) _rows[i].SetActive(on);
                     if (!on) continue;
                     float frac = total > 0 ? (float)_votes[i] / total : 0f;
                     _optText[i].text = LiveRules.ActNames[(int)_options[i]] + "   " + Mathf.RoundToInt(frac * 100f) + "%  (" + _votes[i] + ")";

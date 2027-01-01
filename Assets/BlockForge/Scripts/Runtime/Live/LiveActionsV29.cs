@@ -22,6 +22,14 @@ namespace BlockForge.Live
                     for (int i = 0; i < Mathf.Clamp(n * 3, 3, 12); i++) Trampoline(Around(2.5f, 9f), pw, dur * 3f);
                     break;
                 case LiveAct.Aurore: StartCoroutine(Aurora(dur * 2f)); break;
+                case LiveAct.Voyage:
+                {
+                    var sys = Cosmos.StarSystem.Current; var here = Cosmos.StarSystem.Here; int k = Random.Range(0, sys.Planets.Count);
+                    for (int i = 0; i < 12 && (sys.Planets[k] == here || sys.Planets[k].Home); i++) k = Random.Range(0, sys.Planets.Count);
+                    Cosmos.SpaceTravel.GoTo(k);
+                    break;
+                }
+                case LiveAct.Hyperespace: Cosmos.SpaceTravel.Warp(Random.Range(1, 99999)); break;
                 case LiveAct.Gadget:
                 {
                     var kinds = new[] { ItemKind.Grapple, ItemKind.FishingRod, ItemKind.Boomerang, ItemKind.FireworkLauncher };
@@ -79,48 +87,47 @@ namespace BlockForge.Live
             LiveSpawned.Add(go);
         }
 
+        /// <summary>Aurore boréale : de grands rideaux de lumière ondulants, avec leurs rayons verticaux, très haut dans le ciel.</summary>
         IEnumerator Aurora(float dur)
         {
             var rig = Rig;
             var root = new GameObject("Aurore boréale");
-            var bands = new Mesh[3];
-            var mats = new Material[3];
-            const int seg = 40;
-            for (int b = 0; b < 3; b++)
+            const int B = 4, seg = 90;
+            var meshes = new Mesh[B]; var mats = new Material[B];
+            var v = new Vector3[(seg + 1) * 4]; var c = new Color[v.Length]; var uv = new Vector2[v.Length]; var tri = new int[seg * 18];
+            for (int i = 0; i <= seg; i++) for (int r = 0; r < 4; r++) uv[i * 4 + r] = new Vector2(i / (float)seg * 9f, r * 0.03f);
+            for (int i = 0, q = 0; i < seg; i++) for (int r = 0; r < 3; r++) { int k = i * 4 + r; tri[q++] = k; tri[q++] = k + 1; tri[q++] = k + 4; tri[q++] = k + 1; tri[q++] = k + 5; tri[q++] = k + 4; }
+            for (int b = 0; b < B; b++)
             {
-                var go = new GameObject("Bande"); go.transform.SetParent(root.transform, false);
-                bands[b] = new Mesh(); bands[b].MarkDynamic();
-                go.AddComponent<MeshFilter>().sharedMesh = bands[b];
-                mats[b] = Mats.Transparent(new Color(0.2f, 1f, 0.5f, 0f));
-                var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = mats[b];
-                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                var tris = new int[seg * 6];
-                for (int i = 0; i < seg; i++) { int v = i * 2; tris[i * 6] = v; tris[i * 6 + 1] = v + 1; tris[i * 6 + 2] = v + 2; tris[i * 6 + 3] = v + 1; tris[i * 6 + 4] = v + 3; tris[i * 6 + 5] = v + 2; }
-                bands[b].vertices = new Vector3[(seg + 1) * 2];
-                bands[b].triangles = tris;
+                var go = new GameObject("Rideau"); go.transform.SetParent(root.transform, false);
+                meshes[b] = new Mesh(); meshes[b].MarkDynamic(); meshes[b].vertices = v; meshes[b].uv = uv; meshes[b].colors = c; meshes[b].triangles = tri;
+                go.AddComponent<MeshFilter>().sharedMesh = meshes[b];
+                mats[b] = Mats.Fx(true, Mats.Tex("CloudNoise"), false, false, false, 2.6f);
+                var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = mats[b]; mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
+            var low = new Color(0.25f, 1f, 0.45f); var high = new Color(0.55f, 0.25f, 1f);
             float t0 = Time.time;
-            var verts = new Vector3[(seg + 1) * 2];
             while (Time.time - t0 < dur && root != null)
             {
-                float t = Time.time - t0;
-                float fade = Mathf.Clamp01(t / 4f) * Mathf.Clamp01((dur - t) / 4f);
-                root.transform.position = rig.transform.position + Vector3.up * 55f;
-                for (int b = 0; b < 3; b++)
+                float t = Time.time - t0, fade = Mathf.Clamp01(t / 4f) * Mathf.Clamp01((dur - t) / 4f) * Mathf.Lerp(0.25f, 1f, EnvironmentController.Night);
+                root.transform.position = new Vector3(rig.transform.position.x, Mathf.Max(0f, rig.transform.position.y - 30f), rig.transform.position.z);
+                for (int b = 0; b < B; b++)
                 {
+                    float dist = 330f + b * 110f, baseY = 130f + b * 34f;
                     for (int i = 0; i <= seg; i++)
                     {
-                        float x = (i / (float)seg - 0.5f) * 180f;
-                        float z = 40f + b * 18f + Mathf.Sin(x * 0.03f + t * 0.3f + b) * 14f + Mathf.Sin(x * 0.011f - t * 0.17f) * 10f;
-                        float h = 16f + Mathf.Sin(x * 0.05f + t * 0.5f + b * 2f) * 6f;
-                        verts[i * 2] = new Vector3(x, 0f, z);
-                        verts[i * 2 + 1] = new Vector3(x, h, z + 3f);
+                        float u = i / (float)seg, an = (u - 0.5f) * 3.6f + b * 0.45f - 0.6f;
+                        float wav = Mathf.Sin(an * 3.1f + t * 0.22f + b * 2f) * 46f + Mathf.Sin(an * 7.3f - t * 0.31f + b) * 20f;
+                        var d = new Vector3(Mathf.Sin(an), 0f, Mathf.Cos(an)) * (dist + wav);
+                        float h = 105f + Mathf.Sin(an * 5f + t * 0.5f + b * 1.7f) * 38f, y = baseY + Mathf.Sin(an * 2.2f + t * 0.17f) * 24f;
+                        float a = fade * Mathf.Clamp01(Mathf.Sin(u * Mathf.PI) * 2f) * (0.45f + 0.55f * Mathf.PerlinNoise(u * 7f + b * 5f, t * 0.16f));
+                        int k = i * 4;
+                        v[k] = d + Vector3.up * y; v[k + 1] = d + Vector3.up * (y + h * 0.10f); v[k + 2] = d * 1.02f + Vector3.up * (y + h * 0.42f); v[k + 3] = d * 1.05f + Vector3.up * (y + h);
+                        c[k] = new Color(low.r, low.g, low.b, 0f); c[k + 1] = new Color(low.r, low.g, low.b, a * 0.75f);
+                        var m = Color.Lerp(low, high, 0.45f); c[k + 2] = new Color(m.r, m.g, m.b, a * 0.38f); c[k + 3] = new Color(high.r, high.g, high.b, 0f);
                     }
-                    bands[b].vertices = verts;
-                    bands[b].RecalculateBounds();
-                    var c = Color.HSVToRGB(Mathf.Repeat(0.38f + b * 0.12f + Mathf.Sin(t * 0.2f + b) * 0.06f, 1f), 0.8f, 1f);
-                    c.a = 0.35f * fade;
-                    mats[b].color = c;
+                    meshes[b].vertices = v; meshes[b].colors = c; meshes[b].RecalculateBounds();
+                    mats[b].SetTextureOffset("_BaseMap", new Vector2(t * 0.012f * (b % 2 == 0 ? 1f : -1f), b * 0.23f));
                 }
                 yield return null;
             }

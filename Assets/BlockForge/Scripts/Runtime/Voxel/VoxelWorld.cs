@@ -172,6 +172,7 @@ namespace BlockForge.Voxel
             if (CurrentMap == 1) x = SizeX / 2 - 18;      // dans l'arène, près de la grande porte, face au centre
             if (CurrentMap == 2) z = SizeZ / 2 - 9;       // au pied de la tour
             if (CurrentMap == CityBuilder.Map) return CityBuilder.SpawnPoint(this);
+            if (CurrentMap == PlanetMap) { if (_planetSpawn == Vector3.zero) _planetSpawn = new Vector3(x + 0.5f, 0, z + 0.5f); int px = Mathf.FloorToInt(_planetSpawn.x), pz = Mathf.FloorToInt(_planetSpawn.z); return new Vector3(px + 0.5f, GroundNear(px, pz, _planetSpawn.y > 1f ? _planetSpawn.y : 999f) + 0.05f, pz + 0.5f); }
             if (CurrentMap == SandboxMap) { x = SizeX / 2; z = SizeZ / 2 - 8; }
             else if (CurrentMap == IslandMap) { x = SizeX / 2 + 3; z = SizeZ / 2 - 30; }
             else if (IsModelMap) return WorldModel.SpawnPoint(this);  // dans le salon / dans la ville
@@ -440,12 +441,13 @@ namespace BlockForge.Voxel
             Seed = seed;
             Array.Clear(_blocks, 0, _blocks.Length);
             Array.Clear(_prot, 0, _prot.Length);
-            CurrentMap = Mathf.Clamp(Settings.MapType, 0, IslandMap);
+            CurrentMap = Mathf.Clamp(Settings.MapType, 0, PlanetMap);
             HasVillage = false;
             if (CurrentMap == 1) { ArenaBuilder.Build(this, seed); ProtectAll(); return; }
             if (CurrentMap == 2) { TowerIsland(seed); return; }
             if (CurrentMap == SandboxMap) { GenerateSandbox(seed); return; }
             if (CurrentMap == IslandMap) { GenerateIsland(seed); return; }
+            if (CurrentMap == PlanetMap) { GeneratePlanet(); return; }
             if (IsModelMap) { for (int x = 0; x < SizeX; x++) for (int z = 0; z < SizeZ; z++) _blocks[Idx(x, 0, z)] = (byte)Block.Bedrock; return; } // ville : sol invisible sous les rues
             GenerateOpenWorld(seed);
         }
@@ -669,8 +671,7 @@ namespace BlockForge.Voxel
             int type = Settings.WorldType;
             Block bDeep = Blocks.Find("Ardoise des profondeurs"), bGranite = Blocks.Find("Granite"), bDiorite = Blocks.Find("Diorite"), bAndesite = Blocks.Find("Andésite");
             Block bCoal = Blocks.Find("Minerai de charbon"), bIron = Blocks.Find("Minerai de fer"), bCopper = Blocks.Find("Minerai de cuivre"), bGold = Blocks.Find("Minerai d'or");
-            if (bGold == Block.Stone) bGold = Blocks.Find("Minerai de or");
-            Block bLapis = Blocks.Find("Minerai de lapis"), bRuby = Blocks.Find("Minerai de rubis"), bDiamond = Blocks.Find("Minerai de diamant"), bDiamondDeep = Blocks.Find("Minerai de diamant profond"), bEmerald = Blocks.Find("Minerai de émeraude");
+            Block bLapis = Blocks.Find("Minerai de lapis"), bRuby = Blocks.Find("Minerai de rubis"), bDiamond = Blocks.Find("Minerai de diamant"), bDiamondDeep = Blocks.Find("Minerai de diamant profond"), bEmerald = Blocks.Find("Minerai d'émeraude");
             Block bCactus = Blocks.Find("Cactus"), bPumpkin = Blocks.Find("Citrouille"), bMelon = Blocks.Find("Pastèque");
             bSpruceLog = Blocks.Find("Bois de sapin"); bSpruceLeaves = Blocks.Find("Feuilles de sapin");
             bBirchLog = Blocks.Find("Bois de bouleau"); bBirchLeaves = Blocks.Find("Feuilles de bouleau");
@@ -858,6 +859,9 @@ namespace BlockForge.Voxel
             foreach (var kv in _cracks) Destroy(kv.Value.Go);
             _cracks.Clear();
             _pendingTnt.Clear();
+            if (Settings.MapType != PlanetMap) Settings.SystemId = 0;            // les maps classiques sont sur Terre
+            else if (Settings.PlanetIndex <= 0 && Settings.SystemId == 0) Settings.PlanetIndex = 3;
+            if (Settings.MapType == PlanetMap && !IsPlanet) StoreHome();
             Generate(UnityEngine.Random.Range(1, 999999));
             foreach (var c in _chunks) c.Dirty = true;
             RebuildAll();
@@ -909,7 +913,7 @@ namespace BlockForge.Voxel
                         HasVillage = br.ReadInt32() != 0;
                         VillageCenter = new Vector3Int(br.ReadInt32(), br.ReadInt32(), br.ReadInt32());
                     }
-                    CurrentMap = magic == 0x33574642 ? Mathf.Clamp(br.ReadInt32(), 0, IslandMap) : 0;
+                    CurrentMap = magic == 0x33574642 ? Mathf.Clamp(br.ReadInt32(), 0, PlanetMap) : 0;
                     int len = br.ReadInt32();
                     var data = br.ReadBytes(len);
                     using (var ms = new MemoryStream(data))
@@ -926,6 +930,7 @@ namespace BlockForge.Voxel
                     }
                 }
                 Settings.MapType = CurrentMap;
+                if (CurrentMap == PlanetMap) LoadSpawn(); else Settings.SystemId = 0;
                 Array.Clear(_prot, 0, _prot.Length);
                 if (CurrentMap == 1)
                 {

@@ -511,7 +511,7 @@ namespace BlockForge.Live
                 for (int y = -3; y < 0; y++)
                 {
                     bool rim = Mathf.Abs(x) == half + 1 || Mathf.Abs(z) == half + 1 || y == -3;
-                    SetIf(w, new Vector3Int(o.x + x, o.y + y, o.z + z), rim ? Blocks.Find("Quartz") != Block.Air ? Blocks.Find("Quartz") : Block.Stone : Block.Water);
+                    SetIf(w, new Vector3Int(o.x + x, o.y + y, o.z + z), rim ? Blocks.Find("Bloc de quartz") : Block.Water);
                 }
         }
 

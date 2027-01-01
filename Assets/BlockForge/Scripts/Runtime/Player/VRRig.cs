@@ -344,7 +344,7 @@ namespace BlockForge.Player
                 if (Powers.Has(Powers.Glide) && R.Primary && _vy < -2.2f) _vy = Mathf.Lerp(_vy, -2.2f, 0.25f);
             }
             if (_cc.isGrounded) _landSpeed = 0f;
-            _vy -= Gravity * Settings.Gravity * Powers.GravityMult * dt;
+            _vy -= Gravity * Settings.Gravity * Powers.GravityMult * Cosmos.SpaceTravel.GravityFactor * dt;
             _knock = Vector3.MoveTowards(_knock, Vector3.zero, (_cc.isGrounded ? 18f : 3f) * dt);
             _cc.Move((move + _knock + Vector3.up * _vy) * dt);
             if ((_cc.collisionFlags & CollisionFlags.Above) != 0 && _vy > 0f) _vy = 0f;
@@ -404,7 +404,7 @@ namespace BlockForge.Player
         {
             float dt = Time.deltaTime;
             // Chute hors du monde
-            if (transform.position.y < -12f) Respawn();
+            if (transform.position.y < -12f && !Cosmos.SpaceTravel.Busy && (transform.position - VoxelWorld.PlanetCenter).magnitude < VoxelWorld.PlanetRadius - 20f) Respawn();
 
             // Régénération
             if (Time.time - _lastHurt > 4f && Health < 100f) Health = Mathf.Min(100f, Health + 4f * dt);

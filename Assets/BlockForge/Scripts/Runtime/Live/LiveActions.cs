@@ -21,7 +21,7 @@ namespace BlockForge.Live
         static readonly List<GameObject> LiveSpawned = new List<GameObject>();
         float _budget;
         float _gravityUntil, _slowUntil;
-        static readonly Vector3 BaseGravity = new Vector3(0f, -9.81f, 0f);
+        static Vector3 BaseGravity => new Vector3(0f, -9.81f * Settings.Gravity * Cosmos.StarSystem.Here.Gravity, 0f);
         float _baseFixed = 0.02f;
 
         void Awake() { Instance = this; _baseFixed = Time.fixedDeltaTime; }
@@ -394,9 +394,7 @@ namespace BlockForge.Live
             var f = rig.Head.forward; f.y = 0f; f = f.sqrMagnitude > 0.01f ? f.normalized : Vector3.forward;
             var p = rig.transform.position + Quaternion.Euler(0, Random.Range(-50f, 50f), 0) * f * Random.Range(12f, 25f) + Vector3.up * Random.Range(10f, 18f);
             var c = Color.HSVToRGB(Random.value, 0.8f, 1f);
-            FX.Sparks(p, 40);
-            FX.Poof(p, c, 60);
-            FX.BlockBurst(p, c, 30);
+            FX.Firework(p, c, 1f);
             Sfx.Play("combat/explosion", p, 0.35f, Random.Range(1.4f, 1.8f));
         }
 

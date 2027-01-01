@@ -19,7 +19,7 @@ namespace BlockForge
             public Func<int> Stat;   // null = compteur d'événements (Add)
         }
 
-        public static readonly string[] Cats = { "Combat", "Construction", "Aventure", "Pêche & nature", "Live TikTok" };
+        public static readonly string[] Cats = { "Combat", "Construction", "Aventure", "Espace", "Pêche & nature", "Live TikTok" };
         public static readonly List<Def> All = new List<Def>();
         public static Achievements Instance { get; private set; }
 
@@ -27,8 +27,7 @@ namespace BlockForge
         static readonly HashSet<string> _done = new HashSet<string>();
         static bool _loaded;
         readonly Queue<Def> _toasts = new Queue<Def>();
-        float _nextPoll, _toastEnd;
-        GameObject _toast;
+        float _nextPoll;
         float _swimAcc;
 
         static void D(string cat, string id, string name, string info, int goal, Func<int> stat = null)
@@ -59,9 +58,17 @@ namespace BlockForge
             D("Aventure", "swim", "Nageur", "Nager 5 minutes", 300);
             D("Aventure", "eat", "Gourmand", "Manger 30 bouchées", 30);
             D("Aventure", "firework", "14 juillet", "Tirer 25 feux d'artifice", 25);
-            D("Aventure", "maps", "Globe-trotter", "Visiter toutes les maps", 7);
+            D("Aventure", "maps", "Globe-trotter", "Visiter toutes les maps", 8);
             D("Combat", "survie", "Survivant", "Atteindre la vague 5 du mode survie", 5);
             D("Combat", "survie10", "Increvable", "Atteindre la vague 10 du mode survie", 10);
+
+            D("Espace", "space", "Premier pas vers les étoiles", "Atteindre l'espace", 1);
+            D("Espace", "planet1", "Explorateur", "Se poser sur une autre planète", 1);
+            D("Espace", "planet5", "Pionnier", "Découvrir 5 planètes", 5);
+            D("Espace", "planet25", "Cartographe galactique", "Découvrir 25 planètes", 25);
+            D("Espace", "moon", "Un petit pas", "Marcher sur la Lune", 1);
+            D("Espace", "warp", "Vitesse lumière", "Voyager vers un autre système solaire", 1);
+            D("Espace", "warp10", "Voyageur interstellaire", "Visiter 10 systèmes solaires", 10);
 
             D("Pêche & nature", "peche", "Premier poisson", "Pêcher un poisson", 1);
             D("Pêche & nature", "peche25", "Pêcheur", "Pêcher 25 poissons", 25);
@@ -165,53 +172,7 @@ namespace BlockForge
                 Set("maps", maps);
                 foreach (var d in All) if (d.Stat != null) Check(d);
             }
-            UpdateToast(rig);
-        }
-
-        void UpdateToast(VRRig rig)
-        {
-            if (_toast != null && Time.unscaledTime > _toastEnd) { Destroy(_toast); _toast = null; }
-            if (_toast == null && _toasts.Count > 0 && rig != null)
-            {
-                var d = _toasts.Dequeue();
-                _toast = new GameObject("Bannière succès");
-                var bg = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                Destroy(bg.GetComponent<Collider>());
-                bg.transform.SetParent(_toast.transform, false);
-                bg.transform.localScale = new Vector3(0.62f, 0.15f, 1f);
-                bg.GetComponent<Renderer>().sharedMaterial = Mats.Unlit(new Color(0.12f, 0.09f, 0.03f));
-                var edge = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                Destroy(edge.GetComponent<Collider>());
-                edge.transform.SetParent(_toast.transform, false);
-                edge.transform.localPosition = new Vector3(0, 0, 0.002f);
-                edge.transform.localScale = new Vector3(0.64f, 0.17f, 1f);
-                edge.GetComponent<Renderer>().sharedMaterial = Mats.Unlit(new Color(0.95f, 0.75f, 0.2f));
-                Txt(_toast.transform, "★ SUCCÈS DÉBLOQUÉ ★", new Vector3(0, 0.045f, -0.002f), 0.0022f, new Color(1f, 0.82f, 0.3f));
-                Txt(_toast.transform, d.Name, new Vector3(0, 0.005f, -0.002f), 0.0034f, Color.white);
-                Txt(_toast.transform, d.Info, new Vector3(0, -0.04f, -0.002f), 0.0019f, new Color(0.85f, 0.85f, 0.85f));
-                _toastEnd = Time.unscaledTime + 4.5f;
-                Sfx.Play2D("ui/heart", 0.8f, 1.2f);
-                Sfx.Play2D("ui/pop", 0.6f, 0.8f);
-                XRInput.Left.Haptic(0.4f, 0.15f); XRInput.Right.Haptic(0.4f, 0.15f);
-            }
-            if (_toast != null && rig != null)
-            {
-                var f = rig.Head.forward; f.y = 0f; f = f.sqrMagnitude > 0.01f ? f.normalized : Vector3.forward;
-                var target = rig.Head.position + f * 1.1f + Vector3.up * 0.25f;
-                float life = _toastEnd - Time.unscaledTime;
-                float s = Mathf.Clamp01((4.5f - life) * 6f) * Mathf.Clamp01(life * 3f);
-                _toast.transform.position = Vector3.Lerp(_toast.transform.position == Vector3.zero ? target : _toast.transform.position, target, 0.15f);
-                _toast.transform.rotation = Quaternion.LookRotation(f);
-                _toast.transform.localScale = Vector3.one * Mathf.Max(0.01f, s);
-            }
-        }
-
-        static void Txt(Transform p, string s, Vector3 pos, float size, Color c)
-        {
-            var tm = WristDisplay.MakeText(p, "Texte", size, c, TextAnchor.MiddleCenter);
-            tm.transform.localPosition = pos;
-            tm.alignment = TextAlignment.Center;
-            tm.text = s;
+            while (_toasts.Count > 0) { var d = _toasts.Dequeue(); UI.Toast.Show("SUCCÈS DÉBLOQUÉ", d.Name, d.Info, new Color(1f, 0.78f, 0.28f), 4.5f, "★", "ui/heart"); }
         }
     }
 }

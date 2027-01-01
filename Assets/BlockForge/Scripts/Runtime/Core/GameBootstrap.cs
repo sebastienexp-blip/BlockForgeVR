@@ -47,6 +47,7 @@ namespace BlockForge
             FX.Create();
             WeatherSystem.Create();
             StarField.Create();
+            SkySystem.Create(sky != null && sky.shader != null && sky.shader.name == "BlockForge/Sky");
             var world = VoxelWorld.Create();
             var spawn = world.SpawnPoint();
             var rig = VRRig.Create(spawn);
@@ -57,9 +58,13 @@ namespace BlockForge
             Holsters.Create(rig);
             var sandbox = Sandbox.Create();
             Inventory.Load();
-            sandbox.BuildArmory(spawn, world.SpawnForward);
-            sandbox.SpawnAnimals(Sandbox.AnimalsForMap);
-            sandbox.SpawnVillagers();
+            if (world.IsPlanet) Cosmos.PlanetFauna.Populate(Cosmos.StarSystem.Here);
+            else
+            {
+                sandbox.BuildArmory(spawn, world.SpawnForward);
+                sandbox.SpawnAnimals(Sandbox.AnimalsForMap);
+                sandbox.SpawnVillagers();
+            }
             var sign = HelpSign(spawn + new Vector3(-2.2f, 0f, 2.2f), world);
             UI.GameMenu.Create();
             UI.InventoryMenu.Create();
@@ -69,6 +74,8 @@ namespace BlockForge
             Achievements.Create();
             Wildlife.Create();
             SurvivalMode.Create();
+            Cosmos.SpaceTravel.Create();
+            Petting.Create();
             WaterPhysics.Create();
             Live.LiveLink.Create();
             CaptureDirector.TryStart();

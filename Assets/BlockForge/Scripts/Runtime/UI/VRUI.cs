@@ -38,10 +38,51 @@ namespace BlockForge.UI
             q.transform.localPosition = new Vector3(pos.x, pos.y, -layer * Z);
             q.transform.localScale = new Vector3(size.x, size.y, 1f);
             var r = q.GetComponent<Renderer>();
-            r.sharedMaterial = Mats.Unlit(c);
+            q.GetComponent<MeshFilter>().sharedMesh = Rounded(size);
+            r.sharedMaterial = Mats.Ui(c);
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             r.receiveShadows = false;
             return r;
+        }
+
+        static readonly System.Collections.Generic.Dictionary<long, Mesh> _round = new System.Collections.Generic.Dictionary<long, Mesh>();
+
+        /// <summary>Rectangle 1×1 aux coins arrondis (arrondi calculé pour la taille voulue), avec un léger dégradé et un bord plus clair.</summary>
+        public static Mesh Rounded(Vector2 size)
+        {
+            int kw = Mathf.RoundToInt(Mathf.Abs(size.x) * 2000f), kh = Mathf.RoundToInt(Mathf.Abs(size.y) * 2000f);
+            long key = ((long)kw << 32) | (uint)kh;
+            if (_round.TryGetValue(key, out var m) && m != null) return m;
+            float w = Mathf.Max(0.0005f, Mathf.Abs(size.x)), h = Mathf.Max(0.0005f, Mathf.Abs(size.y)), mn = Mathf.Min(w, h), mx = Mathf.Max(w, h);
+            float r = Mathf.Min(mn * 0.30f, mx * 0.03f + 0.004f), edge = Mathf.Min(mn * 0.06f, 0.0016f + mx * 0.0015f);
+            const int cs = 6;
+            var v = new System.Collections.Generic.List<Vector3>(); var c = new System.Collections.Generic.List<Color>(); var uv = new System.Collections.Generic.List<Vector2>(); var t = new System.Collections.Generic.List<int>();
+            void P(float x, float y, float k) { v.Add(new Vector3(x / w, y / h, 0f)); uv.Add(new Vector2(x / w + 0.5f, y / h + 0.5f)); float g = Mathf.Lerp(0.80f, 1.10f, y / h + 0.5f) * k; c.Add(new Color(g, g, g, 1f)); }
+            P(0f, 0f, 1f);
+            int n = (cs + 1) * 4;
+            for (int ring = 0; ring < 2; ring++)
+            {
+                float ins = ring == 0 ? edge : 0f, rr = Mathf.Max(0f, r - ins);
+                for (int q = 0; q < 4; q++)
+                    for (int s = 0; s <= cs; s++)
+                    {
+                        float a = (q + s / (float)cs) * Mathf.PI * 0.5f;
+                        float sx = q == 0 || q == 3 ? 1f : -1f, sy = q < 2 ? 1f : -1f;
+                        P(sx * (w / 2f - r) + Mathf.Cos(a) * rr, sy * (h / 2f - r) + Mathf.Sin(a) * rr, ring == 0 ? 1f : 1.45f);
+                    }
+            }
+            for (int i = 0; i < n; i++)
+            {
+                int j = (i + 1) % n;
+                t.Add(0); t.Add(1 + j); t.Add(1 + i);
+                int a = 1 + i, b = 1 + j, d = 1 + n + i, e = 1 + n + j;
+                t.Add(a); t.Add(b); t.Add(d); t.Add(b); t.Add(e); t.Add(d);
+            }
+            m = new Mesh { name = "Panneau arrondi" };
+            m.SetVertices(v); m.SetUVs(0, uv); m.SetColors(c); m.SetTriangles(t, 0); m.RecalculateNormals(); m.RecalculateBounds();
+            if (_round.Count > 1500) _round.Clear();
+            _round[key] = m;
+            return m;
         }
 
         public static TextMesh Label(Transform parent, string text, Vector2 pos, float size, Color c, TextAnchor anchor = TextAnchor.MiddleLeft, float layer = 2f)
@@ -82,7 +123,7 @@ namespace BlockForge.UI
             s.Width = width; s.Min = min; s.Max = max; s.Step = step; s.Get = get; s.Set = set;
             Quad(go.transform, "Track", Vector2.zero, new Vector2(width, 0.012f), Btn);
             s.Fill = Quad(go.transform, "Fill", Vector2.zero, new Vector2(width, 0.012f), Accent, 1f).transform;
-            s.Knob = Quad(go.transform, "Knob", Vector2.zero, new Vector2(0.022f, 0.036f), Text, 2f).transform;
+            s.Knob = Quad(go.transform, "Knob", Vector2.zero, new Vector2(0.026f, 0.034f), Text, 2f).transform;
             s.Sync();
             return s;
         }
@@ -96,13 +137,15 @@ namespace BlockForge.UI
         public Action OnClick;
         bool _hover;
 
-        public void SetColor(Color c) { BaseColor = c; Bg.sharedMaterial = Mats.Unlit(_hover ? Color.Lerp(c, Color.white, 0.25f) : c); }
+        public void SetColor(Color c) { BaseColor = c; Bg.sharedMaterial = Mats.Ui(_hover ? Color.Lerp(c, Color.white, 0.22f) : c); }
         public void SetLabel(string s) { if (Text.text != s) Text.text = s; }
 
         public override void Hover(bool on)
         {
             _hover = on;
-            Bg.sharedMaterial = Mats.Unlit(on ? Color.Lerp(BaseColor, Color.white, 0.25f) : BaseColor);
+            Bg.sharedMaterial = Mats.Ui(on ? Color.Lerp(BaseColor, Color.white, 0.22f) : BaseColor);
+            transform.localScale = Vector3.one * (on ? 1.045f : 1f);
+            if (on) Sfx.Play("ui/hover", transform.position, 0.12f, 1.3f);
         }
 
         public override void Press(Vector3 local)

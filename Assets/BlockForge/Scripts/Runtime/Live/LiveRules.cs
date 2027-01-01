@@ -23,7 +23,7 @@ namespace BlockForge.Live
         Purge, Geler, Fete, Confettis, CommentaireGeant, PhotoGeante, Statue, RoueChance, ToutNormal, Glissade,
         Familier,
         // v0.29
-        PluiePoissons, BouquetFinal, VoteDuChat, Trampolines, Aurore, Gadget,
+        PluiePoissons, BouquetFinal, VoteDuChat, Trampolines, Aurore, Gadget, Voyage, Hyperespace,
         Count
     }
 
@@ -153,7 +153,7 @@ namespace BlockForge.Live
             "Purge des ennemis", "Geler tout le monde", "Fête", "Confettis", "Commentaire en grand", "Photo géante",
             "Statue du spectateur", "Roue de la chance", "Tout redevient normal", "Tout rebondit",
             "Familier (chien ou chat)",
-            "Pluie de poissons", "Bouquet final (fusées)", "Vote du chat", "Trampolines", "Aurore boréale", "Gadget dans la main"
+            "Pluie de poissons", "Bouquet final (fusées)", "Vote du chat", "Trampolines", "Aurore boréale", "Gadget dans la main", "Voyage vers une planète", "Hyperespace (autre système)"
         };
 
         public static readonly string[] CatNames = { "Créatures", "Objets", "Constructions", "Destruction", "Ciel & météo", "Physique", "Joueur", "Spécial" };
@@ -189,7 +189,7 @@ namespace BlockForge.Live
 
         /// <summary>Actions qui touchent directement le joueur (bloquables dans l'onglet Modération).</summary>
         public static bool HarmsPlayer(LiveAct a) => a == LiveAct.Degats || a == LiveAct.Propulsion || a == LiveAct.Teleportation || a == LiveAct.Cage
-            || a == LiveAct.Trappe || a == LiveAct.GraviteInversee || a == LiveAct.BombeNucleaire;
+            || a == LiveAct.Trappe || a == LiveAct.GraviteInversee || a == LiveAct.BombeNucleaire || a == LiveAct.Voyage || a == LiveAct.Hyperespace;
 
         public static List<LiveAct> ActsIn(LiveCat c)
         {

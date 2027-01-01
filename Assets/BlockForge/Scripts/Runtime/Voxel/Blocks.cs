@@ -187,8 +187,9 @@ namespace BlockForge.Voxel
             // ── Minerais (jeu de base et mods)
             void OreSet(string n, Color ore, string cat = O, bool deepToo = false)
             {
-                Add("Minerai de " + n, cat, 12f, ore, ToolPick, P.Ore(stone, ore));
-                if (deepToo) Add("Minerai de " + n + " profond", cat, 15f, ore, ToolPick, P.Ore(deep, ore));
+                string de = "aeiouéèôuo".IndexOf(n[0]) >= 0 ? "d'" : "de ";
+                Add("Minerai " + de + n, cat, 12f, ore, ToolPick, P.Ore(stone, ore));
+                if (deepToo) Add("Minerai " + de + n + " profond", cat, 15f, ore, ToolPick, P.Ore(deep, ore));
             }
             OreSet("charbon", C(0.1f, 0.1f, 0.1f), O, true);
             OreSet("fer", C(0.85f, 0.7f, 0.58f), O, true);

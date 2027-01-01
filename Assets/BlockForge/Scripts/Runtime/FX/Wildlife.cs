@@ -16,17 +16,16 @@ namespace BlockForge
         public static Wildlife Instance { get; private set; }
 
         sealed class Bird { public Transform T, WL, WR; public Vector3 Offset; public float Phase; }
-        sealed class Bug { public Transform T, WL, WR; public Vector3 Home, Vel; public float Phase; public Light L; }
+        sealed class Bug { public Transform T, WL, WR; public Vector3 Home, Vel; public float Phase, Until; }
         sealed class Fish { public Transform T, Tail; public Vector3 Vel; public float Phase, Scared; }
 
         readonly List<Bird> _birds = new List<Bird>();
         readonly List<Bug> _butterflies = new List<Bug>();
-        readonly List<Bug> _fireflies = new List<Bug>();
         readonly List<Fish> _fish = new List<Fish>();
         Vector3 _flockPos, _flockDir = Vector3.forward;
         float _flockAlt, _nextFlock, _nextChirp, _nextFishScan;
         Mesh _cube;
-        Material _birdMat, _fireMat;
+        Material _birdMat;
 
         public static void Create()
         {
@@ -40,7 +39,6 @@ namespace BlockForge
             _cube = tmp.GetComponent<MeshFilter>().sharedMesh;
             Destroy(tmp);
             _birdMat = Mats.Lit(new Color(0.12f, 0.12f, 0.14f), 0.2f);
-            _fireMat = Mats.Unlit(new Color(1f, 0.95f, 0.45f));
         }
 
         Transform Box(Transform parent, Vector3 pos, Vector3 size, Material m)
@@ -68,18 +66,25 @@ namespace BlockForge
         {
             var rig = VRRig.Instance;
             var w = VoxelWorld.Instance;
-            bool on = Enabled && rig != null && w != null && EnvironmentController.Space < 0.5f;
-            SetActive(_birds.ConvertAll(b => b.T), on);
-            if (!on) { SetActive(_butterflies.ConvertAll(b => b.T), false); SetActive(_fireflies.ConvertAll(b => b.T), false); SetActive(_fish.ConvertAll(f => f.T), false); return; }
+            bool on = Enabled && rig != null && w != null && EnvironmentController.Space < 0.5f && Cosmos.StarSystem.Here.Home;
+            if (on != _wasOn || !on)
+            {
+                _wasOn = on;
+                if (!on) { Hide(_birds); HideBugs(_butterflies); HideFish(); if (_glowR != null) _glowR.enabled = false; }
+            }
+            if (!on) return;
             float night = EnvironmentController.Night;
             bool rain = Settings.Weather == 1 || Settings.Weather == 2 || Settings.Weather == 3;
             UpdateBirds(rig, w, night, rain);
-            UpdateBugs(_butterflies, rig, w, night < 0.35f && !rain, 7, false);
-            UpdateBugs(_fireflies, rig, w, night > 0.6f && !rain, 26, true);
+            UpdateButterflies(rig, w, night < 0.35f && !rain);
+            UpdateFireflies(rig, w, night > 0.6f && !rain);
             UpdateFish(rig, w);
         }
 
-        static void SetActive(List<Transform> l, bool on) { foreach (var t in l) if (t != null && t.gameObject.activeSelf != on) t.gameObject.SetActive(on); }
+        bool _wasOn;
+        static void Hide(List<Bird> l) { for (int i = 0; i < l.Count; i++) if (l[i].T.gameObject.activeSelf) l[i].T.gameObject.SetActive(false); }
+        static void HideBugs(List<Bug> l) { for (int i = 0; i < l.Count; i++) if (l[i].T.gameObject.activeSelf) l[i].T.gameObject.SetActive(false); }
+        void HideFish() { for (int i = 0; i < _fish.Count; i++) if (_fish[i].T.gameObject.activeSelf) _fish[i].T.gameObject.SetActive(false); }
 
         // ───────── Oiseaux ─────────
         void UpdateBirds(VRRig rig, VoxelWorld w, float night, bool rain)
@@ -91,12 +96,13 @@ namespace BlockForge
                 {
                     var t = new GameObject("Oiseau").transform;
                     t.SetParent(transform, false);
+                    t.localScale = Vector3.one * Random.Range(1.5f, 2f);
                     Box(t, Vector3.zero, new Vector3(0.09f, 0.07f, 0.28f), _birdMat);
                     Box(t, new Vector3(0, 0.02f, 0.16f), new Vector3(0.06f, 0.06f, 0.07f), _birdMat);
                     var wl = new GameObject("AileG").transform; wl.SetParent(t, false); Box(wl, new Vector3(-0.2f, 0, 0), new Vector3(0.4f, 0.015f, 0.13f), _birdMat);
                     var wr = new GameObject("AileD").transform; wr.SetParent(t, false); Box(wr, new Vector3(0.2f, 0, 0), new Vector3(0.4f, 0.015f, 0.13f), _birdMat);
                     int row = (i + 1) / 2; float side = i % 2 == 0 ? 1f : -1f;
-                    _birds.Add(new Bird { T = t, WL = wl, WR = wr, Phase = Random.value * 10f, Offset = new Vector3(side * row * 1.6f, Random.Range(-0.4f, 0.4f), -row * 1.4f) });
+                    _birds.Add(new Bird { T = t, WL = wl, WR = wr, Phase = Random.value * 10f, Offset = new Vector3(side * row * 2.2f, Random.Range(-0.5f, 0.5f), -row * 1.9f) });
                 }
                 _nextFlock = 0f;
             }
@@ -134,70 +140,93 @@ namespace BlockForge
             }
         }
 
-        // ───────── Papillons / lucioles ─────────
-        void UpdateBugs(List<Bug> list, VRRig rig, VoxelWorld w, bool want, int count, bool fire)
+        // ───────── Papillons ─────────
+        Vector3 GroundSpot(VRRig rig, VoxelWorld w, float radius, float y0, float y1)
         {
             var head = rig.Head.position;
-            if (!want) { SetActive(list.ConvertAll(b => b.T), false); return; }
-            while (list.Count < count)
+            var f = rig.Head.forward; float a = Mathf.Atan2(f.z, f.x) + Random.Range(-1.6f, 1.6f), d = Mathf.Lerp(1.6f, radius, Mathf.Sqrt(Random.value));   // surtout devant le joueur
+            int x = Mathf.Clamp((int)(head.x + Mathf.Cos(a) * d), 0, VoxelWorld.SizeX - 1), z = Mathf.Clamp((int)(head.z + Mathf.Sin(a) * d), 0, VoxelWorld.SizeZ - 1);
+            return new Vector3(x + Random.value, w.GroundNear(x, z, head.y - 1.5f) + Random.Range(y0, y1), z + Random.value);
+        }
+
+        void UpdateButterflies(VRRig rig, VoxelWorld w, bool want)
+        {
+            if (!want) { HideBugs(_butterflies); return; }
+            var head = rig.Head.position;
+            while (_butterflies.Count < 12)
             {
-                var t = new GameObject(fire ? "Luciole" : "Papillon").transform;
+                var t = new GameObject("Papillon").transform;
                 t.SetParent(transform, false);
+                t.localScale = Vector3.one * Random.Range(1.1f, 1.7f);
                 var bug = new Bug { T = t, Phase = Random.value * 10f };
-                if (fire)
-                {
-                    Box(t, Vector3.zero, Vector3.one * 0.035f, _fireMat);
-                    if (list.Count % 6 == 0) { bug.L = t.gameObject.AddComponent<Light>(); bug.L.color = new Color(1f, 0.9f, 0.4f); bug.L.range = 2.5f; bug.L.intensity = 0.8f; bug.L.shadows = LightShadows.None; }
-                }
-                else
-                {
-                    var c = Color.HSVToRGB(new[] { 0.08f, 0.15f, 0.6f, 0.85f, 0.0f }[Random.Range(0, 5)], Random.Range(0.5f, 0.9f), 1f);
-                    var m = Mats.Lit(c, 0.3f);
-                    Box(t, Vector3.zero, new Vector3(0.012f, 0.012f, 0.06f), _birdMat);
-                    bug.WL = new GameObject("g").transform; bug.WL.SetParent(t, false); Box(bug.WL, new Vector3(-0.035f, 0, 0), new Vector3(0.07f, 0.003f, 0.06f), m);
-                    bug.WR = new GameObject("d").transform; bug.WR.SetParent(t, false); Box(bug.WR, new Vector3(0.035f, 0, 0), new Vector3(0.07f, 0.003f, 0.06f), m);
-                }
+                var c = Color.HSVToRGB(new[] { 0.08f, 0.14f, 0.58f, 0.82f, 0.0f, 0.55f }[Random.Range(0, 6)], Random.Range(0.55f, 0.9f), 1f);
+                var m = Mats.Lit(c, 0.3f);
+                Box(t, Vector3.zero, new Vector3(0.012f, 0.012f, 0.06f), _birdMat);
+                bug.WL = new GameObject("g").transform; bug.WL.SetParent(t, false); Box(bug.WL, new Vector3(-0.037f, 0, 0.008f), new Vector3(0.074f, 0.003f, 0.07f), m);
+                bug.WR = new GameObject("d").transform; bug.WR.SetParent(t, false); Box(bug.WR, new Vector3(0.037f, 0, 0.008f), new Vector3(0.074f, 0.003f, 0.07f), m);
                 bug.Home = new Vector3(99999f, 0, 0);
-                list.Add(bug);
+                _butterflies.Add(bug);
             }
-            foreach (var b in list)
+            var hl = rig.LeftHand != null ? rig.LeftHand.transform.position : head; var hr = rig.RightHand != null ? rig.RightHand.transform.position : head;
+            float dt = Time.deltaTime;
+            for (int i = 0; i < _butterflies.Count; i++)
             {
+                var b = _butterflies[i];
                 if (!b.T.gameObject.activeSelf) b.T.gameObject.SetActive(true);
-                if ((b.Home - head).sqrMagnitude > 20f * 20f)
-                {
-                    // nouveau point au sol près du joueur (sur de l'herbe, pas dans l'eau)
-                    var off = Random.insideUnitCircle * 14f;
-                    int x = Mathf.Clamp((int)(head.x + off.x), 0, VoxelWorld.SizeX - 1), z = Mathf.Clamp((int)(head.z + off.y), 0, VoxelWorld.SizeZ - 1);
-                    float gy = w.GroundNear(x, z, head.y - 1.5f);
-                    b.Home = new Vector3(x + 0.5f, gy + (fire ? Random.Range(0.4f, 2.2f) : Random.Range(0.3f, 1.2f)), z + 0.5f);
-                    b.T.position = b.Home;
-                    b.Vel = Vector3.zero;
-                }
-                b.Phase += Time.deltaTime;
-                var target = b.Home + new Vector3(Mathf.Sin(b.Phase * 0.9f) * 1.2f, Mathf.Sin(b.Phase * 1.7f) * 0.35f, Mathf.Cos(b.Phase * 0.7f) * 1.2f);
-                // fuient la main du joueur
-                foreach (var h in new[] { rig.LeftHand, rig.RightHand })
-                {
-                    if (h == null) continue;
-                    var d = b.T.position - h.transform.position;
-                    if (d.sqrMagnitude < 0.25f) target += d.normalized * 2f;
-                }
-                b.Vel = Vector3.Lerp(b.Vel, (target - b.T.position) * (fire ? 0.8f : 1.6f), Time.deltaTime * 2f);
-                b.Vel += Random.insideUnitSphere * (fire ? 0.3f : 1.5f) * Time.deltaTime;
-                b.T.position += b.Vel * Time.deltaTime;
-                if (fire)
-                {
-                    float glow = Mathf.Clamp01(Mathf.Sin(b.Phase * 2.3f) * 1.5f + 0.5f);
-                    b.T.localScale = Vector3.one * (0.3f + glow * 0.7f);
-                    if (b.L != null) b.L.intensity = glow * 0.9f;
-                }
-                else
-                {
-                    if (b.Vel.sqrMagnitude > 0.01f) b.T.rotation = Quaternion.Slerp(b.T.rotation, Quaternion.LookRotation(new Vector3(b.Vel.x, 0, b.Vel.z) + Vector3.forward * 0.001f), Time.deltaTime * 5f);
-                    float f = Mathf.Sin(b.Phase * 22f) * 60f;
-                    b.WL.localRotation = Quaternion.Euler(0, 0, f); b.WR.localRotation = Quaternion.Euler(0, 0, -f);
-                }
+                if ((b.Home - head).sqrMagnitude > 15f * 15f || b.Phase > b.Until) { b.Home = GroundSpot(rig, w, 9f, 0.35f, 1.5f); b.Until = b.Phase + Random.Range(5f, 14f); if ((b.T.position - head).sqrMagnitude > 400f) { b.T.position = b.Home; b.Vel = Vector3.zero; } }
+                b.Phase += dt;
+                var target = b.Home + new Vector3(Mathf.Sin(b.Phase * 1.3f) * 0.7f, Mathf.Sin(b.Phase * 2.7f) * 0.3f, Mathf.Cos(b.Phase * 1.1f) * 0.7f);
+                var d = b.T.position - hl; if (d.sqrMagnitude < 0.2f) target += d.normalized * 1.5f;
+                d = b.T.position - hr; if (d.sqrMagnitude < 0.2f) target += d.normalized * 1.5f;
+                b.Vel = Vector3.Lerp(b.Vel, Vector3.ClampMagnitude((target - b.T.position) * 1.4f, 1.6f), dt * 2.5f) + Random.insideUnitSphere * (2.2f * dt);
+                b.T.position += b.Vel * dt;
+                if (b.Vel.sqrMagnitude > 0.01f) b.T.rotation = Quaternion.Slerp(b.T.rotation, Quaternion.LookRotation(new Vector3(b.Vel.x, 0.25f, b.Vel.z)), dt * 5f);
+                float f = Mathf.Sin(b.Phase * 21f) * 58f + 12f;
+                b.WL.localRotation = Quaternion.Euler(0, 0, -f); b.WR.localRotation = Quaternion.Euler(0, 0, f);
             }
+        }
+
+        // ───────── Lucioles : un seul maillage de lueurs (très léger) ─────────
+        const int Flies = 44;
+        Mesh _glowMesh; MeshRenderer _glowR; readonly Vector3[] _fp = new Vector3[Flies], _fh = new Vector3[Flies]; readonly float[] _fphase = new float[Flies];
+        readonly Vector3[] _gv = new Vector3[Flies * 4]; readonly Color[] _gc = new Color[Flies * 4];
+        float _flyFade;
+
+        void UpdateFireflies(VRRig rig, VoxelWorld w, bool want)
+        {
+            _flyFade = Mathf.MoveTowards(_flyFade, want ? 1f : 0f, Time.deltaTime * 0.5f);
+            if (_flyFade <= 0f) { if (_glowR != null) _glowR.enabled = false; return; }
+            if (_glowMesh == null)
+            {
+                _glowMesh = new Mesh { name = "Lucioles" }; _glowMesh.MarkDynamic();
+                var uv = new Vector2[Flies * 4]; var tri = new int[Flies * 6];
+                for (int i = 0; i < Flies; i++)
+                {
+                    uv[i * 4] = new Vector2(0, 0); uv[i * 4 + 1] = new Vector2(1, 0); uv[i * 4 + 2] = new Vector2(1, 1); uv[i * 4 + 3] = new Vector2(0, 1);
+                    tri[i * 6] = i * 4; tri[i * 6 + 1] = i * 4 + 2; tri[i * 6 + 2] = i * 4 + 1; tri[i * 6 + 3] = i * 4; tri[i * 6 + 4] = i * 4 + 3; tri[i * 6 + 5] = i * 4 + 2;
+                    _fh[i] = new Vector3(99999f, 0, 0); _fphase[i] = Random.value * 30f;
+                }
+                _glowMesh.vertices = _gv; _glowMesh.uv = uv; _glowMesh.triangles = tri;
+                var g = new GameObject("Lucioles"); g.transform.SetParent(transform, false);
+                g.AddComponent<MeshFilter>().sharedMesh = _glowMesh;
+                _glowR = g.AddComponent<MeshRenderer>(); _glowR.sharedMaterial = Mats.Fx(true, Mats.GlowTex, true, false, false, 2.2f);
+                _glowR.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            _glowR.enabled = true;
+            var head = rig.Head.position; var right = rig.Head.right; var up = rig.Head.up; float dt = Time.deltaTime;
+            for (int i = 0; i < Flies; i++)
+            {
+                if ((_fh[i] - head).sqrMagnitude > 17f * 17f) { _fh[i] = GroundSpot(rig, w, 13f, 0.3f, 2.4f); _fp[i] = _fh[i]; }
+                float ph = _fphase[i] += dt;
+                var t = _fh[i] + new Vector3(Mathf.Sin(ph * 0.5f) * 1.3f + Mathf.Sin(ph * 1.7f) * 0.3f, Mathf.Sin(ph * 0.8f) * 0.45f, Mathf.Cos(ph * 0.43f) * 1.3f);
+                _fp[i] = Vector3.Lerp(_fp[i], t, dt * 1.5f);
+                float glow = Mathf.Clamp01(Mathf.Sin(ph * 1.9f) * 1.6f + 0.35f) * _flyFade;
+                float s = 0.05f + glow * 0.11f; var c = new Color(0.85f, 1f, 0.35f, glow);
+                var p = _fp[i]; var r = right * s; var u = up * s;
+                _gv[i * 4] = p - r - u; _gv[i * 4 + 1] = p + r - u; _gv[i * 4 + 2] = p + r + u; _gv[i * 4 + 3] = p - r + u;
+                _gc[i * 4] = _gc[i * 4 + 1] = _gc[i * 4 + 2] = _gc[i * 4 + 3] = c;
+            }
+            _glowMesh.vertices = _gv; _glowMesh.colors = _gc; _glowMesh.bounds = new Bounds(head, Vector3.one * 60f);
         }
 
         // ───────── Poissons ─────────

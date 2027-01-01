@@ -72,6 +72,7 @@ namespace BlockForge
         public static bool AmbientOcclusion = true;  // coins de blocs ombrés (au prochain lancement)
         public static bool HdTextures = true;        // textures haute définition lissées (au prochain lancement)
         public static bool Cinematic = true;
+        public static bool CubeClouds;              // nuages en cubes à la place des nuages réalistes
         public static bool Wildlife = true;         // oiseaux, papillons, lucioles, poissons         // rendu cinéma : tonemapping + étalonnage des couleurs
         public static bool Collapse = true;          // blocs non soutenus qui s'effondrent
         public static bool WaterPhysics = true;      // flottaison et freinage dans l'eau
@@ -93,7 +94,10 @@ namespace BlockForge
         // ── Monde
         public static int MapType;                 // 0 monde, 1 arène romaine, 2 tour du ciel
         public static bool ArenaIndestructible = true, TowerCheckpoints = true;
-        public static readonly string[] MapNames = { "Monde ouvert", "Arène romaine", "Tour du ciel (300 blocs)", "Salon (modèle 3D)", "Manhattan (toiles d'araignée)", "Bac à sable Live (TikTok)", "Île tropicale" };
+        public static readonly string[] MapNames = { "Monde ouvert", "Arène romaine", "Tour du ciel (300 blocs)", "Salon (modèle 3D)", "Manhattan (toiles d'araignée)", "Bac à sable Live (TikTok)", "Île tropicale", "Planète (exploration spatiale)" };
+        public static int SystemId, PlanetIndex = 3, SiteX, SiteZ;      // système solaire, planète et lieu d'atterrissage
+        public static bool DonorPlanets = true;                          // les planètes portent le nom des meilleurs donateurs
+        public static int HomeMap;                                       // dernière map terrestre
         public static int WorldType;               // 0 normal, 1 plat, 2 montagnes, 3 désert, 4 forêt
 
         public static readonly string[] DifficultyNames = { "Facile", "Normal", "Difficile", "Cauchemar" };
@@ -128,11 +132,11 @@ namespace BlockForge
             Particles = F("parts", Particles); DayCycle = B("daycyc", DayCycle); DayMinutes = F("daymin", DayMinutes);
             TimeOfDay = F("tod", TimeOfDay); Msaa = I("msaa", Msaa); ShowFps = B("fps", ShowFps);
             ShowWrist = B("wrist", ShowWrist); ShowSign = B("sign", ShowSign);
-            AmbientOcclusion = B("ao", AmbientOcclusion); HdTextures = B("hdtex", HdTextures); Cinematic = B("cine", Cinematic); Wildlife = B("wild", Wildlife);
+            AmbientOcclusion = B("ao", AmbientOcclusion); HdTextures = B("hdtex", HdTextures); Cinematic = B("cine", Cinematic); Wildlife = B("wild", Wildlife); CubeClouds = B("cubecl", CubeClouds);
             Collapse = B("collapse", Collapse); WaterPhysics = B("wphys", WaterPhysics);
             LiveEnabled = B("live", LiveEnabled); LiveHost = PlayerPrefs.GetString("bf_livehost", LiveHost);
             MasterVolume = F("vol", MasterVolume); SfxVolume = F("sfx", SfxVolume); AmbienceVolume = F("amb", AmbienceVolume);
-            WorldType = I("wtype", WorldType); MapType = Mathf.Clamp(I("map", MapType), 0, MapNames.Length - 1); ArenaIndestructible = B("arenaprot", ArenaIndestructible); TowerCheckpoints = B("towercp", TowerCheckpoints);
+            WorldType = I("wtype", WorldType); SystemId = I("sysid", SystemId); PlanetIndex = I("planet", PlanetIndex); SiteX = I("sitex", SiteX); SiteZ = I("sitez", SiteZ); HomeMap = I("homemap", HomeMap); DonorPlanets = B("donorpl", DonorPlanets); MapType = Mathf.Clamp(I("map", MapType), 0, MapNames.Length - 1); ArenaIndestructible = B("arenaprot", ArenaIndestructible); TowerCheckpoints = B("towercp", TowerCheckpoints);
             Weather = I("weather", Weather); WeatherAuto = B("wauto", WeatherAuto); WeatherIntensity = F("wint", WeatherIntensity); Clouds = B("clouds", Clouds);
         }
 
@@ -148,8 +152,8 @@ namespace BlockForge
             SF("laser", LaserRange); SB("ghost", ShowGhost); SB("lbreak", LaserBreak); SF("mine", MiningPower); SB("bfx", BreakEffects);
             SF("rscale", RenderScale); SI("shadows", Shadows); SF("fog", FogDistance); SF("parts", Particles); SB("daycyc", DayCycle);
             SF("daymin", DayMinutes); SF("tod", TimeOfDay); SI("msaa", Msaa); SB("fps", ShowFps); SB("wrist", ShowWrist); SB("sign", ShowSign);
-            SB("ao", AmbientOcclusion); SB("hdtex", HdTextures); SB("cine", Cinematic); SB("wild", Wildlife); SB("collapse", Collapse); SB("wphys", WaterPhysics); SB("live", LiveEnabled); PlayerPrefs.SetString("bf_livehost", LiveHost ?? "");
-            SF("vol", MasterVolume); SF("sfx", SfxVolume); SF("amb", AmbienceVolume); SI("wtype", WorldType); SI("map", MapType); SB("arenaprot", ArenaIndestructible); SB("towercp", TowerCheckpoints);
+            SB("ao", AmbientOcclusion); SB("hdtex", HdTextures); SB("cine", Cinematic); SB("wild", Wildlife); SB("cubecl", CubeClouds); SB("collapse", Collapse); SB("wphys", WaterPhysics); SB("live", LiveEnabled); PlayerPrefs.SetString("bf_livehost", LiveHost ?? "");
+            SF("vol", MasterVolume); SF("sfx", SfxVolume); SF("amb", AmbienceVolume); SI("wtype", WorldType); SI("sysid", SystemId); SI("planet", PlanetIndex); SI("sitex", SiteX); SI("sitez", SiteZ); SI("homemap", HomeMap); SB("donorpl", DonorPlanets); SI("map", MapType); SB("arenaprot", ArenaIndestructible); SB("towercp", TowerCheckpoints);
             SI("weather", Weather); SB("wauto", WeatherAuto); SF("wint", WeatherIntensity); SB("clouds", Clouds);
             PlayerPrefs.Save();
         }

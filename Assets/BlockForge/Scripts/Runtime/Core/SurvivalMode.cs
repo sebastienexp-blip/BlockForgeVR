@@ -23,7 +23,7 @@ namespace BlockForge
 
         bool _running;
         int _wave, _score, _deaths0, _toSpawn;
-        float _breakUntil, _nextSpawn;
+        float _breakUntil, _nextSpawn, _nextLost;
         readonly List<RagdollEnemy> _alive = new List<RagdollEnemy>();
         TextMesh _hud;
         Transform _hudRoot;
@@ -35,6 +35,9 @@ namespace BlockForge
         }
 
         public static void Toggle() { if (Instance == null) Create(); if (Running) Instance.Stop(false); else Instance.Begin(); }
+
+        /// <summary>Arrêt immédiat (changement de monde).</summary>
+        public static void Abort() { if (Running) Instance.Stop(false); }
 
         void Begin()
         {
@@ -75,6 +78,12 @@ namespace BlockForge
             if (rig == null) return;
             if (Stats.Deaths > _deaths0) { Stop(true); return; }
             _alive.RemoveAll(e => e == null || !e.Alive);
+            if (Time.time > _nextLost)
+            {
+                _nextLost = Time.time + 4f;
+                foreach (var e in _alive)
+                    if ((e.HeadPosition - rig.Head.position).sqrMagnitude > 34f * 34f) { var q = SpawnPoint(rig); var ne = Live.LiveActions.SpawnEnemy("Zombie", q); FX.Poof(q + Vector3.up, new Color(0.35f, 0.3f, 0.3f), 10); Destroy(e.gameObject); if (ne != null) _alive.Add(ne); break; }
+            }
             if (_breakUntil > 0f)
             {
                 if (Time.time >= _breakUntil) { _breakUntil = 0f; StartWave(); }
@@ -102,7 +111,7 @@ namespace BlockForge
             {
                 // vague terminée
                 _score += 50 * _wave;
-                Banner("VAGUE " + _wave + " TERMINÉE", "+" + (50 * _wave) + " points  ·  une caisse de récompense tombe !");
+                Banner("VAGUE " + _wave + " TERMINÉE", "+" + (50 * _wave) + " points  ·  des récompenses tombent devant toi !");
                 Sfx.Cheer();
                 DropReward(rig);
                 rig.HealBy(35f);
@@ -131,7 +140,7 @@ namespace BlockForge
         static void DropReward(VRRig rig)
         {
             var f = rig.Head.forward; f.y = 0f; f = f.sqrMagnitude > 0.01f ? f.normalized : Vector3.forward;
-            var p = rig.transform.position + f * 2.5f + Vector3.up * 8f;
+            var p = rig.transform.position + f * 2.5f + Vector3.up * 3.2f;
             var pool = new[] { ItemKind.RKatana, ItemKind.RBattleAxe, ItemKind.RShotgun, ItemKind.RRifle, ItemKind.RSpear, ItemKind.Grapple, ItemKind.FireworkLauncher, ItemKind.Bread, ItemKind.Apple, ItemKind.Salmon, ItemKind.Tnt, ItemKind.RBow };
             for (int i = 0; i < 3; i++)
             {
@@ -145,36 +154,34 @@ namespace BlockForge
         void Banner(string title, string sub)
         {
             Live.LiveFeed.Add(new Live.Viewer("Survie", "survie", ""), title + " — " + sub, new Color(1f, 0.55f, 0.3f));
-            _bannerTitle = title; _bannerSub = sub; _bannerUntil = Time.time + 3.5f;
+            UI.Toast.Show("MODE SURVIE", title, sub, new Color(1f, 0.5f, 0.25f), 3.2f, "⚔", "ui/open");
         }
-        string _bannerTitle, _bannerSub; float _bannerUntil;
+        float _nextHud; string _hudLast;
 
         void UpdateHud()
         {
             var rig = VRRig.Instance;
-            bool show = rig != null && (_running || Time.time < _bannerUntil);
+            bool show = rig != null && _running;
             if (_hudRoot == null)
             {
                 if (!show) return;
                 _hudRoot = new GameObject("HUD survie").transform;
-                _hud = Player.WristDisplay.MakeText(_hudRoot, "Texte", 0.0045f, Color.white, TextAnchor.MiddleCenter);
-                _hud.alignment = TextAlignment.Center;
+                UI.VRUI.Quad(_hudRoot, "Liseré", Vector2.zero, new Vector2(0.648f, 0.078f), new Color(1f, 0.5f, 0.25f), -1.5f);
+                UI.VRUI.Quad(_hudRoot, "Fond", Vector2.zero, new Vector2(0.64f, 0.07f), new Color(0.05f, 0.05f, 0.07f), 0f);
+                _hud = UI.VRUI.Label(_hudRoot, "", Vector2.zero, 0.0056f, Color.white, TextAnchor.MiddleCenter);
             }
             _hudRoot.gameObject.SetActive(show);
             if (!show) return;
-            var head = rig.Head;
-            _hudRoot.position = head.position + head.forward * 1.5f + head.up * 0.42f;
-            _hudRoot.rotation = Quaternion.LookRotation(head.forward, head.up);
-            bool banner = Time.time < _bannerUntil;
-            if (banner) { _hud.characterSize = 0.007f; _hud.text = _bannerTitle + "\n<size=40>" + _bannerSub + "</size>"; _hud.color = new Color(1f, 0.8f, 0.35f); }
-            else
-            {
-                _hud.characterSize = 0.0035f;
-                int left = _toSpawn + _alive.Count;
-                _hud.text = _breakUntil > 0f ? "Vague " + (_wave + 1) + " dans " + Mathf.CeilToInt(_breakUntil - Time.time) + " s   ·   " + _score + " pts"
-                                             : "VAGUE " + _wave + "   ·   " + left + " ennemis   ·   " + _score + " pts";
-                _hud.color = Color.white;
-            }
+            // petit bandeau en haut du regard, qui suit la tête en douceur
+            var head = rig.Head; float k = 1f - Mathf.Exp(-Time.unscaledDeltaTime * 9f);
+            var want = head.position + head.forward * 1.5f + head.up * 0.46f;
+            _hudRoot.position = (_hudRoot.position - want).sqrMagnitude > 4f ? want : Vector3.Lerp(_hudRoot.position, want, k);
+            _hudRoot.rotation = Quaternion.LookRotation(_hudRoot.position - head.position, Vector3.up);
+            if (Time.unscaledTime < _nextHud) return;
+            _nextHud = Time.unscaledTime + 0.2f;
+            string t = _breakUntil > 0f ? "Vague " + (_wave + 1) + " dans " + Mathf.CeilToInt(_breakUntil - Time.time) + " s   ·   " + _score + " pts"
+                                        : "VAGUE " + _wave + "   ·   " + (_toSpawn + _alive.Count) + " ennemis   ·   " + _score + " pts";
+            if (t != _hudLast) { _hudLast = t; _hud.text = t; }
         }
     }
 }

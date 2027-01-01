@@ -66,13 +66,13 @@ namespace BlockForge
         {
             if (!GameMenu.IsOpen || !Settings.PauseInMenu) Time.timeScale = Settings.TimeScale;
             Time.fixedDeltaTime = (1f / DisplayHz) * Mathf.Clamp(Settings.TimeScale, 0.1f, 1f);
-            Physics.gravity = new Vector3(0, -9.81f * Settings.Gravity, 0);
+            Physics.gravity = new Vector3(0, -9.81f * Settings.Gravity * Cosmos.StarSystem.Here.Gravity, 0);
             AudioListener.volume = Settings.MasterVolume;
             XRSettings.eyeTextureResolutionScale = Mathf.Clamp(Settings.RenderScale, 0.5f, 2f);
             if (_sun != null) _sun.shadows = Settings.Shadows > 0 ? LightShadows.Hard : LightShadows.None;
             var urp = GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
             if (urp != null) urp.msaaSampleCount = Settings.Msaa;
-            if (VRRig.Instance != null) VRRig.Instance.Cam.farClipPlane = Settings.FogDistance + 30f;
+            if (VRRig.Instance != null && !SkySystem.Active) VRRig.Instance.Cam.farClipPlane = Settings.FogDistance + 30f;
             if (_sign != null) _sign.SetActive(Settings.ShowSign);
             Sfx.SetAmbienceVolume(Settings.AmbienceVolume);
         }
@@ -85,9 +85,11 @@ namespace BlockForge
                 if (Settings.TimeOfDay >= 24f) Settings.TimeOfDay -= 24f;
             }
             ApplyTime();
-            // Couleurs du ciel pour les reflets de l'eau
-            Shader.SetGlobalColor("_BF_SkyZenith", RenderSettings.ambientSkyColor * 1.25f);
-            Shader.SetGlobalColor("_BF_SkyHorizon", RenderSettings.fogColor);
+            if (!SkySystem.Active)
+            {   // couleurs du ciel pour les reflets de l'eau
+                Shader.SetGlobalColor("_BF_SkyZenith", RenderSettings.ambientSkyColor * 1.25f);
+                Shader.SetGlobalColor("_BF_SkyHorizon", RenderSettings.fogColor);
+            }
             Stats.PlaySeconds += Time.unscaledDeltaTime;
             _saveTimer += Time.unscaledDeltaTime;
             if (_saveTimer > 60f) { _saveTimer = 0f; Stats.Save(); Settings.Save(); }
@@ -97,6 +99,13 @@ namespace BlockForge
 
         void ApplyTime()
         {
+            if (SkySystem.Active && SkySystem.Instance != null)
+            {
+                var rig = VRRig.Instance;
+                SkySystem.Instance.Apply(_sun, rig != null ? rig.Head.position.y : 20f, rig != null && rig.HeadUnderwater, out _night, out float sp);
+                Space = sp;
+                return;
+            }
             float t = Settings.TimeOfDay / 24f;                 // 0 = minuit, 0,5 = midi
             float elev = Mathf.Sin((t - 0.25f) * Mathf.PI * 2f); // -1 minuit … 1 midi
             float day = Mathf.Clamp01(elev * 2.6f + 0.62f); // encore clair au coucher du soleil

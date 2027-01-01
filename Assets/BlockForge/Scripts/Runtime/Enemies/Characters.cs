@@ -244,7 +244,7 @@ namespace BlockForge.Enemies
                 var g = new GameObject("Traçante PNJ");
                 lr = g.AddComponent<LineRenderer>();
                 lr.positionCount = 2; lr.startWidth = 0.014f; lr.endWidth = 0.005f;
-                lr.sharedMaterial = Mats.Additive(); lr.startColor = new Color(1f, 0.9f, 0.5f, 0.9f); lr.endColor = new Color(1f, 0.7f, 0.3f, 0f);
+                lr.sharedMaterial = Mats.Beam(); lr.startColor = new Color(1f, 0.9f, 0.5f, 0.9f); lr.endColor = new Color(1f, 0.7f, 0.3f, 0f);
                 Tracers.Add(lr);
             }
             lr.SetPosition(0, a); lr.SetPosition(1, b); lr.enabled = true;
