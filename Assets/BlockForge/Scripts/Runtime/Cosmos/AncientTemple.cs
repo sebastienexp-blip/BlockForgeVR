@@ -79,7 +79,7 @@ namespace BlockForge.Cosmos
             // repère local : b = profondeur, a = côté
             var rel = Quaternion.Inverse(_s.Rot) * (hp - C); bool below = rel.y < 0.6f && rel.z > -1f && rel.z < 28.5f && Mathf.Abs(rel.x) < 9.5f && rel.y > -12.5f; bool hall = below && rel.z > 10.2f; _in = below; bool around = (hp - C).sqrMagnitude < 46f * 46f;
             _dark = Mathf.MoveTowards(_dark, below ? 1f : Mathf.Abs(rel.x) < 3.5f && Mathf.Abs(rel.z) < 7f && rel.y > 0f && rel.y < 5f ? 0.45f : 0f, dt * 1.1f); SkySystem.Indoor = _dark;
-            foreach (var l in _lights) { l.enabled = around; if (around) l.intensity = Mathf.Max(0.2f, l.intensity + (1f + 1.6f * Mathf.Clamp01(_dark) + Mathf.PerlinNoise(t * 3.1f, l.transform.position.x) * 0.5f - l.intensity) * Mathf.Min(1f, dt * 4f)); }
+            foreach (var l in _lights) { l.enabled = around; if (around) l.intensity = Mathf.Max(0.2f, l.intensity + (1.5f + 2.1f * Mathf.Clamp01(_dark) + Mathf.PerlinNoise(t * 3.1f, l.transform.position.x) * 0.5f - l.intensity) * Mathf.Min(1f, dt * 4f)); }
             _beam.enabled = _st != St.Looted && (hp - C).magnitude > 16f;
             if (!_seen && around && (hp - C).magnitude < 24f) { _seen = true; if (_st != St.Looted) { Toast.Show("TEMPLE ANCIEN", "Quelque chose dort en dessous…", "Entre par le portail et descends l'escalier. Prépare une arme.", new Color(0.78f, 0.55f, 1f), 6f, "▲", "power/summon"); Credits.Add(20); } }
             if (below && t > _nextMote) { _nextMote = t + 0.16f; FX.Glow(hp + Random.insideUnitSphere * 5f, _col * 0.55f, Random.Range(0.03f, 0.08f), Random.Range(0.8f, 1.8f)); }
@@ -128,7 +128,7 @@ namespace BlockForge.Cosmos
         {
             var e = RagdollEnemy.SpawnGuardian(feet, Quaternion.LookRotation(face).eulerAngles.y); var g = new GameObject("Gardien ancien").AddComponent<Guardian>(); g._e = e; g._c = c; g._home = home; e.SetHealth(health * Settings.EnemyHealthMult); g._max = e.Health; g._next = Time.time + 3.2f; g.Dress(); if (!live) g.Bar();
             WeatherSystem.Flash(feet + Vector3.up * 60f); FX.Dust(feet, new Color(0.55f, 0.52f, 0.5f), 60); Sfx.Play("creatures/golem", feet + Vector3.up * 2f, 1f, 0.55f); Sfx.Play("power/earthquake", feet, 1f, 0.8f); XRInput.Left.Haptic(0.8f, 0.5f); XRInput.Right.Haptic(0.8f, 0.5f);
-            if (!live) Toast.Show("LE GARDIEN S'ÉVEILLE", "Gardien ancien", "Cercle au sol : saute ou recule   ·   Tirs : renvoie-les d'un coup de main ou d'arme", new Color(1f, 0.45f, 0.35f), 6f, "⚔", "power/summon"); return g;
+            if (!live) Toast.Show("LE GARDIEN S'ÉVEILLE", "Gardien ancien", "Cercle au sol : saute ou recule   ·   Tirs : renvoie-les d'un coup de main ou d'arme", new Color(1f, 0.45f, 0.35f), 3.6f, "⚔", "power/summon"); return g;
         }
 
         void Dress()
@@ -176,7 +176,7 @@ namespace BlockForge.Cosmos
                 return;
             }
             float h = Health01; var head = _e.HeadPosition; var to = rig.Head.position - head; to.y = 0f; float dist = to.magnitude;
-            if (_bar != null) { _bar.position = head + Vector3.up * 1.15f; _bar.rotation = Quaternion.LookRotation(_bar.position - rig.Head.position); _bar.localScale = Vector3.one * Mathf.Clamp(dist / 7f, 0.7f, 2.2f); var sc = _fill.localScale; sc.x = Mathf.Max(0.001f, 1.46f * h); _fill.localScale = sc; var lp = _fill.localPosition; lp.x = -0.73f + sc.x * 0.5f; _fill.localPosition = lp; }
+            if (_bar != null) { _bar.position = head + Vector3.up * 1.45f; _bar.rotation = Quaternion.LookRotation(_bar.position - rig.Head.position); _bar.localScale = Vector3.one * Mathf.Clamp(dist / 7f, 0.7f, 2.2f); var sc = _fill.localScale; sc.x = Mathf.Max(0.001f, 1.46f * h); _fill.localScale = sc; var lp = _fill.localPosition; lp.x = -0.73f + sc.x * 0.5f; _fill.localPosition = lp; }
             float pulse = (_slam >= 0f || _bolts > 0 ? 1.5f : 0.8f) + 0.3f * Mathf.Sin(t * (4f + (1f - h) * 8f)); _runeM.SetColor("_BaseColor", Color.Lerp(_c, new Color(1f, 0.25f, 0.15f), (1f - h) * 0.8f) * pulse);
             // serviteurs
             if (_phase < 2 && h < (_phase == 0 ? 0.66f : 0.33f)) { _phase++; for (int i = 0; i < 1 + _phase; i++) { var q = Floor((_bar == null ? _e.Center : _home + Vector3.up) + Quaternion.Euler(0, Random.value * 360f, 0) * Vector3.forward * 4f); var z = RagdollEnemy.Spawn(EnemyKind.Zombie, q, Random.value * 360f); if (z != null) z.SetHealth(45f); FX.Poof(q + Vector3.up, _c, 24); FX.Glow(q + Vector3.up, _c, 3f, 0.4f); } Sfx.Play("power/summon", _home, 1f, 0.7f); _next = Mathf.Max(_next, t + 1.5f); }

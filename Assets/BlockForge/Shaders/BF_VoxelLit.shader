@@ -30,6 +30,15 @@ Shader "BlockForge/VoxelLit"
         float _BF_Rain;
         float4 _BF_Flora;    // couleur de la végétation de la planète (a = force)
         float4 _BF_Ground;   // teinte du sol
+        float _BF_Indoor;    // pénombre d'un temple (l'ambiance globale est déjà baissée)
+        // Teinte de la lumière d'un bloc : braise, lampe chaude, blanc froid, cyan, violet
+        half3 BFHue(half h)
+        {
+            half3 c = lerp(half3(1.0, 0.26, 0.06), half3(1.0, 0.68, 0.34), saturate(h * 3.0h));
+            c = lerp(c, half3(0.82, 0.94, 1.0), saturate(h * 3.0h - 1.0h));
+            c = lerp(c, half3(0.34, 0.86, 1.0), saturate(h * 5.5h - 3.63h));
+            return lerp(c, half3(0.66, 0.42, 1.0), saturate(h * 6.6h - 5.6h));
+        }
         ENDHLSL
 
         Pass
@@ -69,6 +78,7 @@ Shader "BlockForge/VoxelLit"
                 half3  normalWS   : TEXCOORD2;
                 half4  color      : TEXCOORD3;
                 half   fog        : TEXCOORD4;
+                half4  glow       : TEXCOORD6;   // lumière des blocs voisins (rgb), bloc lumineux lui-même (a)
                 half4  land       : TEXCOORD5;   // teinte de l'herbe à cet endroit, ombre des nuages (calculées par sommet : très léger)
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
@@ -86,6 +96,8 @@ Shader "BlockForge/VoxelLit"
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
                 o.color = v.color;
+                half bl = 1.0h - v.color.b; half flick = 1.0h + 0.05h * sin(_Time.y * 7.0 + p.positionWS.x * 2.1 + p.positionWS.z * 1.7) * saturate(1.0h - v.color.a * 2.2h);
+                o.glow = half4(BFHue(v.color.a) * (bl * bl * flick), saturate((bl - 0.94h) * 20.0h));
                 o.fog = ComputeFogFactor(p.positionCS.z);
                 o.land = half4(BFGrass(p.positionWS.xz + p.positionWS.y * 0.7), BFCloudShadow(p.positionWS));
                 return o;
@@ -138,6 +150,9 @@ Shader "BlockForge/VoxelLit"
                 half3 H = normalize(sun.direction + V);
                 half spec = pow(saturate(dot(n, H)), gloss) * (gloss + 8.0h) / 25.0h * lerp(_Spec * 0.15h, 0.28h, wet);
                 half3 specular = sun.color * spec * sun.shadowAttenuation * ndl;
+                // Ciel visible : grottes, intérieurs et sous-bois sombres ; le soleil n'entre pas dans un lieu fermé
+                half sky = i.color.g;
+                direct *= smoothstep(0.0h, 0.16h, sky); specular *= saturate(sky * 4.0h);
 
                 #if defined(_ADDITIONAL_LIGHTS)
                 uint count = GetAdditionalLightsCount();
@@ -148,10 +163,14 @@ Shader "BlockForge/VoxelLit"
                 }
                 #endif
 
-                half3 ambient = SampleSH(n);
+                half3 ambient = SampleSH(n) * lerp(lerp(0.20h, 0.8h, (half)_BF_Indoor), 1.0h, sky * (1.6h - 0.6h * sky));
                 // Ciel reflété en rasant (Fresnel) sur les surfaces mouillées
                 half fres = pow(1.0h - saturate(dot(n, V)), 5.0h) * wet * 0.5h;
-                half3 col = albedo.rgb * (ambient * ao + direct * lerp(1.0h, ao, 0.45h)) + specular * ao + SampleSH(reflect(-V, n)) * fres;
+                half3 lit = ambient * ao + direct * lerp(1.0h, ao, 0.45h);
+                // Lumière des blocs : forte dans le noir, discrète en plein jour (l'œil s'adapte)
+                half3 glow = i.glow.rgb * (lerp(1.0h, ao, 0.6h) * 1.75h / (1.0h + 2.6h * dot(lit, half3(0.3h, 0.5h, 0.2h))));
+                half3 col = albedo.rgb * (lit + glow) + specular * ao + SampleSH(reflect(-V, n)) * (fres * sky);
+                col += albedo.rgb * lerp(half3(1, 1, 1), i.glow.rgb, 0.35h) * i.glow.a * 0.95h;
                 col = MixFog(col, i.fog);
                 return half4(col, 1.0h);
             }

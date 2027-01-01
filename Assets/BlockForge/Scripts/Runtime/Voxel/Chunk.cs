@@ -73,6 +73,7 @@ namespace BlockForge.Voxel
             int x0 = Cx * VoxelWorld.ChunkSize, z0 = Cz * VoxelWorld.ChunkSize;
             const float inset = 0.0012f;   // marge contre le débordement entre tuiles (mipmaps)
             const float ts = 1f / TextureAtlas.Tiles;
+            BlockLight.Begin(w.Raw, x0, z0);
 
             for (int y = 0; y < VoxelWorld.Height; y++)
                 for (int lz = 0; lz < VoxelWorld.ChunkSize; lz++)
@@ -109,8 +110,9 @@ namespace BlockForge.Voxel
                                 a0 = Ao(w, x, y, z, f, c[0]); a1 = Ao(w, x, y, z, f, c[1]);
                                 a2 = Ao(w, x, y, z, f, c[2]); a3 = Ao(w, x, y, z, f, c[3]);
                             }
-                            C.Add(new Color32(AoLevel[a0], 255, 255, 255)); C.Add(new Color32(AoLevel[a1], 255, 255, 255));
-                            C.Add(new Color32(AoLevel[a2], 255, 255, 255)); C.Add(new Color32(AoLevel[a3], 255, 255, 255));
+                            byte bb = (byte)b;
+                            C.Add(BlockLight.Vertex(AoLevel[a0], x, y, z, d, c[0], bb)); C.Add(BlockLight.Vertex(AoLevel[a1], x, y, z, d, c[1], bb));
+                            C.Add(BlockLight.Vertex(AoLevel[a2], x, y, z, d, c[2], bb)); C.Add(BlockLight.Vertex(AoLevel[a3], x, y, z, d, c[3], bb));
                             if (a0 + a2 >= a1 + a3)
                             {
                                 tris.Add(start); tris.Add(start + 1); tris.Add(start + 2);

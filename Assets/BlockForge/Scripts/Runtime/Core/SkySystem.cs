@@ -166,13 +166,14 @@ namespace BlockForge
             Shader.SetGlobalColor("_BF_SkyHorizon", hor);
 
             // ── Lumière ambiante
+            Shader.SetGlobalFloat("_BF_Indoor", Indoor);
             var aSky = Mix(new Color(0.17f, 0.22f, 0.38f), new Color(0.62f, 0.70f, 0.85f), day);
             var aEq = Mix(new Color(0.12f, 0.14f, 0.23f), new Color(0.50f, 0.50f, 0.52f), day);
             var aGr = Mix(new Color(0.055f, 0.06f, 0.09f), new Color(0.28f, 0.25f, 0.22f), day);
             if (!p.Home) { aSky = Mix(aSky, zen * 1.05f + new Color(0.06f, 0.06f, 0.06f), 0.45f); aEq = Mix(aEq, hor * 0.62f, 0.5f); aGr = Mix(aGr, Mul(p.FarGround, 0.3f * gl), 0.5f); }
             aSky = Mix(aSky, Mul(new Color(0.50f, 0.52f, 0.58f), lum), gray * 0.8f); aEq = Mix(aEq, Mul(new Color(0.42f, 0.43f, 0.46f), lum), gray * 0.8f);
             aSky = Mix(aSky, new Color(1f, 0.72f, 0.6f) * 0.55f, dusk * 0.35f);
-            float amb = Mathf.Lerp(1f, p.Airless ? 0.30f : 0.38f, space) * Mathf.Lerp(1f, p.Airless ? 0.75f : 0.30f, Indoor);
+            float amb = Mathf.Lerp(1f, p.Airless ? 0.30f : 0.38f, space) * Mathf.Lerp(1f, p.Airless ? 0.8f : 0.42f, Indoor);
             RenderSettings.ambientSkyColor = aSky * amb + fl; RenderSettings.ambientEquatorColor = aEq * amb + fl; RenderSettings.ambientGroundColor = aGr * amb;
 
             // ── Brouillard et distance de vue : plus on monte, plus on voit loin

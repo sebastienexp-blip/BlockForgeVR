@@ -71,7 +71,7 @@ namespace BlockForge.Voxel
 
         IEnumerator RebuildSliced()
         {
-            int k = 0;
+            int k = 0; BlockLight.Reset();
             foreach (var c in _chunks) { c.Rebuild(this); if (++k % 2 == 0) yield return null; }
         }
     }

@@ -22,7 +22,7 @@ namespace BlockForge.Voxel
         public int Seed { get; private set; }
         public event Action<Vector3Int, Block> BlockBroken;
 
-        byte[] _blocks;
+        byte[] _blocks; readonly System.Diagnostics.Stopwatch _clock = new System.Diagnostics.Stopwatch();
         byte[] _prot;            // blocs d'origine protégés (arène indestructible)
         Chunk[,] _chunks;
         /// <summary>Map chargée : 0 monde ouvert, 1 arène romaine, 2 tour du ciel.</summary>
@@ -82,6 +82,9 @@ namespace BlockForge.Voxel
         static int Idx(int x, int y, int z) => (y * SizeZ + z) * SizeX + x;
         public static bool InBounds(int x, int y, int z) => x >= 0 && y >= 0 && z >= 0 && x < SizeX && y < Height && z < SizeZ;
 
+        /// <summary>Tableau brut des blocs (lecture seule : calcul de la lumière).</summary>
+        internal byte[] Raw => _blocks;
+
         public Block Get(int x, int y, int z) => InBounds(x, y, z) ? (Block)_blocks[Idx(x, y, z)] : Block.Air;
         public Block Get(Vector3Int p) => Get(p.x, p.y, p.z);
         public bool IsSolid(Vector3Int p) => Blocks.Solid(Get(p));
@@ -104,6 +107,7 @@ namespace BlockForge.Voxel
             if (!InBounds(x, y, z)) return false;
             int i = Idx(x, y, z);
             if (_blocks[i] == (byte)b) return false;
+            int light = BlockLight.Changed(i, _blocks[i], (byte)b);
             _blocks[i] = (byte)b;
             _prot[i] = 0;
             _changedSinceSave = true;
@@ -114,6 +118,7 @@ namespace BlockForge.Voxel
             if (lx == ChunkSize - 1) MarkDirty(cx + 1, cz);
             if (lz == 0) MarkDirty(cx, cz - 1);
             if (lz == ChunkSize - 1) MarkDirty(cx, cz + 1);
+            if (light > 0) for (int a = (x - light) / ChunkSize; a <= (x + light) / ChunkSize; a++) for (int c = (z - light) / ChunkSize; c <= (z + light) / ChunkSize; c++) MarkDirty(a, c);   // une lampe éclaire aussi les morceaux voisins
             var key = new Vector3Int(x, y, z);
             if (_cracks.TryGetValue(key, out var cr)) { Destroy(cr.Go); _cracks.Remove(key); }
             return true;
@@ -127,6 +132,7 @@ namespace BlockForge.Voxel
 
         void RebuildAll()
         {
+            BlockLight.Reset();
             foreach (var c in _chunks) c.Rebuild(this);
         }
 
@@ -324,11 +330,11 @@ namespace BlockForge.Voxel
 
             ProcessCollapse();
 
-            // Reconstruction des morceaux modifiés (au plus 4 par image pour rester fluide)
-            int budget = 4;
-            for (int cx = 0; cx < ChunksX && budget > 0; cx++)
-                for (int cz = 0; cz < ChunksZ && budget > 0; cz++)
-                    if (_chunks[cx, cz].Dirty) { _chunks[cx, cz].Rebuild(this); budget--; }
+            // Reconstruction des morceaux modifiés : au moins un par image, puis tant qu'il reste du temps (fluidité en VR)
+            _clock.Restart(); bool room = true;
+            for (int cx = 0; cx < ChunksX && room; cx++)
+                for (int cz = 0; cz < ChunksZ && room; cz++)
+                    if (_chunks[cx, cz].Dirty) { _chunks[cx, cz].Rebuild(this); room = _clock.Elapsed.TotalMilliseconds < 4.5; }
 
             // Les fissures se referment si on arrête de frapper
             if (_cracks.Count > 0)
