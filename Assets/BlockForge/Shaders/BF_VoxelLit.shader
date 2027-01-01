@@ -111,6 +111,7 @@ Shader "BlockForge/VoxelLit"
                 if (bump > 0.001)
                 {
                     float h = dot(albedo.rgb, float3(0.3, 0.59, 0.11));
+                    bump *= 0.45 / (0.25 + h);        // même relief sur les blocs clairs (sable, neige, Lune) et sombres
                     float3 dpdx = ddx(i.positionWS), dpdy = ddy(i.positionWS);
                     float dhdx = ddx(h), dhdy = ddy(h);
                     float3 r1 = cross(dpdy, n), r2 = cross(n, dpdx);

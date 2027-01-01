@@ -46,6 +46,10 @@ namespace BlockForge.Enemies
         public void Kill() { if (Kind == EnemyKind.Dummy) { FX.Poof(_chest.transform.position, _poofColor, 30); Destroy(gameObject); return; } Die(); }
 
         // ───────────────────────── Création ─────────────────────────
+        static bool _guardian;
+        /// <summary>Gardien des temples : golem colossal en pierre sombre.</summary>
+        public static RagdollEnemy SpawnGuardian(Vector3 feet, float yaw) { _guardian = true; try { return Spawn(EnemyKind.Golem, feet, yaw); } finally { _guardian = false; } }
+
         public static RagdollEnemy Spawn(EnemyKind kind, Vector3 feet, float yaw)
         {
             var root = new GameObject(kind.ToString());
@@ -59,6 +63,7 @@ namespace BlockForge.Enemies
                     s = 1.4f; e.Health = 320f; e._speed = 0.9f; e._hitDamage = 22f;
                     skin = new Color(0.78f, 0.76f, 0.72f); shirt = skin * 0.95f; pants = skin * 0.9f; arm = skin;
                     e._poofColor = new Color(0.7f, 0.7f, 0.7f);
+                    if (_guardian) { s = 1.95f; e._speed = 1.05f; e._hitDamage = 24f; skin = new Color(0.34f, 0.33f, 0.37f); shirt = skin * 0.92f; pants = skin * 0.85f; arm = skin; }
                     break;
                 case EnemyKind.Dummy:
                     s = 1f; e.Health = 99999f; e._speed = 0f; e._hitDamage = 0f;

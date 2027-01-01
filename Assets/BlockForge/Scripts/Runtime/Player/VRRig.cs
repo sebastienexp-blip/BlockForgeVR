@@ -18,6 +18,8 @@ namespace BlockForge.Player
         public Camera Cam { get; private set; }
         public PhysicsHand LeftHand, RightHand;
         public float Health { get; private set; } = 100f;
+        /// <summary>Vie maximale : 100, plus 10 par cœur ancien trouvé dans les temples.</summary>
+        public static float MaxHealth => 100f + Cosmos.AncientTemple.Hearts * 10f;
         public bool Grounded => _cc.isGrounded;
         /// <summary>Vitesse de déplacement du joueur (marche, course, saut).</summary>
         public Vector3 Velocity => _cc != null ? _cc.velocity : Vector3.zero;
@@ -423,7 +425,8 @@ namespace BlockForge.Player
             if (transform.position.y < -12f && !Cosmos.SpaceTravel.Busy && (transform.position - VoxelWorld.PlanetCenter).magnitude < VoxelWorld.PlanetRadius - 20f) Respawn();
 
             // Régénération
-            if (Time.time - _lastHurt > 4f && Health < 100f) Health = Mathf.Min(100f, Health + 4f * dt);
+            if (Time.time - _lastHurt > 4f && Health < _maxHp) Health = Mathf.Min(_maxHp, Health + 4f * dt);
+            if (Time.time > _nextMax) { _nextMax = Time.time + 1f; _maxHp = MaxHealth; }
             if (_flash > 0f)
             {
                 _flash = Mathf.Max(0f, _flash - dt * 1.5f);
@@ -437,9 +440,10 @@ namespace BlockForge.Player
         public float TurnAmount => _turning;
         float _turning;
 
-        public void Heal() { Health = 100f; _flash = 0f; }
+        float _maxHp = 100f, _nextMax;
+        public void Heal() { _maxHp = MaxHealth; Health = _maxHp; _flash = 0f; }
         /// <summary>Rend un peu de vie (nourriture).</summary>
-        public void HealBy(float amount) { Health = Mathf.Min(100f, Health + Mathf.Max(0f, amount)); }
+        public void HealBy(float amount) { Health = Mathf.Min(_maxHp, Health + Mathf.Max(0f, amount)); }
 
         bool StepAhead(Vector3 move)
         {
@@ -498,7 +502,7 @@ namespace BlockForge.Player
         public void Respawn()
         {
             Cosmos.Ship.Eject();
-            Health = 100f;
+            _maxHp = MaxHealth; Health = _maxHp;
             _vy = 0f; _knock = Vector3.zero;
             LeftHand.ReleaseAll(); RightHand.ReleaseAll();
             var p = VoxelWorld.Instance.SpawnPoint();

@@ -70,6 +70,8 @@ namespace BlockForge
             D("Espace", "fly", "Premier envol", "Décoller en vol libre (double appui sur A)", 1);
             D("Espace", "relic", "Archéologue", "Trouver 15 reliques sur les planètes", 15);
             D("Espace", "monolith", "Il m'a parlé", "Toucher un monolithe", 1);
+            D("Espace", "guardian", "Tombeur de colosses", "Vaincre le gardien d'un temple ancien", 1);
+            D("Espace", "guardian5", "Profanateur de temples", "Vaincre 5 gardiens", 5);
             D("Pêche & nature", "scan10", "Naturaliste", "Analyser 10 espèces", 10);
             D("Pêche & nature", "scan50", "Encyclopédie vivante", "Analyser 50 espèces", 50);
             D("Espace", "asteroid", "Mineur stellaire", "Détruire 25 astéroïdes", 25);

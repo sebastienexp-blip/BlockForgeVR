@@ -1,0 +1,45 @@
+using System.Collections;
+using BlockForge.Cosmos;
+using BlockForge.Enemies;
+using BlockForge.Player;
+using BlockForge.Voxel;
+using UnityEngine;
+
+namespace BlockForge
+{
+    /// <summary>Vérifications v0.29, partie e : temples anciens (extérieur, descente à pied, gardien, tirs renvoyés, coffre).</summary>
+    public sealed partial class CaptureDirector
+    {
+        IEnumerator PartE(VoxelWorld w)
+        {
+            var L = XRInput.Left; var R = XRInput.Right; L.Sim = R.Sim = true; L.Position = _hl + new Vector3(-0.22f, -0.55f, 0.3f); R.Position = _hl + new Vector3(0.22f, -0.55f, 0.3f); Powers.Clear(); Settings.Invincible = false; int hearts0 = PlayerPrefs.GetInt("bf_hearts", 0);
+            yield return LoadMapNow(0); int ok = 0, total = 0; bool fought = false;
+            for (int i = 1; i < StarSystem.Current.Planets.Count; i++)
+            {
+                var p = StarSystem.Current.Planets[i]; if (p.Type == PlanetType.Gazeuse) continue;
+                for (int k = 0; k < 3; k++) { Settings.PlanetIndex = i; Settings.SiteX = 640 * i + k * 300; Settings.SiteZ = 320 * i; yield return w.TravelTo(p, Settings.SiteX, Settings.SiteZ); total++; if (VoxelWorld.Temple.Ok) { ok++; if (k > 0 && fought) break; if (AncientTemple.Exists) break; } }
+                Debug.Log("[Test] temple sur " + p.Name + " (" + p.TypeName + ") : " + VoxelWorld.Temple.Ok + " existe=" + AncientTemple.Exists + " | " + VoxelWorld.Temple.C); if (!AncientTemple.Exists) continue;
+                Settings.TimeOfDay = 10.5f; var s = VoxelWorld.Temple; Vector3 P(float a, float y, float b) => s.Pos(a, s.C.y + y, b);
+                yield return Snap("t" + i + "a_" + p.Type + ".png", P(9f, 3.4f, -19f), P(0, 4.2f, 0), 1.2f); if (fought) { yield return Snap("t" + i + "b_salle.png", P(3.6f, 2.6f - VoxelWorldStairs, 11.6f), P(-1f, 1.5f - VoxelWorldStairs, 24f), 1.2f); continue; }
+                yield return Snap("t" + i + "a2_entree.png", P(0, 1.7f, -10.5f), P(0, 1.7f, 0), 1f); yield return Snap("t" + i + "a3_escalier.png", P(0, 1.7f, -2.4f), P(0, -5f, 7f), 1.2f);
+                // descente à pied, de l'entrée à la salle
+                _rig.TeleportTo(P(0, 1.1f, -11.5f), s.Rot); yield return new WaitForSeconds(0.4f); L.SimStick = Vector2.up; float t0 = Time.time; while (Time.time - t0 < 25f) { var q = Quaternion.Inverse(s.Rot) * (_rig.Head.position - P(0, 0, 0)); if (q.z > 13.5f) break; Look(s.Rot * Vector3.forward); yield return null; } L.SimStick = Vector2.zero;
+                var e = Quaternion.Inverse(s.Rot) * (_rig.transform.position - P(0, 0, 0)); Check("Temple : descente à pied jusqu'à la salle", e.z > 12f && e.y < -9f, "profondeur " + e.z.ToString("0.0") + ", hauteur " + e.y.ToString("0.0") + ", " + (Time.time - t0).ToString("0") + " s"); yield return new WaitForSeconds(0.4f);
+                Check("Gardien éveillé", AncientTemple.Boss != null && AncientTemple.Boss.Body != null, "");
+                if (AncientTemple.Boss != null)
+                {
+                    fought = true; var b = AncientTemple.Boss; for (float q = 0; q < 1.2f; q += Time.deltaTime) { Look(b.Body.Center + Vector3.up * 0.4f - _rig.Head.position); yield return null; } yield return Shot("t" + i + "c_gardien.png", null);
+                    bool ring = false, shot = false; float hp0 = _rig.Health; for (float q = 0; q < 26f && !(ring && shot); q += Time.deltaTime) { _rig.Heal(); if (b == null || b.Body == null) break; Look(b.Body.Center + Vector3.up * 0.2f - _rig.Head.position); var rg = GameObject.Find("Cercle d'impact"); if (rg != null && !ring && rg.transform.localScale.x > 4.5f) { ring = true; yield return Shot("t" + i + "d_cercle.png", null); } var bo = GameObject.Find("Tir ennemi"); if (bo != null && !shot && (bo.transform.position - _rig.Head.position).magnitude < 5f) { shot = true; yield return Shot("t" + i + "e_tir.png", null); } yield return null; }
+                    Check("Gardien : frappe au sol et salve vues", ring && shot, "cercle " + ring + ", tir " + shot);
+                    // tir renvoyé d'un geste de la main
+                    Bolt.ClearAll(); int pr = Bolt.Parried; float bh = b.Body.Health; R.Velocity = new Vector3(0, 0, 2.5f); var rh = _rig.RightHand.transform.position; Bolt.Fire(rh + (b.Body.Center - rh).normalized * 2.5f, (rh - b.Body.Center).normalized * 11f, Color.red, b.Body); for (float q = 0; q < 2.5f; q += Time.deltaTime) { Look(b.Body != null ? b.Body.Center - _rig.Head.position : Vector3.forward); yield return null; } R.Velocity = Vector3.zero; Check("Tir renvoyé au gardien", Bolt.Parried > pr, "renvoyés " + (Bolt.Parried - pr) + ", vie " + bh.ToString("0") + " → " + b.Body.Health.ToString("0"));
+                    b.Body.SetHealth(5f); yield return null; b.Body.Kill(); yield return new WaitForSeconds(0.25f); yield return Shot("t" + i + "f_victoire.png", null); yield return new WaitForSeconds(1f); int cr = Credits.Value; _rig.TeleportTo(AncientTemple.Chest - s.Rot * Vector3.forward * 1.3f - Vector3.up * 0.6f, s.Rot); Look(AncientTemple.Chest + Vector3.up * 0.3f - _rig.Head.position); yield return new WaitForSeconds(0.8f); yield return Shot("t" + i + "g_coffre.png", null); yield return Press(R); for (float q = 0; q < 1.4f; q += Time.deltaTime) { Look(AncientTemple.Chest + Vector3.up * 0.3f - _rig.Head.position); yield return null; } yield return Shot("t" + i + "h_tresor.png", null);
+                    Check("Coffre ouvert, cœur ancien gagné", AncientTemple.Opened && Credits.Value > cr && VRRig.MaxHealth > 100f, "+" + (Credits.Value - cr) + " ◆, vie max " + VRRig.MaxHealth);
+                }
+                yield return Snap("t" + i + "b_salle.png", P(3.6f, 2.6f - VoxelWorldStairs, 11.6f), P(-1f, 1.5f - VoxelWorldStairs, 24f), 1.2f);
+            }
+            Check("Temples présents sur la plupart des sites", ok * 2 >= total, ok + " / " + total); PlayerPrefs.SetInt("bf_hearts", hearts0); Settings.Invincible = true;
+        }
+        const float VoxelWorldStairs = 11f;
+    }
+}

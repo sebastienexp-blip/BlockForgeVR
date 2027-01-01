@@ -184,7 +184,7 @@ namespace BlockForge.Player
                 _iconTxt.text = blockSel ? "" : (nm.Length > 0 ? nm.Substring(0, 1).ToUpper() : "");
                 _name.text = TwoLines(nm, 14);
             }
-            float hp = Mathf.Clamp01(rig.Health / 100f);
+            float hp = Mathf.Clamp01(rig.Health / VRRig.MaxHealth);
             if (Mathf.Abs(hp - _lastHp) > 0.001f)
             {
                 _lastHp = hp; Bar(_hpFill, hp);

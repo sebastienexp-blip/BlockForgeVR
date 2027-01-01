@@ -315,10 +315,10 @@ namespace BlockForge.UI
                     () => { Settings.PlayerLook = idx; Settings.Save(); Settings.Notify(); Rebuild(); }, i == Settings.PlayerLook ? VRUI.Accent : TabOff, 0.0026f);
             }
             y -= 0.034f + ((Settings.LookNames.Length - 1) / 3) * 0.040f + 0.034f;
-            var sb = Sandbox.Instance; float w3 = (S - 0.02f - Gap * 2) / 3f, hp = Mathf.Clamp01(rig.Health / 100f);
+            var sb = Sandbox.Instance; float w3 = (S - 0.02f - Gap * 2) / 3f, hp = Mathf.Clamp01(rig.Health / VRRig.MaxHealth);
             // jauges
             void Stat(int k, string t, float f, Color c) { float x = -S / 2f + 0.01f + w3 / 2f + k * (w3 + Gap); VRUI.Quad(_root, "Fiche", new Vector2(x, y), new Vector2(w3, 0.034f), new Color(0.1f, 0.11f, 0.15f), 0.2f); VRUI.Label(_root, t, new Vector2(x, y + 0.005f), 0.0026f, VRUI.Text, TextAnchor.MiddleCenter, 2f, w3 * 0.9f); if (f >= 0f) { VRUI.Quad(_root, "Barre", new Vector2(x, y - 0.0115f), new Vector2(w3 * 0.86f, 0.005f), new Color(0.05f, 0.05f, 0.07f), 0.4f); if (f > 0.02f) VRUI.Quad(_root, "Plein", new Vector2(x - w3 * 0.43f * (1f - f), y - 0.0115f), new Vector2(w3 * 0.86f * f, 0.005f), c, 0.6f); } }
-            Stat(0, "Vie " + Mathf.CeilToInt(rig.Health) + " / 100", hp, Color.Lerp(new Color(0.9f, 0.2f, 0.15f), new Color(0.3f, 0.85f, 0.4f), hp)); Stat(1, "Armure " + Mathf.RoundToInt(Inventory.ArmorPoints), Mathf.Clamp01(Inventory.ArmorPoints / 20f), new Color(0.45f, 0.7f, 1f)); Stat(2, "Vaincus " + (sb != null ? sb.Kills : 0), -1f, Color.white);
+            Stat(0, "Vie " + Mathf.CeilToInt(rig.Health) + " / " + Mathf.RoundToInt(VRRig.MaxHealth), hp, Color.Lerp(new Color(0.9f, 0.2f, 0.15f), new Color(0.3f, 0.85f, 0.4f), hp)); Stat(1, "Armure " + Mathf.RoundToInt(Inventory.ArmorPoints), Mathf.Clamp01(Inventory.ArmorPoints / 20f), new Color(0.45f, 0.7f, 1f)); Stat(2, "Vaincus " + (sb != null ? sb.Kills : 0), -1f, Color.white);
             y -= 0.040f;
             float bw = (S - 0.02f - Gap * 2) / 3f;
             VRUI.Button(_root, "Soigner", new Vector2(-S / 2f + 0.01f + bw / 2f, y), new Vector2(bw, 0.038f), () => { rig.Heal(); Rebuild(); }, VRUI.On, 0.003f);

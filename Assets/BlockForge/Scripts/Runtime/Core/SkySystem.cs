@@ -62,6 +62,9 @@ namespace BlockForge
             _deck = g.transform;
         }
 
+        /// <summary>Pénombre d'un lieu souterrain (0 : dehors, 1 : au fond d'un temple).</summary>
+        public static float Indoor;
+
         /// <summary>Altitudes (début, fin) du passage à l'espace selon la map.</summary>
         public static void SpaceBand(int map, out float a, out float b)
         {
@@ -169,7 +172,7 @@ namespace BlockForge
             if (!p.Home) { aSky = Mix(aSky, zen * 1.05f + new Color(0.06f, 0.06f, 0.06f), 0.45f); aEq = Mix(aEq, hor * 0.62f, 0.5f); aGr = Mix(aGr, Mul(p.FarGround, 0.3f * gl), 0.5f); }
             aSky = Mix(aSky, Mul(new Color(0.50f, 0.52f, 0.58f), lum), gray * 0.8f); aEq = Mix(aEq, Mul(new Color(0.42f, 0.43f, 0.46f), lum), gray * 0.8f);
             aSky = Mix(aSky, new Color(1f, 0.72f, 0.6f) * 0.55f, dusk * 0.35f);
-            float amb = Mathf.Lerp(1f, p.Airless ? 0.22f : 0.38f, space);
+            float amb = Mathf.Lerp(1f, p.Airless ? 0.30f : 0.38f, space) * Mathf.Lerp(1f, p.Airless ? 0.75f : 0.30f, Indoor);
             RenderSettings.ambientSkyColor = aSky * amb + fl; RenderSettings.ambientEquatorColor = aEq * amb + fl; RenderSettings.ambientGroundColor = aGr * amb;
 
             // ── Brouillard et distance de vue : plus on monte, plus on voit loin

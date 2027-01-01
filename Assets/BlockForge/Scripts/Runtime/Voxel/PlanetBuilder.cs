@@ -17,6 +17,29 @@ namespace BlockForge.Voxel
         /// <summary>Base du monolithe du dernier site généré (y < 0 : aucun).</summary>
         public static Vector3Int Monolith = new Vector3Int(0, -1, 0);
 
+        /// <summary>Temple ancien du dernier site généré : pyramide en surface, escalier, grande salle du gardien en dessous.</summary>
+        public struct TempleSite
+        {
+            public bool Ok; public Vector3Int C; public Vector2Int D; public int F;      // centre au sol, sens de l'entrée vers le fond, sol de la salle
+            public Vector3Int At(int a, int y, int b) => new Vector3Int(C.x + D.y * a + D.x * b, y, C.z - D.x * a + D.y * b);
+            public Vector3 Pos(float a, float y, float b) => new Vector3(C.x + 0.5f + D.y * a + D.x * b, y, C.z + 0.5f - D.x * a + D.y * b);
+            public Quaternion Rot => Quaternion.LookRotation(new Vector3(D.x, 0f, D.y));
+        }
+        public static TempleSite Temple;
+        const int StairN = 11;
+
+        static (string wall, string worn, string odd, string rune, string polish) TempleStyle(PlanetType t)
+        {
+            switch (t)
+            {
+                case PlanetType.Glace: case PlanetType.Lune: return ("Briques de marbre", "Marbre polie", "Glace compacte", "Cristal sombre", "Marbre");
+                case PlanetType.Volcan: return ("Briques infernales", "Briques de pierre noire", "Magma", "Obsidienne", "Pierre noire polie");
+                case PlanetType.Desert: case PlanetType.Mars: return ("Grès", "Briques du vide", "Pierre du vide", "Pierre runique", "Calcaire polie");
+                case PlanetType.Cristal: case PlanetType.Morte: case PlanetType.Exotique: return ("Briques de pierre noire", "Pierre noire", "Bloc d'améthyste", "Pierre runique", "Pierre noire polie");
+                default: return ("Briques de pierre", "Briques de pierre moussues", "Briques de pierre fissurées", "Pierre runique", "Andésite polie");
+            }
+        }
+
         void GeneratePlanet()
         {
             var p = StarSystem.Current.Planets[Mathf.Clamp(Settings.PlanetIndex, 0, StarSystem.Current.Planets.Count - 1)];
@@ -263,6 +286,63 @@ namespace BlockForge.Voxel
                 }
             }
 
+            // ── Temple ancien : pyramide à degrés, escalier qui descend, salle du gardien ──
+            Temple = default;
+            if (!gas)
+            {
+                var r2 = new System.Random(p.Seed * 97 + sx * 5 + sz * 11); var st = TempleStyle(p.Type); byte B(string n) => (byte)Blocks.Find(n);
+                byte w1 = B(st.wall), w2 = B(st.worn), w3 = B(st.odd), rn = B(st.rune), po = B(st.polish), en = B("Bloc d'énergie");
+                var dirs = new[] { new Vector2Int(0, 1), new Vector2Int(1, 0), new Vector2Int(0, -1), new Vector2Int(-1, 0) }; bool wetP = p.Liquid != Liquid.Aucun;
+                byte Wl(int a, int y, int b) { int h = ((a + 64) * 7 + y * 13 + (b + 64) * 5 + ((a + 64) * (b + 64) * (y + 3)) % 17) % 19; return h < 4 ? w2 : h == 4 ? w3 : w1; }
+                for (int t = 0; t < 90 && !Temple.Ok; t++)
+                {
+                    int x = r2.Next(14, SizeX - 14), z = r2.Next(14, SizeZ - 14), g = H[x, z]; var s = new TempleSite { C = new Vector3Int(x, g, z), D = dirs[r2.Next(4)], F = g - StairN };
+                    if (g < 17 || g > 42 || (wetP && g <= W + 1) || (x - spx) * (x - spx) + (z - spz) * (z - spz) < 24 * 24) continue;
+                    int slack = t < 45 ? 3 : 6; bool ok = true;
+                    bool In(int a, int b) { var q = s.At(a, 1, b); return q.x >= 2 && q.z >= 2 && q.x < SizeX - 2 && q.z < SizeZ - 2; }
+                    int Hh(int a, int b) { var q = s.At(a, 1, b); return H[q.x, q.z]; }
+                    foreach (var q in new[] { new Vector2Int(-10, -13), new Vector2Int(10, -13), new Vector2Int(-10, 29), new Vector2Int(10, 29) }) if (!In(q.x, q.y)) ok = false;
+                    if (!ok) continue;
+                    foreach (var q in new[] { new Vector2Int(-7, -7), new Vector2Int(7, -7), new Vector2Int(-7, 7), new Vector2Int(7, 7), new Vector2Int(0, -12) }) { int h = Hh(q.x, q.y); if (Mathf.Abs(h - g) > slack || (wetP && h <= W)) ok = false; }
+                    foreach (int a in new[] { -9, 0, 9 }) foreach (int b in new[] { 11, 19, 28 }) if (Hh(a, b) < g - 3) ok = false;
+                    if (!ok) continue;
+                    void T(int a, int y, int b, byte v) { var q = s.At(a, y, b); Put(q.x, q.y, q.z, v); }
+                    // terrassement et parvis
+                    for (int a = -9; a <= 9; a++) for (int b = -13; b <= 9; b++)
+                    {
+                        if (b < -9 && Mathf.Abs(a) > 6) continue;
+                        for (int y = g + 1; y < Mathf.Min(Height, g + 20); y++) T(a, y, b, 0);
+                        for (int y = g; y > g - 6 && y > 0; y--) { var q = s.At(a, y, b); if (y == g || At(q.x, q.y, q.z) == 0 || At(q.x, q.y, q.z) == (byte)Block.Water) T(a, y, b, y == g ? (Mathf.Abs(a) <= 7 && b >= -7 || Mathf.Abs(a) <= 1 || b < -7 && (a + b & 3) == 0 ? Wl(a, y, b) : top) : sub); }
+                    }
+                    for (int k = 0; k <= 6; k++) { int h = 7 - k; for (int a = -h; a <= h; a++) for (int b = -h; b <= h; b++) T(a, g + 1 + k, b, Mathf.Abs(a) == h && Mathf.Abs(b) == h ? rn : Wl(a, g + 1 + k, b)); }
+                    T(0, g + 8, 0, rn); T(0, g + 9, 0, en);
+                    for (int a = -3; a <= 3; a++) for (int b = -3; b <= 3; b++) for (int y = g + 1; y <= g + 4; y++) T(a, y, b, 0);
+                    for (int a = -3; a <= 3; a++) for (int b = -3; b <= 3; b++) T(a, g, b, (a + b & 1) == 0 ? po : w1);
+                    for (int a = -1; a <= 1; a++) for (int b = -8; b <= -4; b++) for (int y = g + 1; y <= g + 3; y++) T(a, y, b, 0);
+                    // portail et obélisques
+                    for (int y = g + 1; y <= g + 4; y++) { T(-2, y, -8, rn); T(2, y, -8, rn); } for (int a = -2; a <= 2; a++) T(a, g + 5, -8, rn); for (int a = -1; a <= 1; a++) T(a, g + 4, -8, rn); T(0, g + 6, -8, en); T(-2, g + 5, -8, en); T(2, g + 5, -8, en);
+                    foreach (int a in new[] { -5, 5 }) foreach (int b in new[] { -9, -12 }) { for (int y = g + 1; y <= g + 4; y++) T(a, y, b, y == g + 1 ? rn : w1); T(a, g + 5, b, en); }
+                    foreach (int a in new[] { -3, 3 }) foreach (int b in new[] { -3, 3 }) { T(a, g + 1, b, rn); T(a, g + 2, b, glow); }
+                    // salle du gardien : coque étanche, puis évidée
+                    int F = s.F;
+                    for (int a = -9; a <= 9; a++) for (int b = 10; b <= 28; b++) for (int y = F; y <= F + 8; y++)
+                    {
+                        bool wallC = Mathf.Abs(a) == 9 || b == 10 || b == 28 || y == F || y == F + 8; float dd = Mathf.Sqrt(a * a + (b - 19) * (b - 19));
+                        byte v = !wallC ? (byte)0 : y == F ? (dd < 1.3f ? en : dd > 4.4f && dd < 5.5f ? rn : Mathf.Abs(a) == 7 && b > 11 && b < 27 ? glow : (a + b & 1) == 0 ? po : w1) : y == F + 1 || y == F + 7 ? rn : Wl(a, y, b);
+                        T(a, y, b, v);
+                    }
+                    for (int b = 14; b <= 24; b += 5) foreach (int a in new[] { -5, 5 }) for (int y = F + 1; y <= F + 7; y++) T(a, y, b, y == F + 1 || y == F + 7 ? rn : y == F + 4 ? en : w1);
+                    foreach (int a in new[] { -9, 9 }) for (int b = 13; b <= 25; b += 4) { T(a, F + 4, b, glow); T(a, F + 5, b, rn); T(a, F + 3, b, rn); }
+                    for (int a = -2; a <= 2; a++) for (int b = 25; b <= 27; b++) T(a, F + 1, b, Mathf.Abs(a) == 2 || b == 25 ? rn : po);
+                    for (int y = F + 2; y <= F + 6; y++) for (int a = -2; a <= 2; a++) { int q = Mathf.Abs(a) + Mathf.Abs(y - F - 4); if (q == 2 || q == 0) T(a, y, 28, en); }
+                    // escalier
+                    for (int i = 1; i <= StairN; i++) { int b = i - 1, yf = g - i; for (int a = -2; a <= 2; a++) for (int y = yf; y <= Mathf.Min(g - (b < 4 ? 0 : 1), yf + 5); y++) if (b < 10 && !(b < 4 && y == g)) T(a, y, b, y == yf ? po : Wl(a, y, b)); }
+                    for (int i = 1; i <= StairN; i++) { int b = i - 1, yf = g - i; for (int a = -1; a <= 1; a++) for (int y = yf + 1; y <= yf + 4; y++) T(a, y, b, 0); if (i % 4 == 0) { T(-2, yf + 2, b, glow); T(2, yf + 2, b, glow); } }
+                    s.Ok = true; Temple = s;
+                }
+            }
+            bool NearTemple(int x, int z) { if (!Temple.Ok) return false; var q = Temple.At(0, 0, 8); return Mathf.Abs(q.x - x) < 30 && Mathf.Abs(q.z - z) < 30; }
+
             // ── Découvertes : monolithe ancien, avant-poste abandonné ──
             Monolith = new Vector3Int(0, -1, 0);
             if (!gas || rng.Next(2) == 0)
@@ -272,7 +352,7 @@ namespace BlockForge.Voxel
                 {
                     int x = rng.Next(14, SizeX - 14), z = rng.Next(14, SizeZ - 14), g = Ground(x, z);
                     float ds = Mathf.Sqrt((x - spx) * (x - spx) + (z - spz) * (z - spz));
-                    if (g < 2 || g > 40 || ds < 16 || At(x, g + 1, z) != 0) continue;
+                    if (g < 2 || g > 40 || ds < 16 || At(x, g + 1, z) != 0 || NearTemple(x, z)) continue;
                     for (int a = -4; a <= 4; a++) for (int b = -4; b <= 4; b++)
                     {
                         float d = Mathf.Sqrt(a * a + b * b); if (d > 4.4f) continue;
@@ -297,7 +377,7 @@ namespace BlockForge.Voxel
                 {
                     int x = rng.Next(12, SizeX - 12), z = rng.Next(12, SizeZ - 12), g = Ground(x, z);
                     float ds = Mathf.Sqrt((x - spx) * (x - spx) + (z - spz) * (z - spz));
-                    if (g < 2 || g > 34 || ds < 12 || ds > 46 || At(x, g + 1, z) != 0 || Mathf.Abs(Ground(x + 4, z) - g) > 2 || Mathf.Abs(Ground(x - 4, z) - g) > 2) continue;
+                    if (g < 2 || g > 34 || ds < 12 || ds > 46 || NearTemple(x, z) || At(x, g + 1, z) != 0 || Mathf.Abs(Ground(x + 4, z) - g) > 2 || Mathf.Abs(Ground(x - 4, z) - g) > 2) continue;
                     for (int a = -5; a <= 5; a++) for (int b = -5; b <= 5; b++)
                     {
                         float d = Mathf.Sqrt(a * a + b * b);

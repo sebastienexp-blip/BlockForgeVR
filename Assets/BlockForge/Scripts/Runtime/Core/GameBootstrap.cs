@@ -83,6 +83,7 @@ namespace BlockForge
             GrassField.Create();
             Scanner.Create();
             Cosmos.PlanetSites.Create();
+            Cosmos.AncientTemple.Create();
             Petting.Create();
             WaterPhysics.Create();
             Live.LiveLink.Create();
