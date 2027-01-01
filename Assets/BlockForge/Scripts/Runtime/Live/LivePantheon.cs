@@ -288,6 +288,18 @@ namespace BlockForge.Live
         }
 
         /// <summary>Marbre veiné : fond nuancé et veines fines qui serpentent.</summary>
+        static Material _tiles;
+        /// <summary>Tuiles romaines : rangées bombées de terre cuite patinée, légèrement différentes les unes des autres.</summary>
+        static Material RoofTiles(float len, float depth)
+        {
+            if (_tiles != null) return _tiles; const int N = 256; var px = new Color32[N * N];
+            for (int y = 0; y < N; y++) for (int x = 0; x < N; x++)
+            {   // 4 rangs (le long de la pente, x) × 8 colonnes (z)
+                float fx = x / (float)N * 4f, fy = y / (float)N * 8f; int a = Mathf.FloorToInt(fx), b = Mathf.FloorToInt(fy); float u = fx - a, v = fy - b; float round = Mathf.Sin(v * Mathf.PI); float h = Mathf.PerlinNoise(a * 7.3f + 0.5f, b * 5.1f + 0.5f), n = Mathf.PerlinNoise(x * 0.11f, y * 0.11f); float k = (0.42f + 0.62f * Mathf.Sqrt(round)) * (u < 0.07f ? 0.45f : u < 0.14f ? 0.85f : 1f) * (0.80f + 0.34f * h) * (0.90f + 0.2f * n); var c = Color.Lerp(new Color(0.58f, 0.29f, 0.19f), new Color(0.50f, 0.40f, 0.30f), h * 0.6f) * k; c.a = 1f; px[y * N + x] = c;
+            }
+            var t = new Texture2D(N, N, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 6, name = "Tuiles" }; t.SetPixels32(px); t.Apply(true, true); _tiles = new Material(Mats.Lit(Color.white, 0.22f)) { name = "Tuiles" }; _tiles.mainTexture = t; _tiles.SetTexture("_BaseMap", t); _tiles.SetTextureScale("_BaseMap", new Vector2(len / 1.5f, depth / 2.4f)); _tiles.mainTextureScale = new Vector2(len / 1.5f, depth / 2.4f); return _tiles;
+        }
+
         static Material MarbleMat(Color c, Color vein, float smooth, int seed)
         {
             const int N = 256; var t = new Texture2D(N, N, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Mirror, filterMode = FilterMode.Trilinear, anisoLevel = 4 }; var px = new Color[N * N];
@@ -499,6 +511,12 @@ namespace BlockForge.Live
             Box(R, "Frise dorée", new Vector3(0, ey + 0.66f, -Dp / 2f - 0.19f), new Vector3(Wd + 0.4f, 0.12f, 0.04f), Gold, false);
             Box(R, "Corniche", new Vector3(0, ey + 0.82f, 0), new Vector3(Wd + 1f, 0.24f, Dp + 1f), Marble);
             Pediment(R, new Vector3(0, ey + 0.94f, 0), Wd + 1f, 2.2f, Dp + 1f, Marble);
+            // toiture : deux pans de tuiles romaines, faîtage et acrotères dorés
+            {
+                float hw = (Wd + 1f) / 2f, len = Mathf.Sqrt(hw * hw + 2.2f * 2.2f) + 0.35f, an = Mathf.Atan2(2.2f, hw) * Mathf.Rad2Deg; var tiles = RoofTiles(len, Dp + 1.5f);
+                foreach (float s in new[] { -1f, 1f }) { var rot = Quaternion.Euler(0, 0, -s * an); var c = new Vector3(s * hw * 0.5f, ey + 0.94f + 1.1f, 0) + rot * new Vector3(s * 0.17f, 0.07f, 0); var g = Box(R, "Toiture", c, new Vector3(len, 0.13f, Dp + 1.5f), tiles); g.transform.localRotation = rot; Box(R, "Acrotère", new Vector3(s * (hw + 0.1f), ey + 1.28f, -Dp / 2f - 0.55f), new Vector3(0.34f, 0.5f, 0.34f), Gold, false); }
+                Box(R, "Faîtage", new Vector3(0, ey + 0.94f + 2.28f, 0), new Vector3(0.34f, 0.16f, Dp + 1.6f), MarbleDark, false); Box(R, "Acrotère", new Vector3(0, ey + 0.94f + 2.62f, -Dp / 2f - 0.6f), new Vector3(0.42f, 0.66f, 0.42f), Gold, false);
+            }
             Text(R, "PANTHÉON DES LÉGENDES", new Vector3(0, ey + 0.32f, -Dp / 2f - 0.22f), 0.05f, new Color(0.55f, 0.4f, 0.1f));
             Text(R, "★", new Vector3(0, ey + 1.6f, -Dp / 2f - 0.52f), 0.09f, new Color(1f, 0.78f, 0.3f));
             // braseros de part et d'autre de l'entrée

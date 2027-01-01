@@ -22,7 +22,7 @@ namespace BlockForge
                 yield return LoadMapNow(map);
                 for (float q = 0; q < 90f && !WorldModel.Ready; q += Time.deltaTime) yield return null;
                 yield return new WaitForSeconds(1f); Look(Vector3.forward);
-                if (map == 2) { var q2 = w.SpawnPoint(); q2.z -= 30f; _rig.TeleportTo(w.FeetAt(q2, q2.y, 3)); yield return new WaitForSeconds(0.5f); }   // à l'écart des plateformes de la tour
+                if (map == 2) { var q2 = w.SpawnPoint(); q2.x += 27f; _rig.TeleportTo(w.FeetAt(q2, q2.y, 3)); yield return new WaitForSeconds(0.5f); }   // à l'écart des plateformes de la tour
                 yield return DoubleA(); bool took = PowerSystem.Flying;
                 float y0 = _rig.transform.position.y, t0 = Time.time; SkySystem.SpaceBand(map, out _, out float top); R.SimPrimary = true; L.SimPrimary = true;
                 while (Time.time - t0 < 60f && _rig.transform.position.y < top + 120f) { Look(new Vector3(0.1f, 0.3f, 1f)); yield return null; }

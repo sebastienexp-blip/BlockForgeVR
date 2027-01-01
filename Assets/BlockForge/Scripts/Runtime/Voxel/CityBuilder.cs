@@ -158,7 +158,7 @@ namespace BlockForge.Voxel
             var roofM = RoofGravel(false);
             var roofTar = RoofGravel(true);
             var grass = Lawn();
-            var water = Mats.Lit(new Color(0.18f, 0.3f, 0.38f), 0.9f);
+            var water = Mats.Lit(new Color(0.08f, 0.17f, 0.22f), 0.45f);
             var yellow = Mats.Lit(new Color(0.95f, 0.75f, 0.1f), 0.2f);
             var white = Mats.Lit(new Color(0.9f, 0.9f, 0.88f), 0.2f);
             var metal = Mats.Lit(new Color(0.3f, 0.31f, 0.33f), 0.6f, 0.7f);

@@ -167,21 +167,23 @@ namespace BlockForge.Voxel
 
         void BuildLamps()
         {
-            _poolM = Mats.Fx(true, Mats.GlowTex, true, false, false, 1f); _lampM = Mats.Fx(true, Mats.GlowTex, true, false, false, 1f); var v = new List<Vector3>(); var u = new List<Vector2>(); var c = new List<Color>(); var t = new List<int>(); var v2 = new List<Vector3>(); var u2 = new List<Vector2>(); var c2 = new List<Color>(); var t2 = new List<int>();
+            _poolM = Mats.Fx(true, null, true, false, false, 1f); _lampM = Mats.Fx(true, Mats.GlowTex, true, false, false, 1f); var v = new List<Vector3>(); var u = new List<Vector2>(); var c = new List<Color>(); var t = new List<int>(); var v2 = new List<Vector3>(); var u2 = new List<Vector2>(); var c2 = new List<Color>(); var t2 = new List<int>();
             void Q(List<Vector3> V, List<Vector2> U, List<Color> C, List<int> T, Vector3 o, Vector3 a, Vector3 b) { int k = V.Count; V.Add(o - a - b); V.Add(o + a - b); V.Add(o + a + b); V.Add(o - a + b); U.Add(Vector2.zero); U.Add(Vector2.right); U.Add(Vector2.one); U.Add(Vector2.up); for (int i = 0; i < 4; i++) C.Add(Color.white); T.AddRange(new[] { k, k + 1, k + 2, k, k + 2, k + 3, k, k + 2, k + 1, k, k + 3, k + 2 }); }
-            foreach (var l in _lamps) { Q(v, u, c, t, new Vector3(l.x, GroundY + 0.225f, l.z), Vector3.right * 7.5f, Vector3.forward * 7.5f); Q(v2, u2, c2, t2, l + Vector3.down * 0.05f, Vector3.right * 0.9f, Vector3.up * 0.9f); Q(v2, u2, c2, t2, l + Vector3.down * 0.05f, Vector3.forward * 0.9f, Vector3.up * 0.9f); }
+            // flaque de lumière : disque dégradé (centre, deux anneaux)
+            void Disc(Vector3 o) { const int N = 20; float[] rr = { 0f, 2.6f, 5.6f, 9.5f }; float[] al = { 1f, 0.72f, 0.26f, 0f }; int k = v.Count; for (int i = 0; i <= N; i++) { float an = i * Mathf.PI * 2f / N; var d = new Vector3(Mathf.Cos(an), 0, Mathf.Sin(an)); for (int q = 0; q < 4; q++) { v.Add(o + d * rr[q]); u.Add(Vector2.zero); c.Add(new Color(1, 1, 1, al[q])); } } for (int i = 0; i < N; i++) for (int q = 0; q < 3; q++) { int a = k + i * 4 + q; t.AddRange(new[] { a, a + 4, a + 1, a + 1, a + 4, a + 5 }); } }
+            foreach (var l in _lamps) { Disc(new Vector3(l.x, GroundY + 0.225f, l.z)); Q(v2, u2, c2, t2, l + Vector3.down * 0.05f, Vector3.right * 0.9f, Vector3.up * 0.9f); Q(v2, u2, c2, t2, l + Vector3.down * 0.05f, Vector3.forward * 0.9f, Vector3.up * 0.9f); }
             void M(string n, List<Vector3> V, List<Vector2> U, List<Color> C, List<int> T, Material m) { var me = new Mesh { name = n, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 }; me.SetVertices(V); me.SetUVs(0, U); me.SetColors(C); me.SetTriangles(T, 0); me.RecalculateBounds(); var g = new GameObject(n); g.transform.SetParent(transform, false); g.AddComponent<MeshFilter>().sharedMesh = me; var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = m; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; }
             M("Halos au sol", v, u, c, t, _poolM); M("Halos des lampadaires", v2, u2, c2, t2, _lampM);
-            for (int i = 0; i < 3; i++) { var l = _near[i] = new GameObject("Lampadaire proche").AddComponent<Light>(); l.transform.SetParent(transform, false); l.type = LightType.Point; l.range = 15f; l.color = new Color(1f, 0.80f, 0.54f); l.intensity = 0f; l.shadows = LightShadows.None; l.enabled = false; }
+            for (int i = 0; i < 3; i++) { var l = _near[i] = new GameObject("Lampadaire proche").AddComponent<Light>(); l.transform.SetParent(transform, false); l.type = LightType.Point; l.range = 17f; l.color = new Color(1f, 0.80f, 0.54f); l.intensity = 0f; l.shadows = LightShadows.None; l.enabled = false; }
         }
 
         void NightUpdate(Vector3 eye)
         {
             float n = Mathf.Clamp01(EnvironmentController.Night * 1.5f - 0.25f);
-            if (Mathf.Abs(n - _nightK) > 0.004f) { _nightK = n; foreach (var (m, k) in _nightM) if (m != null) m.SetColor("_EmissionColor", Color.white * (n * k)); _poolM.SetColor("_BaseColor", new Color(1f, 0.74f, 0.44f) * (n * 0.34f)); _lampM.SetColor("_BaseColor", new Color(1f, 0.84f, 0.58f) * (0.05f + n * 0.95f)); foreach (var c in _cars) c.Lights(n); }
+            if (Mathf.Abs(n - _nightK) > 0.004f) { _nightK = n; foreach (var (m, k) in _nightM) if (m != null) m.SetColor("_EmissionColor", Color.white * (n * k)); _poolM.SetColor("_BaseColor", new Color(1f, 0.74f, 0.44f) * (n * 0.52f)); _lampM.SetColor("_BaseColor", new Color(1f, 0.84f, 0.58f) * (0.05f + n * 0.95f)); foreach (var c in _cars) c.Lights(n); }
             if (Time.time < _nextNear) return; _nextNear = Time.time + 0.4f; if (n < 0.05f) { foreach (var l in _near) l.enabled = false; return; }
             int a = -1, b = -1, d = -1; float da = 45f * 45f, db = da, dd = da; for (int i = 0; i < _lamps.Count; i++) { float q = (_lamps[i] - eye).sqrMagnitude; if (q < da) { dd = db; d = b; db = da; b = a; da = q; a = i; } else if (q < db) { dd = db; d = b; db = q; b = i; } else if (q < dd) { dd = q; d = i; } }
-            void Put(int s, int i) { var l = _near[s]; l.enabled = i >= 0; if (i < 0) return; l.transform.position = _lamps[i] + Vector3.down * 0.6f; l.intensity = n * 2.6f; } Put(0, a); Put(1, b); Put(2, d);
+            void Put(int s, int i) { var l = _near[s]; l.enabled = i >= 0; if (i < 0) return; l.transform.position = _lamps[i] + Vector3.down * 0.6f; l.intensity = n * 42f; } Put(0, a); Put(1, b); Put(2, d);
         }
 
         // ───────────────────────── Circulation ─────────────────────────
