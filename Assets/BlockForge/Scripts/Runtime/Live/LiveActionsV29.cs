@@ -32,6 +32,7 @@ namespace BlockForge.Live
                 }
                 case LiveAct.Hyperespace: Cosmos.SpaceTravel.Warp(Random.Range(1, 99999)); break;
                 case LiveAct.RaidPirates: Cosmos.Pirate.Raid(Mathf.Clamp(n, 1, 5), who.Name); break;
+                case LiveAct.VerGeant: Cosmos.SandWorm.Call(Mathf.Clamp(pw, 0.5f, 2f), who.Name); break;
                 case LiveAct.Ovni: StartCoroutine(Ufo(who)); break;
                 case LiveAct.EtoilesFilantes: StartCoroutine(Shooting(dur * 1.5f)); break;
                 case LiveAct.CreditsSpatiaux: Credits.Add(Mathf.Clamp(n, 1, 100) * 10, rig.Head.position + rig.Head.forward * 1.2f); break;

@@ -47,9 +47,24 @@ namespace BlockForge.Cosmos
             var g = new GameObject("Relique"); g.transform.SetParent(_root, false); g.transform.position = p; var q = new GameObject("Gemme"); q.transform.SetParent(g.transform, false); q.AddComponent<MeshFilter>().sharedMesh = _gem; q.AddComponent<MeshRenderer>().sharedMaterial = _gemM; var b = new GameObject("Rayon"); b.transform.SetParent(g.transform, false); b.AddComponent<MeshFilter>().sharedMesh = _beamMesh; var br = b.AddComponent<MeshRenderer>(); br.sharedMaterial = _beamM; br.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; _rel.Add(new Relic { T = g.transform, Beam = br, Ph = Random.value * 6f });
         }
 
+        float _nextEvent = -1f;
+        /// <summary>Événements propres à chaque type de planète : ver géant, aurores, pluie d'étoiles, météores, foudre.</summary>
+        void Events(VRRig rig)
+        {
+            if (_nextEvent < 0f || PlanetView.TrueY(rig.Head.position) > PlanetView.Base + 60f || SpaceTravel.Busy) { _nextEvent = Time.time + Random.Range(55f, 110f); return; }
+            if (Time.time < _nextEvent || SurvivalMode.Running) return; _nextEvent = Time.time + Random.Range(110f, 210f); var p = StarSystem.Here; bool night = EnvironmentController.Night > 0.5f;
+            switch (p.Type)
+            {
+                case PlanetType.Desert: case PlanetType.Mars: case PlanetType.Morte: if (rig.Grounded && !SandWorm.Active) SandWorm.Call(Random.Range(0.8f, 1.3f)); break;
+                case PlanetType.Glace: case PlanetType.Cristal: Live.LiveActions.Ambient(night ? Live.LiveAct.Aurore : Live.LiveAct.Foudre, 2, 1f); break;
+                case PlanetType.Volcan: Live.LiveActions.Ambient(Live.LiveAct.Meteores, 4, 0.8f); break;
+                default: if (night) Live.LiveActions.Ambient(Live.LiveAct.EtoilesFilantes); break;
+            }
+        }
+
         void Update()
         {
-            var rig = VRRig.Instance; if (_root == null || rig == null) return; float t = Time.time; var c = rig.transform.position + Vector3.up;
+            var rig = VRRig.Instance; if (_root == null || rig == null) return; Events(rig); float t = Time.time; var c = rig.transform.position + Vector3.up;
             for (int i = _rel.Count - 1; i >= 0; i--)
             {
                 var r = _rel[i]; var gem = r.T.GetChild(0); gem.localPosition = Vector3.up * Mathf.Sin(t * 1.6f + r.Ph) * 0.12f; gem.localRotation = Quaternion.Euler(0, t * 55f, 12f); float d = (r.T.position - c).magnitude; float hd = Mathf.Min((rig.LeftHand.transform.position - gem.position).magnitude, (rig.RightHand.transform.position - gem.position).magnitude); r.Beam.enabled = d > 5f;

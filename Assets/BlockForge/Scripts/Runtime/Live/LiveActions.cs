@@ -34,6 +34,9 @@ namespace BlockForge.Live
         }
 
         /// <summary>Essai depuis la montre (onglet Tests).</summary>
+        /// <summary>Déclenché par le monde lui-même (météo d'une planète…) : ni annonce, ni pseudo.</summary>
+        public static void Ambient(LiveAct a, int count = 1, float power = 1f, float duration = 15f) => Jobs.Enqueue(new Job { Rule = new LiveRule { act = a, count = count, power = power, duration = duration, announce = false, tag = false }, Who = new Viewer("", "monde", ""), Count = count, Why = "" });
+
         public static void Test(LiveAct a, string what = "", int count = 1, float power = 1f)
         {
             var r = new LiveRule { act = a, what = what, count = count, power = power, duration = 15f, announce = true, tag = true };

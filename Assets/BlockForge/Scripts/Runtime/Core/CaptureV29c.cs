@@ -89,6 +89,8 @@ namespace BlockForge
             yield return LoadMapNow(VoxelWorld.SandboxMap); Settings.TimeOfDay = 20.5f; var s0 = w.SpawnPoint(); _rig.TeleportTo(s0); Look(new Vector3(0, 0.15f, 1f)); yield return null; Enemies.Animal.Spawn(Mathf.Max(0, Enemies.Species.All.FindIndex(s => s.Name == "Vache")), s0 + new Vector3(0.5f, 0.3f, 10f)); yield return new WaitForSeconds(0.4f); Live.LiveActions.Test(Live.LiveAct.Ovni);
             for (float q = 0; q < 5.2f; q += Time.deltaTime) { Look(new Vector3(0.05f, 0.42f, 1f)); yield return null; } yield return Shot("y11_ovni.png", null); for (float q = 0; q < 7f; q += Time.deltaTime) { Look(new Vector3(0.05f, 0.42f, 1f)); yield return null; }
             Settings.TimeOfDay = 23f; Live.LiveActions.Test(Live.LiveAct.EtoilesFilantes); for (float q = 0; q < 3.5f; q += Time.deltaTime) { Look(new Vector3(0.05f, 0.5f, 1f)); yield return null; } yield return Shot("y12_etoiles_filantes.png", null);
+            // ── Ver géant
+            Settings.TimeOfDay = 15f; yield return LoadMapNow(0); var wp = w.SpawnPoint(); _rig.TeleportTo(wp); Look(Vector3.forward); yield return new WaitForSeconds(0.5f); SandWorm.Call(1f); for (int i = 0; i < 4; i++) { for (float q = 0; q < 2.1f; q += Time.deltaTime) { var wg = GameObject.Find("Gueule"); if (wg != null) Look(wg.transform.position + Vector3.up - _rig.Head.position); yield return null; } yield return Shot("y13_ver_" + i + ".png", null); }
             L.Sim = R.Sim = false; L.SimStick = R.SimStick = Vector2.zero;
         }
     }

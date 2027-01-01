@@ -23,7 +23,7 @@ namespace BlockForge.Live
         Purge, Geler, Fete, Confettis, CommentaireGeant, PhotoGeante, Statue, RoueChance, ToutNormal, Glissade,
         Familier,
         // v0.29
-        PluiePoissons, BouquetFinal, VoteDuChat, Trampolines, Aurore, Gadget, Voyage, Hyperespace, RaidPirates, Ovni, EtoilesFilantes, CreditsSpatiaux,
+        PluiePoissons, BouquetFinal, VoteDuChat, Trampolines, Aurore, Gadget, Voyage, Hyperespace, RaidPirates, Ovni, EtoilesFilantes, CreditsSpatiaux, VerGeant,
         Count
     }
 
@@ -154,7 +154,7 @@ namespace BlockForge.Live
             "Statue du spectateur", "Roue de la chance", "Tout redevient normal", "Tout rebondit",
             "Familier (chien ou chat)",
             "Pluie de poissons", "Bouquet final (fusées)", "Vote du chat", "Trampolines", "Aurore boréale", "Gadget dans la main", "Voyage vers une planète", "Hyperespace (autre système)",
-            "Raid de vaisseaux pirates", "OVNI (enlèvement)", "Pluie d'étoiles filantes", "Crédits spatiaux offerts"
+            "Raid de vaisseaux pirates", "OVNI (enlèvement)", "Pluie d'étoiles filantes", "Crédits spatiaux offerts", "Ver géant"
         };
 
         public static readonly string[] CatNames = { "Créatures", "Objets", "Constructions", "Destruction", "Ciel & météo", "Physique", "Joueur", "Spécial" };
@@ -165,7 +165,7 @@ namespace BlockForge.Live
             {
                 case LiveAct.Zombie: case LiveAct.Horde: case LiveAct.Boss: case LiveAct.Pnj: case LiveAct.Allie: case LiveAct.Animal:
                 case LiveAct.Ennemi: case LiveAct.PluieZombies: case LiveAct.Invasion: case LiveAct.Bagarre: case LiveAct.GardeDuCorps:
-                case LiveAct.Tireurs: case LiveAct.ArmeeAllies: case LiveAct.Troupeau: case LiveAct.Zoo: case LiveAct.PluieAnimaux: case LiveAct.Familier: case LiveAct.RaidPirates: case LiveAct.Ovni:
+                case LiveAct.Tireurs: case LiveAct.ArmeeAllies: case LiveAct.Troupeau: case LiveAct.Zoo: case LiveAct.PluieAnimaux: case LiveAct.Familier: case LiveAct.RaidPirates: case LiveAct.Ovni: case LiveAct.VerGeant:
                     return LiveCat.Creatures;
                 case LiveAct.Arme: case LiveAct.PluieArmes: case LiveAct.Objet: case LiveAct.Coffre: case LiveAct.PluieNourriture:
                 case LiveAct.PluieOr: case LiveAct.PluieBallons: case LiveAct.PluieCaisses: case LiveAct.PluieFleches: case LiveAct.PluieBlocs: case LiveAct.PluiePoissons: case LiveAct.Gadget:
@@ -190,7 +190,7 @@ namespace BlockForge.Live
 
         /// <summary>Actions qui touchent directement le joueur (bloquables dans l'onglet Modération).</summary>
         public static bool HarmsPlayer(LiveAct a) => a == LiveAct.Degats || a == LiveAct.Propulsion || a == LiveAct.Teleportation || a == LiveAct.Cage
-            || a == LiveAct.Trappe || a == LiveAct.GraviteInversee || a == LiveAct.BombeNucleaire || a == LiveAct.Voyage || a == LiveAct.Hyperespace;
+            || a == LiveAct.Trappe || a == LiveAct.GraviteInversee || a == LiveAct.BombeNucleaire || a == LiveAct.Voyage || a == LiveAct.Hyperespace || a == LiveAct.VerGeant;
 
         public static List<LiveAct> ActsIn(LiveCat c)
         {
@@ -212,7 +212,7 @@ namespace BlockForge.Live
         static readonly HashSet<LiveAct> PowerActs = new HashSet<LiveAct>
         {
             LiveAct.BombeNucleaire, LiveAct.FrappeAerienne, LiveAct.Tornade, LiveAct.TrouNoir, LiveAct.OndeDeChoc, LiveAct.Seisme, LiveAct.Aimant,
-            LiveAct.ArbreGeant, LiveAct.Pyramide, LiveAct.Escalier, LiveAct.Inondation, LiveAct.Piscine, LiveAct.SuperSaut, LiveAct.Vitesse, LiveAct.Trappe
+            LiveAct.ArbreGeant, LiveAct.Pyramide, LiveAct.Escalier, LiveAct.Inondation, LiveAct.Piscine, LiveAct.SuperSaut, LiveAct.Vitesse, LiveAct.Trappe, LiveAct.VerGeant
         };
         static readonly HashSet<LiveAct> DurationActs = new HashSet<LiveAct>
         {
@@ -300,6 +300,7 @@ namespace BlockForge.Live
             C("!trampoline", LiveAct.Trampolines, 1, "", 40f, 8f),
             C("!aurore", LiveAct.Aurore, 1, "", 120f, 60f),
             C("!gadget", LiveAct.Gadget, 1, "", 60f, 10f),
+            C("!ver", LiveAct.VerGeant, 1, "", 120f, 45f),
             C("!ovni", LiveAct.Ovni, 1, "", 60f, 20f),
             C("!pirates", LiveAct.RaidPirates, 2, "", 90f, 30f),
             C("!etoile", LiveAct.EtoilesFilantes, 1, "", 60f, 15f),
