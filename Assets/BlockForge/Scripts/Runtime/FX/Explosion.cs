@@ -35,6 +35,7 @@ namespace BlockForge
                     float d = Vector3.Distance(pos, Hits[i].transform.position);
                     part.Owner.TakeDamage(Mathf.Lerp(140f, 20f, d / (radius * 2f)) * power, part, true);
                 }
+                var target = Hits[i].GetComponentInParent<Cosmos.SpaceTarget>(); if (target != null) target.Hit(45f * power * Mathf.Max(1f, radius * 0.6f), pos);
                 var animal = Hits[i].GetComponentInParent<Animal>();
                 if (animal != null) animal.Hurt(60f * power, Hits[i].transform.position);
                 var tnt = Hits[i].GetComponentInParent<Items.TntItem>();

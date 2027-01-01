@@ -50,7 +50,7 @@ namespace BlockForge.Cosmos
             {
                 var w = VoxelWorld.Instance; if (w == null || Instance == null) return false;
                 if (Instance._mode == Mode.Transition || Ship.Aboard) return false;
-                float alt = Altitude;
+                float alt = Altitude; if (Station.Inside(VRRig.Instance.transform.position + Vector3.up * 0.3f)) return false;
                 if (w.CurrentMap == 2) return alt > 330f;
                 return alt > 300f && Instance._mode == Mode.Libre;
             }
@@ -63,6 +63,7 @@ namespace BlockForge.Cosmos
             var flat = new Vector2(pos.x - PlanetView.Center.x, pos.z - PlanetView.Center.z).magnitude;
             if (flat > 1500f) clear = Mathf.Max(0f, (pos - PlanetView.Center).magnitude - PlanetView.Radius - 60f);
             if (PlanetView.Nearest(pos, out float d) != null) clear = Mathf.Min(clear, Mathf.Max(0f, d - 200f));
+            clear = Mathf.Min(clear, Mathf.Max(0f, SpaceLife.Clear(pos) - 12f) * 1.7f);
             return Mathf.Clamp(1f + clear / 110f, 1f, 55f);
         }
 
@@ -72,7 +73,7 @@ namespace BlockForge.Cosmos
             get
             {
                 var w = VoxelWorld.Instance; if (w == null) return 1f;
-                float g = StarSystem.Here.Gravity, alt = Altitude;
+                float g = StarSystem.Here.Gravity, alt = Altitude; if (Station.Exists && Station.Inside(VRRig.Instance.transform.position + Vector3.up * 0.3f)) return 0.9f;
                 if (w.CurrentMap == 2) return alt > 330f ? 0.1f : 1f;
                 return g * Mathf.Lerp(1f, 0.08f, Mathf.InverseLerp(260f, 1200f, alt));
             }
@@ -82,6 +83,9 @@ namespace BlockForge.Cosmos
         public static void Launch() { if (Instance != null && !Busy) Instance.StartLaunch(-1, false); }
         /// <summary>Pilote automatique vers une planète du système (index), ou la Terre.</summary>
         public static void GoTo(int planet) { if (Instance == null || Busy) return; var s = StarSystem.Current; Instance.StartLaunch(planet, planet >= 0 && planet < s.Planets.Count && s.Planets[planet].Home); }
+        /// <summary>Pilote automatique jusqu'à l'entrée de la station orbitale.</summary>
+        public static void GoStation() { if (Instance == null || Busy) return; if (!Station.Here) { Toast.Show("STATION", "Aucune station ici", "Il n'y a pas de station autour de cette planète. Essaie-en une autre !", new Color(1f, 0.7f, 0.3f), 3.5f, "✦"); return; } Instance.StartLaunch(-1, false); Instance._toStation = true; }
+        bool _toStation;
         public static void GoHome() { if (Instance != null && !Busy) Instance.StartCoroutine(Instance.Transition(null, true, 0, 0, 520f)); }
         public static void Warp(int system) { if (Instance != null && !Busy) Instance.StartCoroutine(Instance.Hyper(system)); }
         public static void Cancel() { if (Instance != null && !Busy) { Instance._mode = Mode.Libre; Status = ""; } }
@@ -90,7 +94,7 @@ namespace BlockForge.Cosmos
         {
             var rig = VRRig.Instance; if (rig == null) return;
             House.Exit(true);
-            _targetIndex = target; _goHome = home; _target = null;
+            _targetIndex = target; _goHome = home; _target = null; _toStation = false;
             _mode = Mode.Decollage; _modeT = 0f; _speed = Mathf.Max(0f, rig.VerticalSpeed);
             Status = "Décollage";
             Toast.Show("DÉCOLLAGE", target >= 0 ? "Cap sur " + StarSystem.Current.Planets[target].Name : "Direction l'espace", "Joystick : orienter  ·  Montre : annuler", new Color(0.4f, 0.75f, 1f), 3.5f, "▲", "power/charge");
@@ -111,18 +115,24 @@ namespace BlockForge.Cosmos
             {
                 case Mode.Decollage:
                 {
-                    float top = VoxelWorld.Instance.CurrentMap == CityBuilder.Map ? 2100f : 1550f;
+                    float top = VoxelWorld.Instance.CurrentMap == CityBuilder.Map ? 2100f : 1550f; if (_toStation && VoxelWorld.Instance.CurrentMap == 2) top = 420f;
                     _speed = Mathf.Min(_speed + (6f + _modeT * 16f) * dt, 260f);
                     vel = Vector3.up * _speed + new Vector3(side.x, 0f, side.z) * (6f + _speed * 0.15f);
                     if (Altitude > top)
                     {
-                        if (_targetIndex >= 0 && (_target = FindTarget()) != null) { _mode = Mode.Croisiere; _modeT = 0f; Status = "Cap sur " + _target.Def.Name; }
+                        if (_toStation && Station.Exists) { _mode = Mode.Croisiere; _modeT = 0f; Status = "Cap sur " + Station.StationName; }
+                        else if (_targetIndex >= 0 && (_target = FindTarget()) != null) { _mode = Mode.Croisiere; _modeT = 0f; Status = "Cap sur " + _target.Def.Name; }
                         else { _mode = Mode.Libre; Status = ""; }
                     }
                     return true;
                 }
                 case Mode.Croisiere:
                 {
+                    if (_toStation)
+                    {
+                        var ts = Station.Entrance - head.position; float ds = ts.magnitude; if (!Station.Exists || ds < 3f) { _mode = Mode.Libre; Status = ""; _toStation = false; if (Station.Exists) Toast.Show("ARRIVÉE", Station.StationName, "Entre dans le hangar et pose-toi sur la piste.", new Color(0.5f, 0.85f, 1f), 4f, "✦"); return false; }
+                        _speed = Mathf.MoveTowards(_speed, Mathf.Clamp(ds * 0.8f, 2f, 420f), (ds * 0.8f > _speed ? 160f : 700f) * dt); vel = ts / ds * _speed; return true;
+                    }
                     if (_target == null || _target.T == null) { _mode = Mode.Libre; return false; }
                     var to = _target.Pos - head.position; float d = to.magnitude - _target.R;
                     float want = Mathf.Clamp(d * 0.55f, 120f, 1500f);
@@ -266,7 +276,7 @@ namespace BlockForge.Cosmos
         {
             string key = "bf_disc_" + StarSystem.Current.Id + "_" + p.Index;
             bool first = PlayerPrefs.GetInt(key, 0) == 0;
-            if (first) { PlayerPrefs.SetInt(key, 1); PlayerPrefs.SetInt("bf_disc_n", DiscoveredCount + 1); Achievements.Add("planet"); }
+            if (first) { Credits.Add(60); PlayerPrefs.SetInt(key, 1); PlayerPrefs.SetInt("bf_disc_n", DiscoveredCount + 1); Achievements.Add("planet"); }
             Toast.Show(first ? "NOUVELLE PLANÈTE DÉCOUVERTE" : p.TypeName.ToUpper(), DisplayName(p), p.TypeName + "  ·  Gravité " + p.Gravity.ToString("0.00") + " g\nClimat : " + p.Climate + "\nFlore : " + p.FloraText + "   Faune : " + p.FaunaText + "\nRessource : " + p.Resource,
                 Color.Lerp(p.Atmo, Color.white, 0.25f), 9f, "●", "ui/discover");
         }

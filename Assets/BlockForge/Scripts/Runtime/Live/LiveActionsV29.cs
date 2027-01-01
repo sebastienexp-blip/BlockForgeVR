@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using BlockForge.Items;
 using BlockForge.Player;
 using BlockForge.Voxel;
@@ -30,6 +31,10 @@ namespace BlockForge.Live
                     break;
                 }
                 case LiveAct.Hyperespace: Cosmos.SpaceTravel.Warp(Random.Range(1, 99999)); break;
+                case LiveAct.RaidPirates: Cosmos.Pirate.Raid(Mathf.Clamp(n, 1, 5), who.Name); break;
+                case LiveAct.Ovni: StartCoroutine(Ufo(who)); break;
+                case LiveAct.EtoilesFilantes: StartCoroutine(Shooting(dur * 1.5f)); break;
+                case LiveAct.CreditsSpatiaux: Credits.Add(Mathf.Clamp(n, 1, 100) * 10, rig.Head.position + rig.Head.forward * 1.2f); break;
                 case LiveAct.Gadget:
                 {
                     var kinds = new[] { ItemKind.Grapple, ItemKind.FishingRod, ItemKind.Boomerang, ItemKind.FireworkLauncher };
@@ -52,6 +57,61 @@ namespace BlockForge.Live
             if (k == "Squelette") { spec = (Named("Bandit") ?? spec).Clone(); spec.Name = "Squelette"; spec.Shirt = spec.Pants = new Color(0.88f, 0.86f, 0.8f); spec.Held = ItemKind.Bow; }
             return Enemies.RagdollEnemy.SpawnCharacter(spec, p, YawToPlayer(p));
         }
+
+        // ───────── OVNI : il arrive, cherche une créature, l'aspire dans son rayon et repart ─────────
+        static Mesh Lathe((float r, float y)[] s, int seg)
+        {
+            var v = new List<Vector3>(); var t = new List<int>();
+            for (int i = 0; i < s.Length; i++) for (int k = 0; k <= seg; k++) { float a = k * Mathf.PI * 2f / seg; v.Add(new Vector3(Mathf.Cos(a) * s[i].r, s[i].y, Mathf.Sin(a) * s[i].r)); }
+            for (int i = 0; i < s.Length - 1; i++) for (int k = 0; k < seg; k++) { int a = i * (seg + 1) + k, b = a + seg + 1; t.AddRange(new[] { a, b, a + 1, a + 1, b, b + 1 }); }
+            var m = new Mesh { name = "Révolution" }; m.SetVertices(v); m.SetTriangles(t, 0); m.RecalculateNormals(); m.RecalculateBounds(); return m;
+        }
+
+        IEnumerator Ufo(Viewer who)
+        {
+            var rig = Rig; var f = rig.Head.forward; f.y = 0f; f = f.sqrMagnitude > 0.01f ? f.normalized : Vector3.forward;
+            // cible : la créature la plus proche devant le joueur ; sinon une vache apparaît
+            Transform target = null; float bd = 32f;
+            foreach (var a in Enemies.Animal.All) if (a != null && !a.IsDead && !a.Immortal) { float d = (a.transform.position - rig.transform.position - f * 8f).magnitude; if (d < bd) { bd = d; target = a.transform; } }
+            foreach (var e in Enemies.RagdollEnemy.All) if (e != null && e.Alive) { float d = (e.HeadPosition - rig.transform.position - f * 8f).magnitude; if (d < bd) { bd = d; target = e.transform; } }
+            if (target == null) { int cow = Mathf.Max(0, Enemies.Species.All.FindIndex(s => s.Name == "Vache")); var a = Enemies.Animal.Spawn(cow, Around(7f, 9f)); if (a != null) target = a.transform; }
+            var root = new GameObject("OVNI"); LiveSpawned.Add(root); var t = root.transform; var metal = Cosmos.Ship.Metal(new Color(0.55f, 0.60f, 0.66f), 0.85f, 0.85f); var dark = Cosmos.Ship.Metal(new Color(0.12f, 0.13f, 0.16f), 0.7f, 0.6f);
+            GameObject P(Mesh m, Material mt) { var g = new GameObject("Pièce"); g.transform.SetParent(t, false); g.AddComponent<MeshFilter>().sharedMesh = m; var q = g.AddComponent<MeshRenderer>(); q.sharedMaterial = mt; q.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; return g; }
+            P(Lathe(new[] { (0.01f, -0.55f), (1.6f, -0.52f), (3.4f, -0.18f), (4.2f, 0.02f), (4.25f, 0.12f), (3.6f, 0.34f), (2.0f, 0.72f), (1.5f, 0.82f) }, 48), metal); P(Lathe(new[] { (1.55f, -0.56f), (1.3f, -0.66f), (0.01f, -0.66f) }, 32), dark);
+            var gl = Mats.Transparent(new Color(0.45f, 1f, 0.75f, 0.22f)); gl.SetFloat("_Cull", 0f); P(Lathe(new[] { (1.5f, 0.8f), (1.42f, 1.25f), (1.05f, 1.7f), (0.5f, 1.95f), (0.01f, 2.0f) }, 32), gl);
+            var al = P(Lathe(new[] { (0.01f, 0.75f), (0.32f, 0.85f), (0.25f, 1.1f), (0.34f, 1.3f), (0.3f, 1.5f), (0.01f, 1.62f) }, 16), Mats.Lit(new Color(0.35f, 0.75f, 0.35f), 0.6f)); foreach (float s in new[] { -1f, 1f }) { var e = GameObject.CreatePrimitive(PrimitiveType.Sphere); Destroy(e.GetComponent<Collider>()); e.transform.SetParent(al.transform, false); e.transform.localPosition = new Vector3(s * 0.13f, 1.38f, -0.25f); e.transform.localScale = new Vector3(0.14f, 0.19f, 0.08f); e.GetComponent<Renderer>().sharedMaterial = Mats.Lit(Color.black, 0.95f); }
+            var lamps = new List<(Renderer r, int i)>(); for (int i = 0; i < 14; i++) { var l = GameObject.CreatePrimitive(PrimitiveType.Sphere); Destroy(l.GetComponent<Collider>()); l.transform.SetParent(t, false); float a = i / 14f * Mathf.PI * 2f; l.transform.localPosition = new Vector3(Mathf.Cos(a) * 3.95f, -0.08f, Mathf.Sin(a) * 3.95f); l.transform.localScale = Vector3.one * 0.3f; lamps.Add((l.GetComponent<Renderer>(), i)); }
+            var on = Mats.Unlit(new Color(0.5f, 1f, 0.7f)); var off = Mats.Unlit(new Color(0.08f, 0.25f, 0.16f));
+            var bm = Mats.Fx(true, null, false, false, false, 1.1f); var beam = P(Lathe(new[] { (1.1f, -0.6f), (2.6f, -14f) }, 32), bm); { var me = beam.GetComponent<MeshFilter>().sharedMesh; var c = new Color[me.vertexCount]; for (int i = 0; i < c.Length; i++) c[i] = new Color(1, 1, 1, i < c.Length / 2 ? 0.55f : 0.05f); me.colors = c; } bm.SetColor("_BaseColor", new Color(0.4f, 1f, 0.6f, 0f)); bm.SetFloat("_Cull", 0f);
+            if (LiveFeed.Tags && !string.IsNullOrEmpty(who.Name)) LiveTag.Attach(root, who, who.Name, new Color(0.6f, 1f, 0.75f));
+            Vector3 start = rig.transform.position + f * 90f + Vector3.up * 70f, pos = start, vel = Vector3.zero; float t0 = Time.time, k = 0f; bool taken = false; Sfx.Play("power/levitate", pos, 1f, 0.6f); var snd = root.AddComponent<AudioSource>(); snd.clip = Sfx.First("ambience/space_loop"); snd.loop = true; snd.spatialBlend = 1f; snd.minDistance = 8f; snd.maxDistance = 90f; snd.pitch = 1.8f; snd.volume = 0.8f * Settings.SfxVolume; if (snd.clip != null) snd.Play();
+            while (Time.time - t0 < 22f && root != null)
+            {
+                float age = Time.time - t0; if (target == null && !taken) taken = true; Vector3 want = taken ? start + Vector3.up * 160f : target.position + Vector3.up * 13.5f; if (taken) { vel = Vector3.MoveTowards(vel, (want - pos).normalized * 90f, 70f * Time.deltaTime); pos += vel * Time.deltaTime; } else pos = Vector3.SmoothDamp(pos, want, ref vel, 0.7f, 60f);
+                t.position = pos + Vector3.up * Mathf.Sin(Time.time * 2f) * 0.25f; t.rotation = Quaternion.Euler(Mathf.Clamp(vel.z * 0.6f, -22f, 22f), Time.time * 40f, Mathf.Clamp(-vel.x * 0.6f, -22f, 22f));
+                foreach (var l in lamps) l.r.sharedMaterial = ((int)(Time.time * 14f) + l.i) % 4 == 0 ? on : off;
+                bool over = !taken && target != null && new Vector2(pos.x - target.position.x, pos.z - target.position.z).magnitude < 1.6f && age > 1.5f; k = Mathf.MoveTowards(k, over ? 1f : 0f, Time.deltaTime * 1.6f); bm.SetColor("_BaseColor", new Color(0.4f, 1f, 0.6f, k * (0.45f + Mathf.Sin(Time.time * 18f) * 0.08f)));
+                if (over && k > 0.6f)
+                {
+                    foreach (var rb in target.GetComponentsInChildren<Rigidbody>()) if (!rb.isKinematic) { var d = pos - rb.worldCenterOfMass; rb.linearVelocity = Vector3.Lerp(rb.linearVelocity, new Vector3(d.x * 1.5f, 4.2f, d.z * 1.5f), 0.2f); }
+                    var en = target.GetComponent<Enemies.RagdollEnemy>(); var an = target.GetComponent<Enemies.Animal>(); if (an != null) target.position += Vector3.up * 4f * Time.deltaTime; var body = en != null ? en.HeadPosition : target.position;
+                    want = pos; if (body.y > pos.y - 3.2f) { FX.Glow(body, new Color(0.5f, 1f, 0.7f), 4f, 0.3f); Sfx.Play("power/teleport", body, 1f, 0.8f); Destroy(target.gameObject); target = null; taken = true; vel = Vector3.up * 5f; }
+                }
+                if (taken && pos.y > rig.transform.position.y + 150f) break; yield return null;
+            }
+            if (root != null) Destroy(root);
+        }
+
+        IEnumerator Shooting(float dur)
+        {
+            var rig = Rig; float end = Time.time + dur; Settings.TimeOfDay = Mathf.Abs(Settings.TimeOfDay - 12f) < 6.5f ? 22.5f : Settings.TimeOfDay; EnvironmentController.Instance?.Apply();
+            while (Time.time < end)
+            {
+                var d = Quaternion.Euler(-Random.Range(18f, 55f), rig.Head.eulerAngles.y + Random.Range(-65f, 65f), 0f) * Vector3.forward; var go = new GameObject("Étoile filante"); go.transform.position = rig.Head.position + d * 140f; var tr = go.AddComponent<TrailRenderer>(); tr.sharedMaterial = Mats.Beam(4f); tr.time = 0.55f; tr.widthCurve = new AnimationCurve(new Keyframe(0, 0.9f), new Keyframe(1, 0f)); var c = Color.Lerp(new Color(0.7f, 0.88f, 1f), new Color(1f, 0.85f, 0.6f), Random.value); tr.startColor = c; c.a = 0f; tr.endColor = c; tr.minVertexDistance = 1f;
+                StartCoroutine(Star(go, (Vector3.Cross(Vector3.up, d) * (Random.value < 0.5f ? -1f : 1f) + Vector3.down * 0.55f).normalized * Random.Range(110f, 190f))); yield return new WaitForSeconds(Random.Range(0.12f, 0.6f));
+            }
+        }
+        IEnumerator Star(GameObject g, Vector3 v) { for (float q = 0; q < 0.9f && g != null; q += Time.deltaTime) { g.transform.position += v * Time.deltaTime; yield return null; } yield return new WaitForSeconds(0.6f); if (g != null) Destroy(g); }
 
         IEnumerator Finale(int n)
         {

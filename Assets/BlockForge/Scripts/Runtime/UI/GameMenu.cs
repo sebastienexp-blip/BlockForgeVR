@@ -515,6 +515,8 @@ namespace BlockForge.UI
             Choice("Anticrénelage (MSAA)", new[] { "Non", "2x", "4x" }, () => Math.Max(0, Array.IndexOf(Settings.MsaaValues, Settings.Msaa)), v => Settings.Msaa = Settings.MsaaValues[v]);
             Choice("Ombres", new[] { "Non", "Oui" }, () => Settings.Shadows, v => Settings.Shadows = v);
             Toggle("Rendu cinéma", () => Settings.Cinematic, v => Settings.Cinematic = v, "Tonemapping et couleurs réalistes");
+            Toggle("Planètes au nom des donateurs", () => Settings.DonorPlanets, v => Settings.DonorPlanets = v, "Les meilleurs fans donnent leur nom aux planètes");
+            Toggle("Pirates de l'espace", () => Settings.Pirates, v => Settings.Pirates = v, "Attaques de vaisseaux quand tu voyages");
             Toggle("Vie sauvage", () => Settings.Wildlife, v => Settings.Wildlife = v, "Oiseaux, papillons, lucioles, poissons");
             Toggle("Textures HD", () => Settings.HdTextures, v => Settings.HdTextures = v, "Textures lissées en relief (au prochain lancement)");
             Toggle("Occlusion ambiante", () => Settings.AmbientOcclusion, v => Settings.AmbientOcclusion = v, "Coins des blocs ombrés (au prochain lancement)");

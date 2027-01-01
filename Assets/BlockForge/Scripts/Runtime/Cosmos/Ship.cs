@@ -16,6 +16,13 @@ namespace BlockForge.Cosmos
         public static Ship Instance { get; private set; }
         public static bool Aboard => Instance != null && Instance._aboard;
 
+        public static readonly string[] PaintNames = { "rouge course", "bleu nuit", "vert émeraude", "or", "violet", "noir mat", "orange", "rose" };
+        static readonly Color[] PaintCols = { new Color(0.80f, 0.16f, 0.10f), new Color(0.10f, 0.24f, 0.72f), new Color(0.06f, 0.52f, 0.30f), new Color(0.95f, 0.68f, 0.18f), new Color(0.45f, 0.18f, 0.72f), new Color(0.07f, 0.07f, 0.08f), new Color(0.95f, 0.42f, 0.06f), new Color(0.95f, 0.35f, 0.58f) };
+        public static int Paint => Mathf.Clamp(PlayerPrefs.GetInt("bf_paint", 0), 0, PaintCols.Length - 1);
+        public static void NextPaint() { PlayerPrefs.SetInt("bf_paint", (Paint + 1) % PaintCols.Length); if (Instance != null && Instance._paintM != null) { Instance._paintM.SetColor("_BaseColor", PaintCols[Paint]); } Toast.Show("PEINTURE", "Vaisseau " + PaintNames[Paint], "", PaintCols[Paint] * 1.3f, 2.5f, "●"); }
+        static int Lvl(string k) => PlayerPrefs.GetInt("bf_up_" + k, 0);
+        Material _paintM;
+
         static readonly Vector3 Eye = new Vector3(0f, 1.42f, 0.35f);   // place des yeux du pilote
         const float Gear = 1.18f;                                       // hauteur du vaisseau posé
 
@@ -42,7 +49,7 @@ namespace BlockForge.Cosmos
         }
 
         // ───────────────────────── Construction ─────────────────────────
-        static Mesh Loft((float z, float w, float up, float dn, float y)[] s, float a0, float a1, int seg, bool capEnds)
+        internal static Mesh Loft((float z, float w, float up, float dn, float y)[] s, float a0, float a1, int seg, bool capEnds)
         {
             var v = new List<Vector3>(); var t = new List<int>();
             for (int i = 0; i < s.Length; i++)
@@ -64,7 +71,7 @@ namespace BlockForge.Cosmos
             var m = new Mesh { name = "Coque" }; m.SetVertices(v); m.SetTriangles(t, 0); m.RecalculateNormals(); m.RecalculateBounds(); return m;
         }
 
-        static Mesh Wing(float span, float root, float tip, float sweep, float thick, float dihedral)
+        internal static Mesh Wing(float span, float root, float tip, float sweep, float thick, float dihedral)
         {
             // profil en losange étiré : bord d'attaque et bord de fuite fins
             Vector3[] P(float x, float chord, float zc, float th, float y) => new[] { new Vector3(x, y, zc + chord * 0.55f), new Vector3(x, y + th, zc + chord * 0.12f), new Vector3(x, y, zc - chord * 0.45f), new Vector3(x, y - th * 0.6f, zc + chord * 0.12f) };
@@ -76,7 +83,7 @@ namespace BlockForge.Cosmos
             var m = new Mesh { name = "Aile" }; m.SetVertices(v); m.SetTriangles(t, 0); m.RecalculateNormals(); m.RecalculateBounds(); return m;
         }
 
-        static Material Metal(Color c, float smooth, float metal) { var m = new Material(Mats.Lit(c, smooth, metal)); if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f); return m; }
+        internal static Material Metal(Color c, float smooth, float metal) { var m = new Material(Mats.Lit(c, smooth, metal)); if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f); return m; }
 
         GameObject Piece(string n, Mesh m, Material mat, Vector3 p, Quaternion r, Vector3 s, bool collide = false)
         {
@@ -101,7 +108,7 @@ namespace BlockForge.Cosmos
         void Build()
         {
             _tilt = new GameObject("Corps").transform; _tilt.SetParent(transform, false);
-            var white = Metal(new Color(0.86f, 0.88f, 0.91f), 0.72f, 0.35f); var red = Metal(new Color(0.80f, 0.16f, 0.10f), 0.7f, 0.25f); var dark = Metal(new Color(0.10f, 0.11f, 0.13f), 0.55f, 0.6f);
+            var white = Metal(new Color(0.86f, 0.88f, 0.91f), 0.72f, 0.35f); var red = _paintM = Metal(PaintCols[Paint], 0.7f, 0.25f); var dark = Metal(new Color(0.10f, 0.11f, 0.13f), 0.55f, 0.6f);
             var steel = Metal(new Color(0.50f, 0.53f, 0.57f), 0.8f, 0.9f); var inner = Metal(new Color(0.16f, 0.17f, 0.20f), 0.35f, 0.2f); var seatM = Metal(new Color(0.30f, 0.17f, 0.10f), 0.45f, 0f);
             // Coque basse ouverte en haut au niveau du cockpit, nez et arrière fermés
             var low = new (float, float, float, float, float)[] { (-3.6f, 0.55f, 0.5f, 0.42f, 0.55f), (-3.1f, 1.05f, 0.62f, 0.62f, 0.5f), (-1.9f, 1.30f, 0.55f, 0.86f, 0.5f), (-0.6f, 1.22f, 0.40f, 0.92f, 0.5f), (0.9f, 1.08f, 0.36f, 0.86f, 0.5f), (2.0f, 0.86f, 0.34f, 0.68f, 0.48f), (3.1f, 0.52f, 0.30f, 0.42f, 0.42f), (3.9f, 0.20f, 0.16f, 0.18f, 0.36f), (4.15f, 0.03f, 0.03f, 0.03f, 0.34f) };
@@ -176,7 +183,7 @@ namespace BlockForge.Cosmos
             _engines[0].gameObject.SetActive(true);
         }
 
-        static Mesh FlameMesh()
+        internal static Mesh FlameMesh()
         {
             // trois plans croisés : une flamme visible de partout
             var v = new List<Vector3>(); var uv = new List<Vector2>(); var c = new List<Color>(); var t = new List<int>();
@@ -237,7 +244,7 @@ namespace BlockForge.Cosmos
             var f = Quaternion.Euler(0, _yaw, 0) * Vector3.forward; var r = Quaternion.Euler(0, _yaw, 0) * Vector3.right;
             var ls = menu ? Vector2.zero : L.Stick; var rs = menu ? Vector2.zero : R.Stick; float up = Mathf.Abs(rs.y) > 0.18f ? rs.y : 0f;
             bool boost = L.GripHeld && !menu;
-            float k = SpaceTravel.SpeedFactor(rig.Head.position) * (boost ? 2.4f : 1f);
+            float k = SpaceTravel.SpeedFactor(rig.Head.position) * (boost ? 2.4f : 1f) * (1f + 0.3f * Lvl("speed"));
             var want = f * ls.y * (ls.y > 0 ? 44f : 18f) + r * ls.x * 20f + Vector3.up * up * 26f; want *= k;
             float h = Clearance(out float groundY);
             // près du sol : on freine la descente et on se pose en douceur
@@ -280,7 +287,7 @@ namespace BlockForge.Cosmos
             // on tire vers là où on regarde (dans un cône devant le nez)
             dir = Vector3.RotateTowards(_tilt.forward, dir, 38f * Mathf.Deg2Rad, 0f);
             var end = g.position + dir * 420f;
-            if (Physics.Raycast(g.position, dir, out var hit, 420f, GadgetMask, QueryTriggerInteraction.Ignore)) { end = hit.point; Explosion.Detonate(hit.point, 1.7f, 0.8f); }
+            if (Physics.Raycast(g.position, dir, out var hit, 420f, GadgetMask, QueryTriggerInteraction.Ignore)) { end = hit.point; float lv = Lvl("laser"); var tg = hit.collider.GetComponentInParent<SpaceTarget>(); if (tg != null) { tg.Hit(18f * (1f + lv * 0.7f), hit.point); FX.Glow(hit.point, new Color(0.5f, 1f, 0.6f), 3f, 0.12f); FX.Sparks(hit.point, 6); } else Explosion.Detonate(hit.point, 1.7f + lv * 0.5f, 0.8f + lv * 0.3f); }
             _beams[_gun].enabled = true; _beams[_gun].SetPosition(0, g.position); _beams[_gun].SetPosition(1, end); _beamUntil = Time.time + 0.05f;
             FX.Glow(g.position, new Color(0.4f, 1f, 0.55f), 0.9f, 0.08f);
             Sfx.Play(Sfx.Has("ship/laser") ? "ship/laser" : "power/laser", g.position, 0.45f, Random.Range(0.95f, 1.08f));

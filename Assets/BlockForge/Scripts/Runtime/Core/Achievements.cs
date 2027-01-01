@@ -68,6 +68,11 @@ namespace BlockForge
             D("Espace", "planet25", "Cartographe galactique", "Découvrir 25 planètes", 25);
             D("Espace", "moon", "Un petit pas", "Marcher sur la Lune", 1);
             D("Espace", "fly", "Premier envol", "Décoller en vol libre (double appui sur A)", 1);
+            D("Espace", "asteroid", "Mineur stellaire", "Détruire 25 astéroïdes", 25);
+            D("Espace", "pirate", "As de l'espace", "Abattre 20 vaisseaux pirates", 20);
+            D("Espace", "station", "Escale orbitale", "Visiter une station spatiale", 1);
+            D("Espace", "buy", "Bon client", "Acheter 5 articles à la station", 5);
+            D("Espace", "credit", "Magnat de l'espace", "Gagner 5 000 crédits en tout", 5000);
             D("Espace", "ship", "Pilote", "Monter à bord du vaisseau", 1);
             D("Espace", "warp", "Vitesse lumière", "Voyager vers un autre système solaire", 1);
             D("Espace", "warp10", "Voyageur interstellaire", "Visiter 10 systèmes solaires", 10);
@@ -118,7 +123,7 @@ namespace BlockForge
         /// <summary>Ajoute à un compteur (« peche » compte aussi pour « peche25 » : même préfixe).</summary>
         public static void Add(string id, int n = 1)
         {
-            Load();
+            Load(); if (id != "asteroid" && id != "pirate" && id != "buy" && id != "credit") Missions.Event(id, n);
             foreach (var d in All)
             {
                 if (d.Stat != null) continue;
@@ -133,7 +138,7 @@ namespace BlockForge
         /// <summary>Fixe un compteur à une valeur (si elle est plus grande).</summary>
         public static void Set(string id, int v)
         {
-            Load();
+            Load(); if (id != "station") Missions.Event(id, v, true);
             var d = Find(id); if (d == null) return;
             _count.TryGetValue(id, out var c);
             if (v <= c) return;

@@ -75,6 +75,9 @@ namespace BlockForge
             Wildlife.Create();
             SurvivalMode.Create();
             Cosmos.SpaceTravel.Create();
+            Cosmos.SpaceLife.Create();
+            Cosmos.Drone.Create();
+            Missions.Create();
             Petting.Create();
             WaterPhysics.Create();
             Live.LiveLink.Create();

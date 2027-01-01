@@ -107,6 +107,7 @@ namespace BlockForge.Items
             }
             var rb = hit.rigidbody;
             if (rb != null && !rb.isKinematic) rb.AddForceAtPosition(dir * Spec.Push * 0.6f, hit.point, ForceMode.Impulse);
+            var target = hit.collider.GetComponentInParent<Cosmos.SpaceTarget>(); if (target != null) target.Hit(dmg * 0.8f, hit.point);
             var tnt = hit.collider.GetComponentInParent<TntItem>();
             if (tnt != null) tnt.Prime(0.2f);
             if (hit.collider.GetComponent<Chunk>() != null)

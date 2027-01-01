@@ -49,11 +49,11 @@ namespace BlockForge.UI
                 if (SpaceTravel.Auto) VRUI.Button(_root, "■ Annuler", new Vector2(-w / 2f + bw / 2f, by), new Vector2(bw, 0.038f), () => { SpaceTravel.Cancel(); Rebuild(); }, VRUI.Danger, 0.003f);
                 else VRUI.Button(_root, "▲ Décoller", new Vector2(-w / 2f + bw / 2f, by), new Vector2(bw, 0.038f), SpaceTravel.Launch, VRUI.Accent, 0.003f);
                 VRUI.Button(_root, here.Home ? "Système au hasard" : "Retour sur Terre", new Vector2(0, by), new Vector2(bw, 0.038f), () => { if (here.Home) { _sysPick = Random.Range(1, 9999); Rebuild(); } else { Close(); SpaceTravel.GoHome(); } }, here.Home ? TabOff : VRUI.On, 0.0026f);
-                VRUI.Button(_root, (Settings.DonorPlanets ? "✓ " : "✗ ") + "Noms des donateurs", new Vector2(w / 2f - bw / 2f, by), new Vector2(bw, 0.038f), () => { Settings.DonorPlanets = !Settings.DonorPlanets; Settings.Save(); Rebuild(); }, Settings.DonorPlanets ? VRUI.On * 0.85f : TabOff, 0.0021f);
+                VRUI.Button(_root, "✦ Station", new Vector2(w / 2f - bw / 2f, by), new Vector2(bw, 0.038f), () => { Close(); SpaceTravel.GoStation(); }, Station.Here ? new Color(0.16f, 0.50f, 0.62f) : TabOff, 0.003f);
             }
             var rig = VRRig.Instance;
             float alt = rig != null ? rig.Head.position.y - PlanetView.Base : 0f;
-            VRUI.Label(_root, (SpaceTravel.Status != "" ? SpaceTravel.Status + "  ·  " : "") + "Altitude " + Mathf.RoundToInt(alt) + " m  ·  Gravité " + (here.Gravity * Settings.Gravity).ToString("0.00") + " g", new Vector2(0, -S / 2f + 0.03f), 0.0023f, Gold, TextAnchor.MiddleCenter);
+            VRUI.Label(_root, (SpaceTravel.Status != "" ? SpaceTravel.Status + "  ·  " : "") + "Altitude " + Mathf.RoundToInt(alt) + " m  ·  " + (here.Gravity * Settings.Gravity).ToString("0.00") + " g  ·  " + Credits.Value + " ◆", new Vector2(0, -S / 2f + 0.03f), 0.0023f, Gold, TextAnchor.MiddleCenter);
         }
     }
 }
