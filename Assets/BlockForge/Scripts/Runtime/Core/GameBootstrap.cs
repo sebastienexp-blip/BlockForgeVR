@@ -79,6 +79,7 @@ namespace BlockForge
             Cosmos.Drone.Create();
             Missions.Create();
             PerfGuard.Create();
+            Music.Create();
             GrassField.Create();
             Scanner.Create();
             Cosmos.PlanetSites.Create();

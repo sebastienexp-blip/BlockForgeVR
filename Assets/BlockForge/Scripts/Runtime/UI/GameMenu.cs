@@ -537,6 +537,7 @@ namespace BlockForge.UI
         {
             Slider("Volume général", 0f, 1f, 0.05f, () => Settings.MasterVolume, v => Settings.MasterVolume = v, Pct);
             Slider("Effets sonores", 0f, 1f, 0.05f, () => Settings.SfxVolume, v => Settings.SfxVolume = v, Pct);
+            Slider("Musique", 0f, 1f, 0.05f, () => Settings.MusicVolume, v => Settings.MusicVolume = v, Pct, "0 = pas de musique (pratique en live avec ta propre musique)");
             Slider("Ambiance (vent, oiseaux)", 0f, 1f, 0.05f, () => Settings.AmbienceVolume, v => Settings.AmbienceVolume = v, Pct);
             Toggle("Bruits de pas", () => Settings.Footsteps, v => Settings.Footsteps = v);
             ActionRow("Tester le son", "Jouer", () => Sfx.Play("combat/clang", VRRig.Instance.Head.position + VRRig.Instance.Head.forward, 1f, 1f));

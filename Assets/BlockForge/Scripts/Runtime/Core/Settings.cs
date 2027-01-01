@@ -97,6 +97,7 @@ namespace BlockForge
         public static float MasterVolume = 1f;
         public static float SfxVolume = 1f;
         public static float AmbienceVolume = 0.5f;
+        public static float MusicVolume = 0.35f;
 
         // ── Monde
         public static int MapType;                 // 0 monde, 1 arène romaine, 2 tour du ciel
@@ -142,7 +143,7 @@ namespace BlockForge
             AmbientOcclusion = B("ao", AmbientOcclusion); HdTextures = B("hdtex", HdTextures); Cinematic = B("cine", Cinematic); Wildlife = B("wild", Wildlife); CubeClouds = B("cubecl", CubeClouds); FreeFly = B("freefly", FreeFly); Pirates = B("pirates", Pirates); Grass = B("grass3d", Grass); Scan = B("scan", Scan); AutoPerf = B("autoperf", AutoPerf); Foveated = B("fovea", Foveated); Drone = B("drone", Drone);
             Collapse = B("collapse", Collapse); WaterPhysics = B("wphys", WaterPhysics);
             LiveEnabled = B("live", LiveEnabled); LiveHost = PlayerPrefs.GetString("bf_livehost", LiveHost);
-            MasterVolume = F("vol", MasterVolume); SfxVolume = F("sfx", SfxVolume); AmbienceVolume = F("amb", AmbienceVolume);
+            MasterVolume = F("vol", MasterVolume); SfxVolume = F("sfx", SfxVolume); AmbienceVolume = F("amb", AmbienceVolume); MusicVolume = F("musvol", MusicVolume);
             WorldType = I("wtype", WorldType); SystemId = I("sysid", SystemId); PlanetIndex = I("planet", PlanetIndex); SiteX = I("sitex", SiteX); SiteZ = I("sitez", SiteZ); HomeMap = I("homemap", HomeMap); DonorPlanets = B("donorpl", DonorPlanets); MapType = Mathf.Clamp(I("map", MapType), 0, MapNames.Length - 1); ArenaIndestructible = B("arenaprot", ArenaIndestructible); TowerCheckpoints = B("towercp", TowerCheckpoints);
             Weather = I("weather", Weather); WeatherAuto = B("wauto", WeatherAuto); WeatherIntensity = F("wint", WeatherIntensity); Clouds = B("clouds", Clouds);
         }
@@ -160,7 +161,7 @@ namespace BlockForge
             SF("rscale", RenderScale); SI("shadows", Shadows); SF("fog", FogDistance); SF("parts", Particles); SB("daycyc", DayCycle);
             SF("daymin", DayMinutes); SF("tod", TimeOfDay); SI("msaa", Msaa); SB("fps", ShowFps); SB("wrist", ShowWrist); SB("sign", ShowSign);
             SB("ao", AmbientOcclusion); SB("hdtex", HdTextures); SB("cine", Cinematic); SB("wild", Wildlife); SB("cubecl", CubeClouds); SB("freefly", FreeFly); SB("pirates", Pirates); SB("grass3d", Grass); SB("scan", Scan); SB("autoperf", AutoPerf); SB("fovea", Foveated); SB("drone", Drone); SB("collapse", Collapse); SB("wphys", WaterPhysics); SB("live", LiveEnabled); PlayerPrefs.SetString("bf_livehost", LiveHost ?? "");
-            SF("vol", MasterVolume); SF("sfx", SfxVolume); SF("amb", AmbienceVolume); SI("wtype", WorldType); SI("sysid", SystemId); SI("planet", PlanetIndex); SI("sitex", SiteX); SI("sitez", SiteZ); SI("homemap", HomeMap); SB("donorpl", DonorPlanets); SI("map", MapType); SB("arenaprot", ArenaIndestructible); SB("towercp", TowerCheckpoints);
+            SF("vol", MasterVolume); SF("sfx", SfxVolume); SF("amb", AmbienceVolume); SF("musvol", MusicVolume); SI("wtype", WorldType); SI("sysid", SystemId); SI("planet", PlanetIndex); SI("sitex", SiteX); SI("sitez", SiteZ); SI("homemap", HomeMap); SB("donorpl", DonorPlanets); SI("map", MapType); SB("arenaprot", ArenaIndestructible); SB("towercp", TowerCheckpoints);
             SI("weather", Weather); SB("wauto", WeatherAuto); SF("wint", WeatherIntensity); SB("clouds", Clouds);
             PlayerPrefs.Save();
         }
