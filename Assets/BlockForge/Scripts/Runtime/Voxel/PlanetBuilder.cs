@@ -33,9 +33,9 @@ namespace BlockForge.Voxel
             switch (t)
             {
                 case PlanetType.Glace: case PlanetType.Lune: return ("Briques de marbre", "Marbre polie", "Glace compacte", "Cristal sombre", "Marbre");
-                case PlanetType.Volcan: return ("Briques infernales", "Briques de pierre noire", "Magma", "Obsidienne", "Pierre noire polie");
+                case PlanetType.Volcan: return ("Briques de granite", "Basalte", "Magma", "Obsidienne", "Basalte polie");
                 case PlanetType.Desert: case PlanetType.Mars: return ("Grès", "Briques du vide", "Pierre du vide", "Pierre runique", "Calcaire polie");
-                case PlanetType.Cristal: case PlanetType.Morte: case PlanetType.Exotique: return ("Briques de pierre noire", "Pierre noire", "Bloc d'améthyste", "Pierre runique", "Pierre noire polie");
+                case PlanetType.Cristal: case PlanetType.Morte: case PlanetType.Exotique: return ("Bloc pourpre", "Briques de pierre noire", "Bloc d'améthyste", "Pierre runique", "Andésite polie");
                 default: return ("Briques de pierre", "Briques de pierre moussues", "Briques de pierre fissurées", "Pierre runique", "Andésite polie");
             }
         }

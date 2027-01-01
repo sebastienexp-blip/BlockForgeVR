@@ -190,6 +190,12 @@ namespace BlockForge.Voxel
             if (CurrentMap == SandboxMap) { x = SizeX / 2; z = SizeZ / 2 - 8; }
             else if (CurrentMap == IslandMap) { x = SizeX / 2 + 3; z = SizeZ / 2 - 30; }
             else if (IsModelMap || IsHouse) return WorldModel.SpawnPoint(this);  // dans le salon / dans la ville
+            // jamais dans un lac : le sol sec le plus proche
+            for (int r = 0; r < 44; r++) for (int a = -r; a <= r; a++) for (int b = -r; b <= r; b++)
+            {
+                if (Mathf.Max(Mathf.Abs(a), Mathf.Abs(b)) != r) continue; int qx = x + a, qz = z + b; if (qx < 4 || qz < 4 || qx >= SizeX - 4 || qz >= SizeZ - 4) continue; int y = SurfaceY(qx, qz);
+                if (Get(qx, y, qz) != Block.Water && Get(qx, y - 1, qz) != Block.Water) return new Vector3(qx + 0.5f, y + 0.05f, qz + 0.5f);
+            }
             return new Vector3(x + 0.5f, SurfaceY(x, z) + 0.05f, z + 0.5f);
         }
 

@@ -127,7 +127,7 @@ namespace BlockForge
 
             // Vol : double appui sur A
             bool canFly = CanFly && !Cosmos.Ship.Aboard;
-            if (!menu && canFly && R.PrimaryDown && !rig.InWater && !VRRig.ActionNear)
+            if (!menu && canFly && R.PrimaryDown && !VRRig.ActionNear)
             {
                 // (avec le double saut mais sans pouvoir de vol, il faut trois appuis pour ne pas se gêner)
                 int need = Powers.AirJumps > 0 && !FlyPower ? 3 : 2;
@@ -157,7 +157,8 @@ namespace BlockForge
             XRInput.Left.Haptic(0.35f, 0.08f); XRInput.Right.Haptic(0.35f, 0.08f);
             if (!on) return;
             _flyVel = new Vector3(rig.Velocity.x, 5.5f, rig.Velocity.z);          // petite impulsion de décollage
-            FX.Dust(rig.transform.position, new Color(0.75f, 0.72f, 0.66f), 16);
+            if (rig.InWater) { _flyVel.y = 9f; FX.Splash(rig.transform.position + Vector3.up * 1.2f); Sfx.Play(Sfx.Splash, rig.Head.position, 0.9f, 0.9f); }   // on jaillit hors de l'eau
+            else FX.Dust(rig.transform.position, new Color(0.75f, 0.72f, 0.66f), 16);
             Achievements.Set("fly", 1);
             if (PlayerPrefs.GetInt("bf_flytip", 0) < 3)
             {
@@ -234,8 +235,18 @@ namespace BlockForge
             if (dir.sqrMagnitude < 0.01f) velocity += Vector3.up * Mathf.Sin(Time.time * 2f) * 0.15f;
             _fastFly = superman && _flying;
             if (rig.Grounded && stick.sqrMagnitude < 0.01f && !R.Primary && Vector3.Dot(velocity, Vector3.up) <= 0.1f && _flyTime > 1f) { _flying = false; _flyTime = 0f; return false; }
-            _flyTime += dt;
+            _flyTime += dt; if (_flying && velocity.sqrMagnitude > 9f) ThroughLeaves(rig, velocity);
             return true;
+        }
+
+        float _nextRustle;
+        /// <summary>En vol, on traverse le feuillage des arbres au lieu de rester coincé dessous.</summary>
+        void ThroughLeaves(VRRig rig, Vector3 v)
+        {
+            var w = VoxelWorld.Instance; if (w == null) return; var feet = rig.Head.position; feet.y = rig.transform.position.y; if (!VoxelWorld.InBounds(Mathf.FloorToInt(feet.x), Mathf.Clamp(Mathf.FloorToInt(feet.y), 0, VoxelWorld.Height - 1), Mathf.FloorToInt(feet.z)) || feet.y > VoxelWorld.Height) return;
+            var d = Vector3.ClampMagnitude(v * 0.06f, 0.9f); var lo = Vector3.Min(feet, feet + d) + new Vector3(-0.34f, 0.05f, -0.34f); var hi = Vector3.Max(feet, feet + d) + new Vector3(0.34f, rig.Head.position.y - feet.y + 0.3f, 0.34f); var a = VoxelWorld.ToBlock(lo); var b = VoxelWorld.ToBlock(hi); int n = 0;
+            for (int x = a.x; x <= b.x; x++) for (int y = a.y; y <= b.y; y++) for (int z = a.z; z <= b.z; z++) { var q = new Vector3Int(x, y, z); var k = w.Get(q); if (!Blocks.IsLeaves(k) || w.IsProtected(q)) continue; w.Set(q, Block.Air); if (n++ < 4) FX.BlockBurst(VoxelWorld.Center(q), Blocks.Get(k).Debris, 7); }
+            if (n > 0 && Time.time > _nextRustle) { _nextRustle = Time.time + 0.12f; Sfx.Play("blocks/break_leaves", rig.Head.position, 0.5f, Random.Range(0.9f, 1.2f)); XRInput.Left.Haptic(0.25f, 0.05f); XRInput.Right.Haptic(0.25f, 0.05f); }
         }
         float _flyTime; bool _fastFly;
         Vector3 _flyVel;

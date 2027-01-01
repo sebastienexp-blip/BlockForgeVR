@@ -152,6 +152,18 @@ namespace BlockForge.Player
         static int _actionFrame = -10;
         public static void OfferAction() => _actionFrame = Time.frameCount;
 
+        /// <summary>Dans l'eau ou non, à chaque image (en nageant, en volant, en grimpant).</summary>
+        void UpdateWater()
+        {
+            var world = VoxelWorld.Instance;
+            bool wasIn = InWater;
+            var feet = new Vector3(Head.position.x, transform.position.y + 0.5f, Head.position.z);
+            InWater = world != null && world.IsWater(feet);
+            HeadUnderwater = world != null && world.IsWater(Head.position + Vector3.up * 0.05f);
+            _waterMat.SetColor("_BaseColor", new Color(0.05f, 0.26f, 0.3f, HeadUnderwater ? 0.3f : 0f));
+            if (InWater != wasIn && (_wasOverride || Mathf.Abs(_vy) > 1f)) { Sfx.Play(Sfx.Splash, feet, 0.8f, Random.Range(0.8f, 1.1f)); FX.Splash(feet); }
+        }
+
         void ApplyHead()
         {
             if (!XRInput.HeadTracked) return;
@@ -199,6 +211,8 @@ namespace BlockForge.Player
                 LeftHand.Teleport(); RightHand.Teleport();
             }
             else if (Mathf.Abs(sx) < 0.35f) _snapReady = true;
+
+            UpdateWater();
 
             // Escalade
             _climbers.Clear();
@@ -279,12 +293,6 @@ namespace BlockForge.Player
 
             // Eau : nage (A = remonter), chute très lente, déplacements ralentis
             var world = VoxelWorld.Instance;
-            bool wasIn = InWater;
-            var feet = new Vector3(Head.position.x, transform.position.y + 0.5f, Head.position.z);
-            InWater = world != null && world.IsWater(feet);
-            HeadUnderwater = world != null && world.IsWater(Head.position + Vector3.up * 0.05f);
-            _waterMat.SetColor("_BaseColor", new Color(0.05f, 0.26f, 0.3f, HeadUnderwater ? 0.3f : 0f));
-            if (InWater != wasIn && Mathf.Abs(_vy) > 1f) { Sfx.Play(Sfx.Splash, feet, 0.8f, Random.Range(0.8f, 1.1f)); FX.Splash(feet); }
             if (InWater && Powers.Has(Powers.WaterWalk))
             {
                 // Marche sur l'eau : la surface porte comme un sol

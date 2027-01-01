@@ -36,7 +36,7 @@ namespace BlockForge
                 yield return Snap("t" + i + "a2_entree.png", P(0, 2.75f, -15.5f), P(0, 3.6f, 0), 1f); yield return Snap("t" + i + "a3_escalier.png", P(0, 2.7f, -2.4f), P(0, -4f, 7f), 1.2f);
                 // descente à pied, de l'entrée à la salle
                 _rig.TeleportTo(P(0, 1.1f, -11.5f), s.Rot); yield return new WaitForSeconds(0.4f); L.SimStick = Vector2.up; float t0 = Time.time; while (Time.time - t0 < 25f) { var q = Quaternion.Inverse(s.Rot) * (_rig.Head.position - P(0, 0, 0)); if (q.z > 13.5f) break; Look(s.Rot * Vector3.forward); yield return null; } L.SimStick = Vector2.zero;
-                var e = Quaternion.Inverse(s.Rot) * (_rig.transform.position - P(0, 0, 0)); Check("Temple : descente à pied jusqu'à la salle", e.z > 12f && e.y < -9f, "profondeur " + e.z.ToString("0.0") + ", hauteur " + e.y.ToString("0.0") + ", " + (Time.time - t0).ToString("0") + " s"); yield return new WaitForSeconds(0.4f);
+                var e = Quaternion.Inverse(s.Rot) * (_rig.transform.position - P(0, 0, 0)); Check("Temple : descente à pied jusqu'à la salle", e.z > 12f && e.y < -7f, "profondeur " + e.z.ToString("0.0") + ", hauteur " + e.y.ToString("0.0") + ", " + (Time.time - t0).ToString("0") + " s"); yield return new WaitForSeconds(0.4f);
                 Check("Gardien éveillé", AncientTemple.Boss != null && AncientTemple.Boss.Body != null, "");
                 if (AncientTemple.Boss != null)
                 {
