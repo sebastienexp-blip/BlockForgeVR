@@ -13,6 +13,11 @@ namespace BlockForge
         IEnumerator PartE(VoxelWorld w)
         {
             var L = XRInput.Left; var R = XRInput.Right; L.Sim = R.Sim = true; L.Position = _hl + new Vector3(-0.22f, -0.55f, 0.3f); R.Position = _hl + new Vector3(0.22f, -0.55f, 0.3f); Powers.Clear(); Settings.Invincible = false; int hearts0 = PlayerPrefs.GetInt("bf_hearts", 0);
+            // ── Lumière des blocs : lampadaires la nuit, pièce fermée éclairée par trois blocs, grotte
+            yield return LoadMapNow(VoxelWorld.SandboxMap); Settings.TimeOfDay = 22.5f; var b0 = w.SpawnPoint(); yield return Snap("l1_lampadaires.png", b0 + new Vector3(0, 1.65f, 0), b0 + new Vector3(0.3f, 1.9f, 10f), 1.5f); yield return Snap("l2_lampadaires_haut.png", b0 + new Vector3(-16f, 9f, -6f), b0 + new Vector3(6f, 0.5f, 16f), 0.8f);
+            int rx = Mathf.FloorToInt(b0.x) - 5, ry = Mathf.FloorToInt(b0.y), rz = Mathf.FloorToInt(b0.z) + 9; var wallB = Blocks.Find("Briques de pierre"); for (int a = 0; a <= 10; a++) for (int y = -1; y <= 5; y++) for (int c = 0; c <= 10; c++) { bool sh = a == 0 || a == 10 || y == -1 || y == 5 || c == 0 || c == 10; w.Set(rx + a, ry + y, rz + c, sh && !(c == 0 && (a == 5 || a == 4) && y >= 0 && y < 3) ? wallB : Block.Air); }
+            w.Set(rx + 1, ry + 1, rz + 9, Block.Glow); w.Set(rx + 9, ry + 2, rz + 9, Blocks.Find("Bloc d'énergie")); w.Set(rx + 9, ry, rz + 4, Blocks.Find("Magma")); w.Set(rx + 1, ry + 3, rz + 3, Blocks.Find("Bloc d'améthyste")); w.Set(rx + 5, ry, rz + 7, wallB); w.Set(rx + 5, ry + 1, rz + 7, wallB);
+            yield return new WaitForSeconds(1f); var room = new Vector3(rx + 5.2f, ry + 1.65f, rz + 1.6f); yield return Snap("l3_piece_nuit.png", room, room + new Vector3(0.1f, -0.1f, 5f), 1f); Settings.TimeOfDay = 13f; yield return Snap("l4_piece_jour.png", room, room + new Vector3(0.1f, -0.1f, 5f), 1f); yield return Snap("l5_entree_jour.png", room + new Vector3(-0.2f, 0.2f, -5.5f), room + new Vector3(0.1f, -0.2f, 5f), 0.8f);
             yield return LoadMapNow(0); int ok = 0, total = 0; bool fought = false; int wrecks = 0;
             for (int i = 1; i < StarSystem.Current.Planets.Count; i++)
             {
