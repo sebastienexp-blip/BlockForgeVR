@@ -68,6 +68,7 @@ namespace BlockForge
             PostFx.Create();
             Achievements.Create();
             Wildlife.Create();
+            SurvivalMode.Create();
             WaterPhysics.Create();
             Live.LiveLink.Create();
             CaptureDirector.TryStart();

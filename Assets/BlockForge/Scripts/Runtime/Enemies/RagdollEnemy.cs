@@ -1356,7 +1356,7 @@ namespace BlockForge.Enemies
             SetDrives(0f, 2f);
             FX.Poof(_chest.transform.position, _poofColor, 30);
             Sfx.Play(VoiceKey(true), _head != null ? _head.transform.position : _chest.transform.position, 0.9f, Kind == EnemyKind.Zombie ? 0.8f : 1f);
-            if (IsHostile) { Sandbox.Instance?.OnEnemyKilled(); Stats.Kills++; Sfx.Cheer(); }
+            if (IsHostile) { Sandbox.Instance?.OnEnemyKilled(); Stats.Kills++; SurvivalMode.OnKill(); Sfx.Cheer(); }
         }
 
         /// <summary>Appelé quand un membre touche la tête du joueur.</summary>

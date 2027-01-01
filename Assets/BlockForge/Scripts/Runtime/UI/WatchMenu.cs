@@ -322,6 +322,13 @@ namespace BlockForge.UI
             VRUI.Button(_root, "Soigner", new Vector2(-S / 2f + 0.01f + bw / 2f, y), new Vector2(bw, 0.05f), () => { rig.Heal(); Rebuild(); }, VRUI.On, 0.0032f);
             VRUI.Button(_root, "Tout supprimer", new Vector2(0, y), new Vector2(bw, 0.05f), () => sb?.ClearSpawned(), VRUI.Danger, 0.0032f);
             VRUI.Button(_root, "Menu du jeu", new Vector2(S / 2f - 0.01f - bw / 2f, y), new Vector2(bw, 0.05f), () => { Close(); GameMenu.Instance?.Toggle(); }, TabOff, 0.0032f);
+            y -= 0.06f;
+            VRUI.Label(_root, "Mode survie", new Vector2(-S / 2f + 0.02f, y), 0.0034f, Gold);
+            VRUI.Label(_root, "record : vague " + SurvivalMode.BestWave + "  ·  " + SurvivalMode.BestScore + " pts", new Vector2(S / 2f - 0.02f, y), 0.0024f, VRUI.TextDim, TextAnchor.MiddleRight);
+            y -= 0.048f;
+            bool surv = SurvivalMode.Running;
+            VRUI.Button(_root, surv ? "■ Arrêter la survie (vague " + SurvivalMode.Wave + ")" : "▶ Lancer le mode survie (vagues d'ennemis)", new Vector2(0, y), new Vector2(S - 0.02f, 0.05f),
+                () => { SurvivalMode.Toggle(); Close(); }, surv ? VRUI.Danger : VRUI.On, 0.003f);
             Footer(null, 0, 0);
         }
 

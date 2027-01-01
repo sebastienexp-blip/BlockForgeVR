@@ -59,7 +59,9 @@ namespace BlockForge
             D("Aventure", "swim", "Nageur", "Nager 5 minutes", 300);
             D("Aventure", "eat", "Gourmand", "Manger 30 bouchées", 30);
             D("Aventure", "firework", "14 juillet", "Tirer 25 feux d'artifice", 25);
-            D("Aventure", "maps", "Globe-trotter", "Visiter toutes les maps", 6);
+            D("Aventure", "maps", "Globe-trotter", "Visiter toutes les maps", 7);
+            D("Combat", "survie", "Survivant", "Atteindre la vague 5 du mode survie", 5);
+            D("Combat", "survie10", "Increvable", "Atteindre la vague 10 du mode survie", 10);
 
             D("Pêche & nature", "peche", "Premier poisson", "Pêcher un poisson", 1);
             D("Pêche & nature", "peche25", "Pêcheur", "Pêcher 25 poissons", 25);
@@ -128,6 +130,7 @@ namespace BlockForge
             if (v <= c) return;
             _count[id] = v; PlayerPrefs.SetInt("bfa." + id, v);
             Check(d);
+            if (id == "survie") Set("survie10", v);
         }
 
         static void Check(Def d)

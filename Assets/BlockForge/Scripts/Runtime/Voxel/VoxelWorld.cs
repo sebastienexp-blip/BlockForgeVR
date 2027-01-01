@@ -10,7 +10,7 @@ namespace BlockForge.Voxel
     /// Monde en cubes de 1 m : génération (collines, déserts, montagnes enneigées, grottes, minerais, arbres),
     /// modification (casser / poser), dégâts progressifs (fissures), explosions et sauvegarde.
     /// </summary>
-    public sealed class VoxelWorld : MonoBehaviour
+    public sealed partial class VoxelWorld : MonoBehaviour
     {
         public const int ChunkSize = 16;
         public const int Height = 64;
@@ -173,6 +173,7 @@ namespace BlockForge.Voxel
             if (CurrentMap == 2) z = SizeZ / 2 - 9;       // au pied de la tour
             if (CurrentMap == CityBuilder.Map) return CityBuilder.SpawnPoint(this);
             if (CurrentMap == SandboxMap) { x = SizeX / 2; z = SizeZ / 2 - 8; }
+            else if (CurrentMap == IslandMap) { x = SizeX / 2 + 3; z = SizeZ / 2 - 30; }
             else if (IsModelMap) return WorldModel.SpawnPoint(this);  // dans le salon / dans la ville
             return new Vector3(x + 0.5f, SurfaceY(x, z) + 0.05f, z + 0.5f);
         }
@@ -439,11 +440,12 @@ namespace BlockForge.Voxel
             Seed = seed;
             Array.Clear(_blocks, 0, _blocks.Length);
             Array.Clear(_prot, 0, _prot.Length);
-            CurrentMap = Mathf.Clamp(Settings.MapType, 0, 5);
+            CurrentMap = Mathf.Clamp(Settings.MapType, 0, IslandMap);
             HasVillage = false;
             if (CurrentMap == 1) { ArenaBuilder.Build(this, seed); ProtectAll(); return; }
             if (CurrentMap == 2) { TowerIsland(seed); return; }
             if (CurrentMap == SandboxMap) { GenerateSandbox(seed); return; }
+            if (CurrentMap == IslandMap) { GenerateIsland(seed); return; }
             if (IsModelMap) { for (int x = 0; x < SizeX; x++) for (int z = 0; z < SizeZ; z++) _blocks[Idx(x, 0, z)] = (byte)Block.Bedrock; return; } // ville : sol invisible sous les rues
             GenerateOpenWorld(seed);
         }
@@ -907,7 +909,7 @@ namespace BlockForge.Voxel
                         HasVillage = br.ReadInt32() != 0;
                         VillageCenter = new Vector3Int(br.ReadInt32(), br.ReadInt32(), br.ReadInt32());
                     }
-                    CurrentMap = magic == 0x33574642 ? Mathf.Clamp(br.ReadInt32(), 0, 5) : 0;
+                    CurrentMap = magic == 0x33574642 ? Mathf.Clamp(br.ReadInt32(), 0, IslandMap) : 0;
                     int len = br.ReadInt32();
                     var data = br.ReadBytes(len);
                     using (var ms = new MemoryStream(data))

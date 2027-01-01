@@ -174,7 +174,7 @@ namespace BlockForge.Live
             var f = rig.Head.forward; f.y = 0f; f = f.sqrMagnitude > 0.01f ? f.normalized : Vector3.forward;
             var p = rig.transform.position + f * (Dp / 2f + 6f);
             Places.RemoveAll(x => x.map == w.CurrentMap);
-            Places.Add(new PantheonPlace { map = w.CurrentMap, x = p.x, y = rig.transform.position.y, z = p.z, yaw = Quaternion.LookRotation(-f).eulerAngles.y });
+            Places.Add(new PantheonPlace { map = w.CurrentMap, x = p.x, y = rig.transform.position.y, z = p.z, yaw = Quaternion.LookRotation(f).eulerAngles.y });   // l'entrée face au joueur
             Save();
             Instance._builtMap = -1;   // reconstruire
         }
@@ -202,11 +202,13 @@ namespace BlockForge.Live
             var fwd = w.SpawnForward;
             float back = w.CurrentMap == 1 ? 26f : w.CurrentMap == 2 ? 30f : 20f;
             var p = sp - fwd * back;
+            if (w.CurrentMap == VoxelWorld.IslandMap) p = new Vector3(VoxelWorld.SizeX / 2f - 12f, 0f, VoxelWorld.SizeZ / 2f - 8f);   // dans les terres, pas dans l'océan
             p.x = Mathf.Clamp(p.x, Wd / 2f + 2f, VoxelWorld.SizeX - Wd / 2f - 2f);
             p.z = Mathf.Clamp(p.z, Dp / 2f + 2f, VoxelWorld.SizeZ - Dp / 2f - 2f);
             if (w.IsModelMap) { p = sp - fwd * 12f; p.y = sp.y; }
             else p.y = w.SurfaceY(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.z)) + 1f;
-            yaw = Quaternion.LookRotation(fwd).eulerAngles.y;   // l'entrée regarde le point d'apparition
+            var away = p - sp; away.y = 0f; if (away.sqrMagnitude < 0.01f) away = -fwd;
+            yaw = Quaternion.LookRotation(away.normalized).eulerAngles.y;   // l'entrée (côté -Z du temple) regarde le point d'apparition
             return p;
         }
 

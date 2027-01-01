@@ -34,6 +34,17 @@ namespace BlockForge.Live
             }
         }
 
+        /// <summary>Fait apparaître un ennemi d'un type donné (Zombie, Golem, Bandit, Squelette) — aussi utilisé par le mode survie.</summary>
+        public static Enemies.RagdollEnemy SpawnEnemy(string k, Vector3 p)
+        {
+            if (k == "Golem") return Enemies.RagdollEnemy.Spawn(Enemies.EnemyKind.Golem, p, YawToPlayer(p));
+            if (k == "Zombie") return Enemies.RagdollEnemy.Spawn(Enemies.EnemyKind.Zombie, p, YawToPlayer(p));
+            var spec = Named(k) ?? FindNpc(k);
+            if (spec == null) return Enemies.RagdollEnemy.Spawn(Enemies.EnemyKind.Zombie, p, YawToPlayer(p));
+            if (k == "Squelette") { spec = (Named("Bandit") ?? spec).Clone(); spec.Name = "Squelette"; spec.Shirt = spec.Pants = new Color(0.88f, 0.86f, 0.8f); spec.Held = ItemKind.Bow; }
+            return Enemies.RagdollEnemy.SpawnCharacter(spec, p, YawToPlayer(p));
+        }
+
         IEnumerator Finale(int n)
         {
             var rig = Rig;
