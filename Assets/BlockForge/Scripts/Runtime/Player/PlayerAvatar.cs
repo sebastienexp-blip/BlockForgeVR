@@ -166,8 +166,11 @@ namespace BlockForge.Player
             _neck.GetComponent<Renderer>().sharedMaterial = m;
         }
 
+        /// <summary>Corps caché (à bord du vaisseau).</summary>
+        public static bool Hidden;
         void Show(bool on)
         {
+            if (Hidden) on = false;
             if (_shown == on) return;
             _shown = on;
             foreach (var r in _all) if (r != null) r.enabled = on;
@@ -176,7 +179,7 @@ namespace BlockForge.Player
         void Pose()
         {
             if (_rig == null || _rig.Head == null) return;
-            bool on = Settings.ShowBody;
+            bool on = Settings.ShowBody && !Hidden;
             EnsureLook();
             Show(on && _model == null);
             if (_model != null) _model.Renderer.enabled = on;

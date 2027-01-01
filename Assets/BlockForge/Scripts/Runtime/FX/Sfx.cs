@@ -20,11 +20,11 @@ namespace BlockForge
         static Sfx _inst;
         static readonly Dictionary<string, AudioClip[]> Groups = new Dictionary<string, AudioClip[]>();
         static readonly Dictionary<AudioClip, string> GroupOf = new Dictionary<AudioClip, string>();
-        static readonly string[] Folders = { "ambience", "animals", "blocks", "combat", "creatures", "power", "steps", "ui", "voices", "world", "guns" };
+        static readonly string[] Folders = { "ambience", "animals", "blocks", "combat", "creatures", "power", "steps", "ui", "voices", "world", "guns", "ship" };
 
         AudioSource[] _pool;
         int _next;
-        AudioSource _wind, _highWind, _rain, _crickets, _crowd, _space, _underwater;
+        AudioSource _wind, _highWind, _rain, _crickets, _crowd, _space, _underwater, _waves; float _shore, _nextShore;
         AudioLowPassFilter _muffle;
         float _rainTarget, _nextBird = 5f, _nextCheerAllowed;
         const int Rate = 44100;
@@ -61,6 +61,7 @@ namespace BlockForge
             _inst._crickets = _inst.Loop("Grillons", "ambience/crickets_loop");
             _inst._crowd = _inst.Loop("Foule", "ambience/crowd_loop");
             _inst._space = _inst.Loop("Espace", "ambience/space_loop");
+            _inst._waves = _inst.Loop("Vagues", "ambience/waves_loop");
             _inst._underwater = _inst.Loop("SousLEau", "ambience/underwater_loop");
         }
 
@@ -252,6 +253,19 @@ namespace BlockForge
             Fade(_space, amb * 0.45f * space, dt);
             Fade(_rain, _rainTarget * 0.6f * (1f - space) * muff, dt * 0.5f);
             Fade(_crickets, amb * 0.3f * night * (storm ? 0.2f : 1f) * (1f - height) * (1f - space) * muff, dt * 0.5f);
+            // Vagues : plus fortes au bord d'une grande étendue d'eau
+            if (w != null && Time.unscaledTime > _nextShore)
+            {
+                _nextShore = Time.unscaledTime + 1.2f; int n = 0; var hp = rig.Head.position;
+                for (int k = 0; k < 32; k++)
+                {
+                    float a = k * 0.785f, r = 4f + (k / 8) * 7f; int bx = Mathf.FloorToInt(hp.x + Mathf.Cos(a) * r), bz = Mathf.FloorToInt(hp.z + Mathf.Sin(a) * r);
+                    bool sea = w.CurrentMap == VoxelWorld.IslandMap && !VoxelWorld.InBounds(bx, 5, bz);
+                    if (sea || VoxelWorld.InBounds(bx, 5, bz) && (w.Get(new Vector3Int(bx, 17, bz)) == Block.Water || w.Get(new Vector3Int(bx, 19, bz)) == Block.Water)) n++;
+                }
+                _shore = Mathf.Clamp01(n / 14f);
+            }
+            Fade(_waves, amb * 0.6f * _shore * Mathf.Clamp01(1f - height * 1.3f) * (1f - space) * (Cosmos.StarSystem.Here.Airless ? 0f : 1f) * muff, dt * 0.6f);
             Fade(_underwater, under ? amb * 0.6f + 0.2f : 0f, dt * 3f);
             // Foule : seulement dans l'arène romaine, plus fort au milieu des gradins
             float crowd = 0f;

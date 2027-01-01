@@ -132,6 +132,8 @@ namespace BlockForge.Voxel
             }
         }
 
+        /// <summary>Cache ou montre le paysage lointain (quand on est dans la maison).</summary>
+        public static void Show(bool on) { if (_inst != null) foreach (var r in _inst.GetComponentsInChildren<Renderer>(true)) r.enabled = on; }
         static PlanetDef _planet;
         static float minSea(Vector3 a, Vector3 b, Vector3 c, Vector3 d) => Mathf.Min(Mathf.Min(a.y, b.y), Mathf.Min(c.y, d.y));
 

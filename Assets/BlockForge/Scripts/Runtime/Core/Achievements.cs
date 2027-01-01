@@ -67,6 +67,8 @@ namespace BlockForge
             D("Espace", "planet5", "Pionnier", "Découvrir 5 planètes", 5);
             D("Espace", "planet25", "Cartographe galactique", "Découvrir 25 planètes", 25);
             D("Espace", "moon", "Un petit pas", "Marcher sur la Lune", 1);
+            D("Espace", "fly", "Premier envol", "Décoller en vol libre (double appui sur A)", 1);
+            D("Espace", "ship", "Pilote", "Monter à bord du vaisseau", 1);
             D("Espace", "warp", "Vitesse lumière", "Voyager vers un autre système solaire", 1);
             D("Espace", "warp10", "Voyageur interstellaire", "Visiter 10 systèmes solaires", 10);
 

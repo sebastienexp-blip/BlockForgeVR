@@ -82,7 +82,7 @@ namespace BlockForge
         {
             var n = Powers.HandPowers().Count;
             for (int h = 0; h < 2; h++) if (n == 0) _slot[h] = 0; else _slot[h] = Mathf.Clamp(_slot[h], 0, n - 1);
-            if (!Powers.Has(Powers.FlySuperman) && !Powers.Has(Powers.FlySaiyan)) _flying = false;
+            if (!CanFly) { _flying = false; _saiyan = false; }
             if (!Powers.Has(Powers.SlowMotion) && _timeStopUntil <= 0f) RestoreTime();
         }
 
@@ -126,11 +126,13 @@ namespace BlockForge
             if (!menu && Powers.PowerMode && L.SecondaryDown) CycleHand(rig, 0);
 
             // Vol : double appui sur A
-            bool canFly = Powers.Has(Powers.FlySuperman) || Powers.Has(Powers.FlySaiyan);
-            if (!menu && canFly && R.PrimaryDown)
+            bool canFly = CanFly && !Cosmos.Ship.Aboard;
+            if (!menu && canFly && R.PrimaryDown && !rig.InWater)
             {
-                if (Time.unscaledTime - _lastA < 0.35f) { _flying = !_flying; _saiyan = Powers.Has(Powers.FlySaiyan); Sfx.Play("power/whoosh", rig.Head.position, 0.8f, _flying ? 0.8f : 1.2f); _lastA = 0f; }
-                else _lastA = Time.unscaledTime;
+                // (avec le double saut mais sans pouvoir de vol, il faut trois appuis pour ne pas se gêner)
+                int need = Powers.AirJumps > 0 && !FlyPower ? 3 : 2;
+                _taps = Time.unscaledTime - _lastA < 0.35f ? _taps + 1 : 1; _lastA = Time.unscaledTime;
+                if (_taps >= need) { _taps = 0; _lastA = 0f; ToggleFlight(rig, !_flying); }
             }
             if (!canFly) _flying = false;
             if (_flying && _saiyan) { if (!_aura.isPlaying) _aura.Play(); _aura.transform.position = rig.transform.position + Vector3.up * 0.9f; }
@@ -142,6 +144,29 @@ namespace BlockForge
             Passives(rig);
             TimeUpdate(rig);
         }
+
+        static bool FlyPower => Powers.Has(Powers.FlySuperman) || Powers.Has(Powers.FlySaiyan);
+        /// <summary>Tout le monde peut voler (réglage « Vol libre »), avec ou sans pouvoir.</summary>
+        public static bool CanFly => Settings.FreeFly || FlyPower;
+        int _taps;
+
+        void ToggleFlight(VRRig rig, bool on)
+        {
+            _flying = on; _saiyan = Powers.Has(Powers.FlySaiyan); _flyTime = 0f;
+            Sfx.Play("power/whoosh", rig.Head.position, 0.8f, on ? 0.8f : 1.2f);
+            XRInput.Left.Haptic(0.35f, 0.08f); XRInput.Right.Haptic(0.35f, 0.08f);
+            if (!on) return;
+            _flyVel = new Vector3(rig.Velocity.x, 5.5f, rig.Velocity.z);          // petite impulsion de décollage
+            FX.Dust(rig.transform.position, new Color(0.75f, 0.72f, 0.66f), 16);
+            Achievements.Set("fly", 1);
+            if (PlayerPrefs.GetInt("bf_flytip", 0) < 3)
+            {
+                PlayerPrefs.SetInt("bf_flytip", PlayerPrefs.GetInt("bf_flytip", 0) + 1);
+                UI.Toast.Show("VOL LIBRE", "Monte jusqu'à l'espace", "Joystick gauche : avancer vers ton regard  ·  A : monter\nBras tendus devant : foncer  ·  X : turbo  ·  Double A : se poser", new Color(0.45f, 0.8f, 1f), 6.5f, "▲");
+            }
+        }
+        /// <summary>Met le joueur en vol (ou l'arrête) sans passer par les boutons.</summary>
+        public static void SetFlying(bool on) { var r = VRRig.Instance; if (Instance != null && r != null && Instance._flying != on && (!on || CanFly)) Instance.ToggleFlight(r, on); }
 
         void CycleHand(VRRig rig, int h)
         {
@@ -196,22 +221,23 @@ namespace BlockForge
             // Bras tendus devant (super-héros) : on fonce vers où pointent les mains
             var lh = rig.LeftHand.transform.position; var rh = rig.RightHand.transform.position;
             var reach = ((lh + rh) * 0.5f - head.position);
-            bool superman = Powers.Has(Powers.FlySuperman) && (lh - head.position).magnitude > 0.5f && (rh - head.position).magnitude > 0.5f && Vector3.Dot(reach.normalized, head.forward) > 0.5f;
-            if (superman) { dir = reach.normalized; speed = 55f; }
+            bool superman = (lh - head.position).magnitude > 0.5f && (rh - head.position).magnitude > 0.5f && Vector3.Dot(reach.normalized, head.forward) > 0.5f;
+            if (superman) { dir = reach.normalized; speed = Powers.Has(Powers.FlySuperman) ? 60f : 42f; }
             if (R.Primary && !superman) dir += Vector3.up;
             if (L.StickClick) dir += Vector3.down;
             velocity = Vector3.ClampMagnitude(dir, 1f) * speed * Cosmos.SpaceTravel.SpeedFactor(head.position);
             // en altitude, la vitesse monte et descend progressivement (inertie)
-            float inert = Mathf.InverseLerp(80f, 400f, head.position.y);
-            _flyVel = Vector3.Lerp(_flyVel, velocity, 1f - Mathf.Exp(-dt * Mathf.Lerp(30f, 2.2f, inert)));
+            float inert = Mathf.InverseLerp(60f, 400f, head.position.y);
+            _flyVel = Vector3.Lerp(_flyVel, velocity, 1f - Mathf.Exp(-dt * Mathf.Lerp(6f, 2.2f, inert)));
             velocity = _flyVel;
             // Petit flottement en vol stationnaire
-            if (dir.sqrMagnitude < 0.01f) velocity = Vector3.up * Mathf.Sin(Time.time * 2f) * 0.15f;
+            if (dir.sqrMagnitude < 0.01f) velocity += Vector3.up * Mathf.Sin(Time.time * 2f) * 0.15f;
+            _fastFly = superman && _flying;
             if (rig.Grounded && stick.sqrMagnitude < 0.01f && !R.Primary && Vector3.Dot(velocity, Vector3.up) <= 0.1f && _flyTime > 1f) { _flying = false; _flyTime = 0f; return false; }
             _flyTime += dt;
             return true;
         }
-        float _flyTime;
+        float _flyTime; bool _fastFly;
         Vector3 _flyVel;
         /// <summary>Le joueur vole avec un pouvoir.</summary>
         public static bool Flying => Instance != null && Instance._flying;

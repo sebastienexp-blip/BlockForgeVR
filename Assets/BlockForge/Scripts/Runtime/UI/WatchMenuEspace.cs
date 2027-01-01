@@ -25,7 +25,7 @@ namespace BlockForge.UI
             VRUI.Label(_root, _sysView.Name, new Vector2(0, y + 0.006f), 0.0034f, Color.Lerp(_sysView.Sun, Color.white, 0.3f), TextAnchor.MiddleCenter);
             VRUI.Label(_root, (current ? "Tu es ici" : "Système n° " + _sysPick) + "  ·  " + _sysView.Planets.Count + " planètes  ·  " + SpaceTravel.DiscoveredCount + " découvertes en tout", new Vector2(0, y - 0.011f), 0.0018f, VRUI.TextDim, TextAnchor.MiddleCenter);
             y -= 0.041f;
-            const float rowH = 0.0315f;
+            const float rowH = 0.0295f;
             for (int i = 0; i < _sysView.Planets.Count; i++)
             {
                 int idx = i; var p = _sysView.Planets[i];
@@ -40,10 +40,12 @@ namespace BlockForge.UI
                 if (isHere) VRUI.Label(_root, "Tu es ici", new Vector2(w / 2f - 0.045f, c.y), 0.0023f, VRUI.Accent, TextAnchor.MiddleCenter);
                 else if (current) VRUI.Button(_root, "Y aller", new Vector2(w / 2f - 0.045f, c.y), new Vector2(0.08f, rowH - 0.006f), () => SpaceTravel.GoTo(idx), VRUI.On, 0.0024f);
             }
-            float by = -S / 2f + 0.075f, bw = (w - Gap * 2) / 3f;
+            float by = -S / 2f + 0.063f, bw = (w - Gap * 2) / 3f;
             if (!current) VRUI.Button(_root, "✦ Hyperespace vers " + Short(_sysView.Name, 22), new Vector2(0, by), new Vector2(w, 0.038f), () => { int s = _sysPick; Close(); SpaceTravel.Warp(s); }, new Color(0.38f, 0.30f, 0.75f), 0.0031f);
             else
             {
+                if (House.Exists) { VRUI.Button(_root, House.Outside ? "⌂ Rentrer au salon" : "⌂ Sortir au jardin", new Vector2(-w / 4f - Gap / 4f, by + 0.041f), new Vector2(w / 2f - Gap / 2f, 0.036f), () => { Close(); if (House.Outside) House.Enter(); else House.Exit(false); }, VRUI.On, 0.0029f); VRUI.Button(_root, "▲ Mon vaisseau", new Vector2(w / 4f + Gap / 4f, by + 0.041f), new Vector2(w / 2f - Gap / 2f, 0.036f), Ship.Call, new Color(0.75f, 0.24f, 0.12f), 0.0029f); }
+                else VRUI.Button(_root, Ship.Aboard ? "▲ À bord du vaisseau" : "▲ Appeler mon vaisseau", new Vector2(0, by + 0.041f), new Vector2(w, 0.036f), Ship.Call, Ship.Aboard ? TabOff : new Color(0.75f, 0.24f, 0.12f), 0.0031f);
                 if (SpaceTravel.Auto) VRUI.Button(_root, "■ Annuler", new Vector2(-w / 2f + bw / 2f, by), new Vector2(bw, 0.038f), () => { SpaceTravel.Cancel(); Rebuild(); }, VRUI.Danger, 0.003f);
                 else VRUI.Button(_root, "▲ Décoller", new Vector2(-w / 2f + bw / 2f, by), new Vector2(bw, 0.038f), SpaceTravel.Launch, VRUI.Accent, 0.003f);
                 VRUI.Button(_root, here.Home ? "Système au hasard" : "Retour sur Terre", new Vector2(0, by), new Vector2(bw, 0.038f), () => { if (here.Home) { _sysPick = Random.Range(1, 9999); Rebuild(); } else { Close(); SpaceTravel.GoHome(); } }, here.Home ? TabOff : VRUI.On, 0.0026f);

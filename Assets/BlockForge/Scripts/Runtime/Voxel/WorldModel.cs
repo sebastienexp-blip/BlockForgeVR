@@ -56,8 +56,7 @@ namespace BlockForge.Voxel
             foreach (var s in Specs) if (s.Map == w.CurrentMap) _spec = s;
             // Salon : seul le salon existe. Le sol de blocs reste (collisions) mais on ne le voit pas.
             bool interior = _spec != null && _spec.Interior;
-            foreach (var ch in Object.FindObjectsByType<Chunk>(FindObjectsSortMode.None))
-                foreach (var r in ch.GetComponentsInChildren<Renderer>(true)) r.enabled = !interior;
+            House.Reset(interior);
             if (_spec == null) return;
             Ready = false;
             var loader = new GameObject("Monde 3D : " + _spec.Name);
@@ -147,6 +146,7 @@ namespace BlockForge.Voxel
                 Wall(new Vector3(b.center.x, b.max.y + t * 0.5f, b.center.z), new Vector3(b.size.x + 4f, t, b.size.z + 4f));
                 Wall(new Vector3(b.center.x, b.min.y - t * 0.5f, b.center.z), new Vector3(b.size.x + 4f, t, b.size.z + 4f));
                 walls.AddComponent<NoClimb>();
+                House.Build(_inst != null ? _inst.transform : null, go, walls, _room);
             }
             else
             {
@@ -193,7 +193,7 @@ namespace BlockForge.Voxel
             Destroy(msg);
             // Le joueur attendait sur le sol vide : on le pose à l'endroit prévu
             var rig = Player.VRRig.Instance;
-            if (rig != null && w == VoxelWorld.Instance) rig.TeleportTo(SpawnPoint(w) + Vector3.up * 0.05f, Quaternion.identity);
+            if (rig != null && w == VoxelWorld.Instance && !House.Outside) rig.TeleportTo(SpawnPoint(w) + Vector3.up * 0.05f, Quaternion.identity);
             Ready = true;
             Debug.Log("[BlockForge] Monde " + spec.Name + " chargé");
         }
@@ -258,6 +258,6 @@ namespace BlockForge.Voxel
         }
 
         /// <summary>Vrai si un point est à l'intérieur d'un monde « intérieur » (pas de pluie, etc.).</summary>
-        public static bool Inside(Vector3 p) => _inst != null && _spec != null && _spec.Interior && _room.Contains(p);
+        public static bool Inside(Vector3 p) => !House.Outside && _inst != null && _spec != null && _spec.Interior && _room.Contains(p);
     }
 }

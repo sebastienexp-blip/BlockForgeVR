@@ -202,6 +202,7 @@ namespace BlockForge.Live
             var fwd = w.SpawnForward;
             float back = w.CurrentMap == 1 ? 26f : w.CurrentMap == 2 ? 30f : 20f;
             var p = sp - fwd * back;
+            if (w.IsHouse) p = new Vector3(VoxelWorld.SizeX / 2f, 0f, VoxelWorld.SizeZ / 2f + 34f);   // au bout de l'allée du jardin
             if (w.CurrentMap == VoxelWorld.IslandMap) p = new Vector3(VoxelWorld.SizeX / 2f - 12f, 0f, VoxelWorld.SizeZ / 2f - 8f);   // dans les terres, pas dans l'océan
             p.x = Mathf.Clamp(p.x, Wd / 2f + 2f, VoxelWorld.SizeX - Wd / 2f - 2f);
             p.z = Mathf.Clamp(p.z, Dp / 2f + 2f, VoxelWorld.SizeZ - Dp / 2f - 2f);
@@ -233,7 +234,7 @@ namespace BlockForge.Live
         {
             if (_dirty && Time.unscaledTime > _nextSave) { _dirty = false; _nextSave = Time.unscaledTime + 8f; Save(); }
             var w = VoxelWorld.Instance;
-            bool show = Show && Settings.LiveEnabled && w != null && VRRig.Instance != null && Time.timeSinceLevelLoad > 2f;
+            bool show = Show && House.PantheonVisible && Settings.LiveEnabled && w != null && VRRig.Instance != null && Time.timeSinceLevelLoad > 2f;
             if (!show) { if (_root != null) _root.gameObject.SetActive(false); return; }
             if (_builtMap != w.CurrentMap || _root == null) BuildTemple(w);
             if (!_root.gameObject.activeSelf) _root.gameObject.SetActive(true);

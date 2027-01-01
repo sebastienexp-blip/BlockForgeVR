@@ -44,6 +44,8 @@ namespace BlockForge.Player
         public static event MoveOverride ExternalMove;
         public void Launch(Vector3 v) { _vy = v.y; _knock = new Vector3(v.x, 0f, v.z); }
         Vector3 _knock;
+        /// <summary>Rotation fluide imposée (pilotage du vaisseau).</summary>
+        public static bool NoSnap;
         bool _snapReady = true;
         bool _sprint;
         float _lastHurt = -10f;
@@ -172,7 +174,7 @@ namespace BlockForge.Player
             // Rotation par crans (joystick droit)
             float sx = R.Stick.x;
             _turning = 0f;
-            if (Settings.SmoothTurn)
+            if (Settings.SmoothTurn || NoSnap)
             {
                 if (Mathf.Abs(sx) > 0.2f)
                 {
@@ -481,6 +483,7 @@ namespace BlockForge.Player
 
         public void Respawn()
         {
+            Cosmos.Ship.Eject();
             Health = 100f;
             _vy = 0f; _knock = Vector3.zero;
             LeftHand.ReleaseAll(); RightHand.ReleaseAll();

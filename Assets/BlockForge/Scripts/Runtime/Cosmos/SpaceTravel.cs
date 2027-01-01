@@ -49,7 +49,7 @@ namespace BlockForge.Cosmos
             get
             {
                 var w = VoxelWorld.Instance; if (w == null || Instance == null) return false;
-                if (Instance._mode == Mode.Transition) return false;
+                if (Instance._mode == Mode.Transition || Ship.Aboard) return false;
                 float alt = Altitude;
                 if (w.CurrentMap == 2) return alt > 330f;
                 return alt > 300f && Instance._mode == Mode.Libre;
@@ -89,6 +89,7 @@ namespace BlockForge.Cosmos
         void StartLaunch(int target, bool home)
         {
             var rig = VRRig.Instance; if (rig == null) return;
+            House.Exit(true);
             _targetIndex = target; _goHome = home; _target = null;
             _mode = Mode.Decollage; _modeT = 0f; _speed = Mathf.Max(0f, rig.VerticalSpeed);
             Status = "Décollage";
@@ -198,11 +199,11 @@ namespace BlockForge.Cosmos
 
             // Zones traversées
             bool sp = space > 0.85f && !here.Airless || here.Airless && alt > 700f;
-            if (sp && !_inSpace) { _inSpace = true; Achievements.Set("space", 1); if (_mode == Mode.Libre || _mode == Mode.Decollage) Toast.Show("ALTITUDE " + Mathf.RoundToInt(alt) + " M", "Espace", "Regarde où tu veux aller et pousse le joystick.\nApproche-toi d'une planète pour t'y poser.", new Color(0.55f, 0.75f, 1f), 6f, "✦"); }
+            if (sp && !_inSpace) { _inSpace = true; Achievements.Set("space", 1); if (_mode == Mode.Libre || _mode == Mode.Decollage) Toast.Show("ALTITUDE " + Mathf.RoundToInt(alt) + " M", "Espace", "Regarde une planète et pousse le joystick gauche : tu y vas en volant.\nBras tendus devant : vitesse maximale.", new Color(0.55f, 0.75f, 1f), 6f, "✦"); }
             if (!sp && _inSpace && alt < 500f) _inSpace = false;
 
             // Chute libre depuis très haut : la descente se fait toute seule, en douceur
-            if (_mode == Mode.Libre && alt > 90f && alt < 300f && rig.VerticalSpeed < -38f && w.CurrentMap != 2 && !PowerSystem.Flying) { _mode = Mode.Descente; _modeT = 0f; _speed = -rig.VerticalSpeed; Status = "Descente assistée"; }
+            if (_mode == Mode.Libre && alt > 90f && alt < 300f && rig.VerticalSpeed < -38f && w.CurrentMap != 2 && !PowerSystem.Flying && !Ship.Aboard) { _mode = Mode.Descente; _modeT = 0f; _speed = -rig.VerticalSpeed; Status = "Descente assistée"; }
             if (_mode == Mode.Descente && PowerSystem.Flying) { _mode = Mode.Libre; Status = ""; }
 
             // Premier pas au sol
@@ -234,7 +235,7 @@ namespace BlockForge.Cosmos
             bool air = home || p.AtmoK > 0.1f;
             SetShellColors(home ? StarSystem.HomeEarth : p);
             _ovTarget = 1f; _heat = air ? 1f : 0f;
-            if (air) Sfx.Play2D("power/meteor", 0.7f, 0.6f);
+            if (air) Sfx.Play2D("ship/entry", 0.9f, 1f);
             for (float t = 0; t < 0.9f; t += Time.unscaledDeltaTime) yield return null;
             // les objets du monde quitté disparaissent
             var inHand = new List<GameObject>();
@@ -256,7 +257,7 @@ namespace BlockForge.Cosmos
             for (float t = 0; t < 0.5f; t += Time.unscaledDeltaTime) yield return null;
             _ovTarget = 0f; _heat = air ? 0.9f : 0f;
             _speed = 90f; _modeT = 0f;
-            _mode = arriveAlt > 1000f ? Mode.Libre : Mode.Descente;
+            _mode = arriveAlt > 1000f || Ship.Aboard ? Mode.Libre : Mode.Descente;
             Status = _mode == Mode.Descente ? "Descente assistée" : "";
             _target = null; _targetIndex = -1;
         }
@@ -267,7 +268,7 @@ namespace BlockForge.Cosmos
             bool first = PlayerPrefs.GetInt(key, 0) == 0;
             if (first) { PlayerPrefs.SetInt(key, 1); PlayerPrefs.SetInt("bf_disc_n", DiscoveredCount + 1); Achievements.Add("planet"); }
             Toast.Show(first ? "NOUVELLE PLANÈTE DÉCOUVERTE" : p.TypeName.ToUpper(), DisplayName(p), p.TypeName + "  ·  Gravité " + p.Gravity.ToString("0.00") + " g\nClimat : " + p.Climate + "\nFlore : " + p.FloraText + "   Faune : " + p.FaunaText + "\nRessource : " + p.Resource,
-                Color.Lerp(p.Atmo, Color.white, 0.25f), 9f, "●", "power/summon");
+                Color.Lerp(p.Atmo, Color.white, 0.25f), 9f, "●", "ui/discover");
         }
 
         public static int DiscoveredCount => PlayerPrefs.GetInt("bf_disc_n", 0);
@@ -289,7 +290,7 @@ namespace BlockForge.Cosmos
             system = Mathf.Max(0, system);
             var rig = VRRig.Instance;
             Toast.Show("HYPERESPACE", system == 0 ? "Système solaire" : StarSystem.Generate(system).Name, "Accroche-toi…", new Color(0.65f, 0.6f, 1f), 3.5f, "✦", "power/charge");
-            Sfx.Play2D("power/blackhole", 0.7f, 1.2f);
+            Sfx.Play2D("ship/warp", 0.9f, 1f);
             _hyper = 0.01f;
             for (float t = 0; t < 2.6f; t += Time.unscaledDeltaTime) { _hyper = Mathf.Clamp01(t / 1.2f); XRInput.Left.Haptic(_hyper * 0.4f, 0.03f); XRInput.Right.Haptic(_hyper * 0.4f, 0.03f); yield return null; }
             bool leaving = Settings.SystemId != system;

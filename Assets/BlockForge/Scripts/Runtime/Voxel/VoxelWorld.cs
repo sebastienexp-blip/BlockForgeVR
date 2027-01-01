@@ -28,7 +28,10 @@ namespace BlockForge.Voxel
         /// <summary>Map chargée : 0 monde ouvert, 1 arène romaine, 2 tour du ciel.</summary>
         public int CurrentMap { get; private set; }
         /// <summary>Cartes faites d'un modèle 3D importé (salon, Manhattan) : pas de terrain en blocs.</summary>
-        public bool IsModelMap => CurrentMap == 3 || CurrentMap == 4;
+        public bool IsModelMap => CurrentMap == 4;
+        /// <summary>Le salon : une vraie maison au milieu de la campagne.</summary>
+        public const int HouseMap = 3;
+        public bool IsHouse => CurrentMap == HouseMap;
         public const int SandboxMap = 5;
         public static event Action WorldReady;
 
@@ -175,7 +178,7 @@ namespace BlockForge.Voxel
             if (CurrentMap == PlanetMap) { if (_planetSpawn == Vector3.zero) _planetSpawn = new Vector3(x + 0.5f, 0, z + 0.5f); int px = Mathf.FloorToInt(_planetSpawn.x), pz = Mathf.FloorToInt(_planetSpawn.z); return new Vector3(px + 0.5f, GroundNear(px, pz, _planetSpawn.y > 1f ? _planetSpawn.y : 999f) + 0.05f, pz + 0.5f); }
             if (CurrentMap == SandboxMap) { x = SizeX / 2; z = SizeZ / 2 - 8; }
             else if (CurrentMap == IslandMap) { x = SizeX / 2 + 3; z = SizeZ / 2 - 30; }
-            else if (IsModelMap) return WorldModel.SpawnPoint(this);  // dans le salon / dans la ville
+            else if (IsModelMap || IsHouse) return WorldModel.SpawnPoint(this);  // dans le salon / dans la ville
             return new Vector3(x + 0.5f, SurfaceY(x, z) + 0.05f, z + 0.5f);
         }
 
@@ -448,6 +451,7 @@ namespace BlockForge.Voxel
             if (CurrentMap == SandboxMap) { GenerateSandbox(seed); return; }
             if (CurrentMap == IslandMap) { GenerateIsland(seed); return; }
             if (CurrentMap == PlanetMap) { GeneratePlanet(); return; }
+            if (IsHouse) { GenerateHouseWorld(seed); return; }
             if (IsModelMap) { for (int x = 0; x < SizeX; x++) for (int z = 0; z < SizeZ; z++) _blocks[Idx(x, 0, z)] = (byte)Block.Bedrock; return; } // ville : sol invisible sous les rues
             GenerateOpenWorld(seed);
         }

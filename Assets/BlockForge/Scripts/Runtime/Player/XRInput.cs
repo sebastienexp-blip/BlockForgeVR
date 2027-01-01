@@ -28,6 +28,9 @@ namespace BlockForge.Player
 
         public XRController(XRNode node) { Node = node; }
 
+        /// <summary>Entrées simulées (vérifications automatiques, sans casque).</summary>
+        public bool Sim, SimPrimary, SimStickClick; public Vector2 SimStick; public float SimGrip, SimTrigger;
+
         // Noms des contrôles résolus à l'exécution : OpenXR et les anciens pilotes ne les nomment pas tous pareil.
         InputFeatureUsage<Vector3> _uPos, _uPtrPos, _uVel;
         InputFeatureUsage<Quaternion> _uRot, _uPtrRot;
@@ -85,6 +88,7 @@ namespace BlockForge.Player
                 Tracked = false;
                 Primary = Secondary = StickClick = Menu = false;
                 Grip = Trigger = 0f; Stick = Vector2.zero;
+                if (Sim) { Primary = SimPrimary; StickClick = SimStickClick; Stick = SimStick; Grip = SimGrip; Trigger = SimTrigger; }
             }
             else
             {

@@ -274,6 +274,7 @@ namespace BlockForge.UI
             Choice("Angle des crans", Array.ConvertAll(Settings.SnapAngles, a => a + "°"), () => Math.Max(0, Array.IndexOf(Settings.SnapAngles, Settings.SnapAngle)), v => Settings.SnapAngle = Settings.SnapAngles[v]);
             Slider("Vitesse de rotation fluide", 30f, 360f, 10f, () => Settings.TurnSpeed, v => Settings.TurnSpeed = v, v => Mathf.RoundToInt(v) + "°/s");
             Toggle("Direction du regard", () => Settings.HeadRelativeMove, v => Settings.HeadRelativeMove = v, "Sinon : direction de la main gauche");
+            Toggle("Vol libre", () => Settings.FreeFly, v => Settings.FreeFly = v, "Double appui sur A : voler, jusque dans l'espace");
             Toggle("Saut automatique", () => Settings.AutoJump, v => Settings.AutoJump = v, "Monte seul les marches d'un bloc");
             Slider("Puissance du saut", 0.5f, 2.5f, 0.05f, () => Settings.JumpPower, v => Settings.JumpPower = v, X);
             Choice("Vignette de confort", Settings.VignetteNames, () => Settings.Vignette, v => Settings.Vignette = v, "Assombrit les bords en mouvement");
