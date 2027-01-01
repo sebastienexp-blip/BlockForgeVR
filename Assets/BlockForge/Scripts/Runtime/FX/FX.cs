@@ -157,6 +157,13 @@ namespace BlockForge
         /// <summary>Lueur brève (tir, magie, impact).</summary>
         public static void Glow(Vector3 pos, Color c, float size, float life = 0.15f) { if (_glow != null) Emit(_glow, pos, Vector3.zero, c, size, life); }
 
+        /// <summary>Bouffée de fumée sombre qui monte (épave, incendie).</summary>
+        public static void Smoke(Vector3 pos, float size)
+        {
+            if (_smoke == null) return; float g = Random.Range(0.08f, 0.2f);
+            Emit(_smoke, pos + Random.insideUnitSphere * size * 0.3f, Vector3.up * Random.Range(1.2f, 2.2f) + new Vector3(Random.Range(0.1f, 0.5f), 0f, Random.Range(-0.1f, 0.3f)), new Color(g, g * 0.97f, g * 0.94f, 0.6f), size * Random.Range(0.8f, 1.5f), Random.Range(2.4f, 4.2f));
+        }
+
         /// <summary>Flammes (torche, brasier, incendie).</summary>
         public static void Flame(Vector3 pos, float size, int count = 1)
         {

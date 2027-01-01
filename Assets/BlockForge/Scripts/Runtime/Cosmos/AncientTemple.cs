@@ -44,7 +44,7 @@ namespace BlockForge.Cosmos
             BuildChest();
         }
 
-        static Mesh BeamMesh()
+        internal static Mesh BeamMesh()
         {
             if (_beamMesh != null) return _beamMesh; var v = new List<Vector3>(); var c = new List<Color>(); var t = new List<int>();
             for (int i = 0; i < 3; i++)

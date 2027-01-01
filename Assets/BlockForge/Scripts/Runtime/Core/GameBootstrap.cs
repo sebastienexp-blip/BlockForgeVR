@@ -84,6 +84,7 @@ namespace BlockForge
             Scanner.Create();
             Cosmos.PlanetSites.Create();
             Cosmos.AncientTemple.Create();
+            Cosmos.Wreck.Create();
             Petting.Create();
             WaterPhysics.Create();
             Live.LiveLink.Create();

@@ -13,12 +13,18 @@ namespace BlockForge
         IEnumerator PartE(VoxelWorld w)
         {
             var L = XRInput.Left; var R = XRInput.Right; L.Sim = R.Sim = true; L.Position = _hl + new Vector3(-0.22f, -0.55f, 0.3f); R.Position = _hl + new Vector3(0.22f, -0.55f, 0.3f); Powers.Clear(); Settings.Invincible = false; int hearts0 = PlayerPrefs.GetInt("bf_hearts", 0);
-            yield return LoadMapNow(0); int ok = 0, total = 0; bool fought = false;
+            yield return LoadMapNow(0); int ok = 0, total = 0; bool fought = false; int wrecks = 0;
             for (int i = 1; i < StarSystem.Current.Planets.Count; i++)
             {
                 var p = StarSystem.Current.Planets[i]; if (p.Type == PlanetType.Gazeuse) continue;
                 for (int k = 0; k < 3; k++) { Settings.PlanetIndex = i; Settings.SiteX = 640 * i + k * 300; Settings.SiteZ = 320 * i; yield return w.TravelTo(p, Settings.SiteX, Settings.SiteZ); total++; if (VoxelWorld.Temple.Ok) { ok++; if (k > 0 && fought) break; if (AncientTemple.Exists) break; } }
-                Debug.Log("[Test] temple sur " + p.Name + " (" + p.TypeName + ") : " + VoxelWorld.Temple.Ok + " existe=" + AncientTemple.Exists + " | " + VoxelWorld.Temple.C); if (!AncientTemple.Exists) continue;
+                Debug.Log("[Test] temple sur " + p.Name + " (" + p.TypeName + ") : " + VoxelWorld.Temple.Ok + " existe=" + AncientTemple.Exists + " | " + VoxelWorld.Temple.C); 
+                if (Wreck.Exists && wrecks < 3)
+                {
+                    wrecks++; Settings.TimeOfDay = 10.5f; var wp = Wreck.Position; var out_ = (Wreck.Hatch - wp); out_.y = 0; out_ = out_.normalized; yield return Snap("t" + i + "w_epave.png", wp + out_ * 7.5f + Vector3.up * 2.6f + Vector3.Cross(out_, Vector3.up) * 4f, wp + Vector3.up * 0.8f, 2.2f);
+                    if (wrecks == 1) { int c0 = Credits.Value; _rig.TeleportTo(Wreck.Hatch + out_ * 1.2f + Vector3.up * 0.2f); Look(-out_ + Vector3.down * 0.3f); yield return new WaitForSeconds(0.6f); yield return Press(R); yield return new WaitForSeconds(0.9f); Check("Épave fouillée", Wreck.Looted && Credits.Value > c0, "+" + (Credits.Value - c0)); yield return Shot("t" + i + "w2_journal.png", null); }
+                }
+                if (!AncientTemple.Exists) continue;
                 Settings.TimeOfDay = 10.5f; var s = VoxelWorld.Temple; Vector3 P(float a, float y, float b) => s.Pos(a, s.C.y + y, b);
                 yield return Snap("t" + i + "a_" + p.Type + ".png", P(9f, 3.4f, -19f), P(0, 4.2f, 0), 1.2f); if (fought) { yield return Snap("t" + i + "b_salle.png", P(3.6f, 2.6f - VoxelWorldStairs, 11.6f), P(-1f, 1.5f - VoxelWorldStairs, 24f), 1.2f); continue; }
                 yield return Snap("t" + i + "a2_entree.png", P(0, 1.7f, -10.5f), P(0, 1.7f, 0), 1f); yield return Snap("t" + i + "a3_escalier.png", P(0, 1.7f, -2.4f), P(0, -5f, 7f), 1.2f);

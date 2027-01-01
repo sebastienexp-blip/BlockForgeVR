@@ -26,6 +26,7 @@ namespace BlockForge
             N("pirate", "Chasseur de pirates", "Abats 3 vaisseaux pirates", 3, 120),
             N("planet", "Explorateur", "Découvre 3 nouvelles planètes", 3, 150),
             N("pet", "Ami des bêtes", "Caresse 5 fois une créature", 5, 60),
+            N("wreck", "Signal de détresse", "Suis un rayon rouge sur une planète et fouille l'épave", 1, 90),
             N("guardian", "Le temple ancien", "Suis un rayon violet sur une planète, descends et vaincs le gardien", 1, 250),
             N("peche", "Partie de pêche", "Attrape 5 poissons", 5, 80),
             N("warp", "Hyperespace", "Saute vers un autre système solaire", 1, 200),
