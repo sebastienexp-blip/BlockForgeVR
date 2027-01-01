@@ -458,12 +458,12 @@ namespace BlockForge.Live
             float top = StepH * Steps;
             for (int i = 0; i < Steps; i++)
             {
-                float inset = (Steps - 1 - i) * 0.45f;
+                float inset = i * 0.45f;      // la plus large en bas
                 Box(R, "Marche " + (i + 1), new Vector3(0, StepH * (i + 0.5f), 0), new Vector3(Wd + 1.8f - inset * 2f + 0.9f, StepH, Dp + 1.8f - inset * 2f + 0.9f), i % 2 == 0 ? Marble : MarbleDark);
             }
             var floor = Box(R, "Sol", new Vector3(0, top + 0.01f, 0.2f), new Vector3(Wd - 0.6f, 0.02f, Dp - 0.6f), FloorMat);
             Box(R, "Tapis rouge", new Vector3(0, top + 0.03f, -Dp / 2f + 2.2f), new Vector3(2.2f, 0.02f, 5.5f), Carpet, false);
-            Box(R, "Tapis sur les marches", new Vector3(0, top * 0.5f + 0.02f, -Dp / 2f - 0.5f), new Vector3(2.2f, top, 1.6f), Carpet, false);
+            for (int i = 0; i < Steps; i++) { float fz = (Dp + 2.7f) / 2f - i * 0.45f; Box(R, "Tapis, marche", new Vector3(0, StepH * (i + 1) + 0.012f, -(fz - 0.235f)), new Vector3(2.2f, 0.02f, 0.49f), Carpet, false); Box(R, "Tapis, contremarche", new Vector3(0, StepH * (i + 0.5f) + 0.01f, -(fz + 0.008f)), new Vector3(2.2f, StepH, 0.02f), Carpet, false); }
             // colonnade : 6 en façade, 4 sur chaque côté, 6 au fond
             float cy = top;
             for (int i = 0; i < 6; i++)

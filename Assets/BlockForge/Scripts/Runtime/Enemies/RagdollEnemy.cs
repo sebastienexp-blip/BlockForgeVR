@@ -34,6 +34,15 @@ namespace BlockForge.Enemies
         void OnDestroy() => All.Remove(this);
 
         /// <summary>Élimine l'ennemi (menu).</summary>
+        /// <summary>Mannequin d'entraînement : cible peinte sur le torse, sangles et cordes.</summary>
+        void DressDummy(float yaw)
+        {
+            void Add(PrimitiveType t, Transform part, Vector3 pos, Quaternion rot, Vector3 size, Color c) { var g = GameObject.CreatePrimitive(t); var k = g.GetComponent<Collider>(); k.enabled = false; Destroy(k); g.name = "Déco"; g.transform.SetPositionAndRotation(pos, rot); g.transform.localScale = size; g.transform.SetParent(part, true); g.GetComponent<Renderer>().sharedMaterial = Mats.Lit(c, 0.25f); }
+            if (_chest == null) return; var ct = _chest.transform; var cb = _chest.GetComponentInChildren<Renderer>(); var f = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward; var b = cb != null ? cb.bounds : new Bounds(ct.position, new Vector3(0.5f, 0.6f, 0.3f)); float ez = Mathf.Abs(Vector3.Dot(b.extents, new Vector3(Mathf.Abs(f.x), 0, Mathf.Abs(f.z)))); var face = b.center + f * (ez + 0.004f); var q = Quaternion.LookRotation(f) * Quaternion.Euler(90f, 0, 0);
+            var cols = new[] { new Color(0.92f, 0.90f, 0.84f), new Color(0.72f, 0.10f, 0.08f), new Color(0.92f, 0.90f, 0.84f), new Color(0.72f, 0.10f, 0.08f) }; for (int i = 0; i < 4; i++) { float r = (0.34f - i * 0.085f) * _scale; Add(PrimitiveType.Cylinder, ct, face + f * (0.002f * i), q, new Vector3(r, 0.004f, r), cols[i]); }
+            var rope = new Color(0.52f, 0.40f, 0.22f); foreach (float y in new[] { -0.92f, 0.94f }) Add(PrimitiveType.Cube, ct, b.center + Vector3.up * b.extents.y * y, Quaternion.LookRotation(f), new Vector3((Mathf.Abs(Vector3.Dot(b.size, Vector3.Cross(Vector3.up, f)))) + 0.03f, 0.045f, ez * 2f + 0.03f), rope);
+        }
+
         public void Kill() { if (Kind == EnemyKind.Dummy) { FX.Poof(_chest.transform.position, _poofColor, 30); Destroy(gameObject); return; } Die(); }
 
         // ───────────────────────── Création ─────────────────────────
@@ -69,7 +78,7 @@ namespace BlockForge.Enemies
             foreach (var p in new[] { e._head, e._uArmL, e._uArmR, e._uLegL, e._uLegR, e._lArmL, e._lArmR, e._lLegL, e._lLegR }) p.CanSever = kind != EnemyKind.Golem || p == e._head;
             if (kind == EnemyKind.Zombie) e.Face = Enemies.Face.Build(e._head.transform, s, skin, new Color(0.8f, 0.12f, 0.06f), skin * 0.45f, true);
             else e.AddEyes(kind == EnemyKind.Dummy ? new Color(0.08f, 0.08f, 0.08f) : new Color(0.9f, 0.15f, 0.1f));
-            if (kind == EnemyKind.Dummy) { e._spring = 1500f; e._damper = 60f; }
+            if (kind == EnemyKind.Dummy) { e._spring = 1500f; e._damper = 60f; e.DressDummy(yaw); }
             e.FinishBody();
             Sandbox.Register(root);
             return e;

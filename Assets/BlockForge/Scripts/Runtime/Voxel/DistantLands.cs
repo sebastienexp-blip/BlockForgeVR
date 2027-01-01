@@ -114,7 +114,7 @@ namespace BlockForge.Voxel
                 mat.SetColor("_ColGrass", pd.FarGround); mat.SetColor("_ColGrass2", Color.Lerp(pd.FarGround, pd.FarRock, 0.3f)); mat.SetColor("_ColForest", pd.FarForest); mat.SetColor("_ColRock", pd.FarRock); mat.SetColor("_ColPeak", pd.FarPeak);
                 mat.SetColor("_ColBeach", Blocks.Get(Blocks.Find(pd.Beach)).Debris * 0.95f); mat.SetVector("_L", new Vector4(pd.Liquid == Liquid.Aucun ? -50f : Sea, 72f, 96f, pd.PlantCount > 0 ? 1f : 0f));
             }
-            else mat.SetVector("_L", new Vector4(Sea, map == VoxelWorld.IslandMap ? 60f : 72f, 98f, 1f));
+            else mat.SetVector("_L", new Vector4(Sea, map == VoxelWorld.IslandMap ? 60f : 78f, 122f, 1f));
             mr.sharedMaterial = mat;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;

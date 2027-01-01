@@ -15,7 +15,7 @@ namespace BlockForge
 
         IEnumerator PartC(VoxelWorld w)
         {
-            var L = XRInput.Left; var R = XRInput.Right; L.Sim = R.Sim = true; Powers.Clear(); Settings.FreeFly = true;
+            var L = XRInput.Left; var R = XRInput.Right; L.Sim = R.Sim = true; L.Position = _hl + new Vector3(-0.22f, -0.55f, 0.3f); R.Position = _hl + new Vector3(0.22f, -0.55f, 0.3f); Powers.Clear(); Settings.FreeFly = true;
             // ── Vol libre, sans aucun pouvoir, du sol à l'espace, dans chacun des mondes
             for (int map = 0; map <= VoxelWorld.IslandMap; map++)
             {
@@ -26,7 +26,7 @@ namespace BlockForge
                 float y0 = _rig.transform.position.y, t0 = Time.time; SkySystem.SpaceBand(map, out _, out float top); R.SimPrimary = true; L.SimPrimary = true;
                 while (Time.time - t0 < 60f && _rig.transform.position.y < top + 120f) { Look(new Vector3(0.1f, 0.3f, 1f)); yield return null; }
                 float secs = Time.time - t0; R.SimPrimary = L.SimPrimary = false;
-                Check("Vol libre du sol à l'espace, map " + map + " (" + Settings.MapNames[map] + ")", took && _rig.transform.position.y > top && PlanetView.Bodies.Count >= 7, "décollage " + took + ", " + y0.ToString("0") + " → " + _rig.transform.position.y.ToString("0") + " m en " + secs.ToString("0") + " s, " + PlanetView.Bodies.Count + " planètes");
+                Check("Vol libre du sol à l'espace, map " + map + " (" + Settings.MapNames[map] + ")", took && _rig.transform.position.y > top && PlanetView.Bodies.Count >= 7, "décollage " + took + ", " + y0.ToString("0") + " → " + _rig.transform.position.y.ToString("0") + " m en " + secs.ToString("0") + " s, " + PlanetView.Bodies.Count + " planètes | " + SpaceTravel.Diag());
                 var eye = _rig.Head.position; yield return new WaitForSeconds(1.2f);
                 yield return Snap("v" + map + "_espace.png", eye, eye + new Vector3(0.5f, -0.28f, 1f), 0.4f);
             }
@@ -84,7 +84,7 @@ namespace BlockForge
             {
                 var ap = ast.position; float ar = ast.localScale.x; var ad = (ap - new Vector3(64f, 1750f, 64f)).normalized; yield return Snap("y7_asteroides.png", ap - ad * ar * 3.4f + Vector3.up * ar * 0.5f, ap, 0.6f); int cr = Credits.Value; var st = ast.GetComponent<SpaceTarget>(); for (int i = 0; i < 60 && ast != null; i++) { st.Hit(40f, ap); yield return null; } yield return Shot("y8_asteroide_explose.png", null); Check("Astéroïde détruit, crédits gagnés", ast == null && Credits.Value > cr, "+" + (Credits.Value - cr));
             }
-            yield return At(new Vector3(64f, 1750f, 64f), new Vector3(64f, 1760f, 200f), 0.2f); Pirate.Raid(3); for (float q = 0; q < 4.2f; q += Time.deltaTime) { Look(new Vector3(0, 0.08f, 1f)); yield return null; } Check("Pirates en vol", Pirate.Count == 3, Pirate.Count.ToString()); yield return Shot("y9_pirates.png", null); int pc = Pirate.Count; foreach (var t in FindObjectsByType<Pirate>(FindObjectsSortMode.None)) t.GetComponent<SpaceTarget>().Hit(500f, t.transform.position); yield return new WaitForSeconds(0.15f); yield return Shot("y10_pirates_explosion.png", null); Check("Pirates abattus", Pirate.Count == 0);
+            yield return At(new Vector3(64f, 1750f, 64f), new Vector3(64f, 1760f, 200f), 0.2f); Pirate.Raid(3); for (float q = 0; q < 4.2f; q += Time.deltaTime) { Look(new Vector3(0, 0.08f, 1f)); yield return null; } Check("Pirates en vol", Pirate.Count == 3, Pirate.Count + " | " + SpaceTravel.Diag()); yield return Shot("y9_pirates.png", null); int pc = Pirate.Count; foreach (var t in FindObjectsByType<Pirate>(FindObjectsSortMode.None)) t.GetComponent<SpaceTarget>().Hit(500f, t.transform.position); yield return new WaitForSeconds(0.15f); yield return Shot("y10_pirates_explosion.png", null); Check("Pirates abattus", Pirate.Count == 0);
             // ── OVNI et étoiles filantes
             yield return LoadMapNow(VoxelWorld.SandboxMap); Settings.TimeOfDay = 20.5f; var s0 = w.SpawnPoint(); _rig.TeleportTo(s0); Look(new Vector3(0, 0.15f, 1f)); yield return null; Enemies.Animal.Spawn(Mathf.Max(0, Enemies.Species.All.FindIndex(s => s.Name == "Vache")), s0 + new Vector3(0.5f, 0.3f, 10f)); yield return new WaitForSeconds(0.4f); Live.LiveActions.Test(Live.LiveAct.Ovni);
             for (float q = 0; q < 5.2f; q += Time.deltaTime) { Look(new Vector3(0.05f, 0.42f, 1f)); yield return null; } yield return Shot("y11_ovni.png", null); for (float q = 0; q < 7f; q += Time.deltaTime) { Look(new Vector3(0.05f, 0.42f, 1f)); yield return null; }

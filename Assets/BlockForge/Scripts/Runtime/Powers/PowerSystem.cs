@@ -131,7 +131,7 @@ namespace BlockForge
             {
                 // (avec le double saut mais sans pouvoir de vol, il faut trois appuis pour ne pas se gêner)
                 int need = Powers.AirJumps > 0 && !FlyPower ? 3 : 2;
-                _taps = Time.unscaledTime - _lastA < 0.35f ? _taps + 1 : 1; _lastA = Time.unscaledTime;
+                _taps = Time.unscaledTime - _lastA < Mathf.Max(0.35f, Time.unscaledDeltaTime * 5f) ? _taps + 1 : 1; _lastA = Time.unscaledTime;
                 if (_taps >= need) { _taps = 0; _lastA = 0f; ToggleFlight(rig, !_flying); }
             }
             if (!canFly) _flying = false;

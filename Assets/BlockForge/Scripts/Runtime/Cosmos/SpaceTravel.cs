@@ -31,6 +31,7 @@ namespace BlockForge.Cosmos
         public static bool Busy => Instance != null && Instance._mode == Mode.Transition;
         public static bool Auto => Instance != null && (Instance._mode == Mode.Decollage || Instance._mode == Mode.Croisiere);
         public static string Status { get; private set; } = "";
+        public static string Diag() => "mode=" + (Instance != null ? Instance._mode.ToString() : "absent") + " alt=" + Mathf.RoundToInt(Altitude) + " libre=" + FreeFlight + " vol=" + PowerSystem.Flying + " déplacement=" + VRRig.Branch + " vitesse=" + (VRRig.Instance != null ? VRRig.Instance.Velocity.ToString("0.0") : "") + " menu=" + GameMenu.AnyOpen + " image=" + (Time.smoothDeltaTime * 1000f).ToString("0") + " ms";
 
         public static void Create()
         {

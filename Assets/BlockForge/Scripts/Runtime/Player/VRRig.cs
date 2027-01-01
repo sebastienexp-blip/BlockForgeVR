@@ -42,6 +42,8 @@ namespace BlockForge.Player
         public delegate bool MoveOverride(VRRig rig, float dt, out Vector3 vel);
         /// <summary>Déplacements imposés par un objet (grappin…).</summary>
         public static event MoveOverride ExternalMove;
+        /// <summary>Ce qui a déplacé le joueur à la dernière image (diagnostic des vérifications automatiques).</summary>
+        public static string Branch = "";
         public void Launch(Vector3 v) { _vy = v.y; _knock = new Vector3(v.x, 0f, v.z); }
         Vector3 _knock;
         /// <summary>Rotation fluide imposée (pilotage du vaisseau).</summary>
@@ -223,7 +225,7 @@ namespace BlockForge.Player
                     AfterMove();
                     return;
                 }
-                _vy = 0f; _knock = Vector3.zero;
+                Branch = "escalade"; _vy = 0f; _knock = Vector3.zero;
                 _climbVelocity = Vector3.Lerp(_climbVelocity, delta / Mathf.Max(dt, 1e-4f), 0.5f);
                 _cc.Move(delta);
                 AfterMove();
@@ -234,7 +236,7 @@ namespace BlockForge.Player
                 foreach (MoveOverride f in ExternalMove.GetInvocationList())
                     if (f(this, dt, out var gv))
                     {
-                        _vy = 0f; _knock = Vector3.zero; _overrideVel = gv; _wasOverride = true;
+                        Branch = f.Method.DeclaringType.Name; _vy = 0f; _knock = Vector3.zero; _overrideVel = gv; _wasOverride = true;
                         _cc.Move(gv * dt);
                         AfterMove();
                         return;
@@ -242,12 +244,12 @@ namespace BlockForge.Player
             // Pouvoirs : vol, balancement à la toile… (le pouvoir gère tout le déplacement)
             if (PowerSystem.Instance != null && PowerSystem.Instance.MovementOverride(this, L.Stick, dt, out var pv))
             {
-                _vy = 0f; _knock = Vector3.zero; _overrideVel = pv; _wasOverride = true;
+                Branch = "vol"; _vy = 0f; _knock = Vector3.zero; _overrideVel = pv; _wasOverride = true;
                 _cc.Move(pv * dt);
                 AfterMove();
                 return;
             }
-            if (_wasOverride) { _wasOverride = false; _vy = _overrideVel.y; _knock = new Vector3(_overrideVel.x, 0f, _overrideVel.z); }
+            Branch = "marche"; if (_wasOverride) { _wasOverride = false; _vy = _overrideVel.y; _knock = new Vector3(_overrideVel.x, 0f, _overrideVel.z); }
             if (_climbVelocity.sqrMagnitude > 0.01f)
             {
                 // On lâche la paroi : on garde l'élan (se propulser vers le haut, sauter de paroi en paroi)

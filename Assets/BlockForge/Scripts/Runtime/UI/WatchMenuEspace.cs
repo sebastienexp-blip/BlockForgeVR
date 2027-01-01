@@ -35,8 +35,8 @@ namespace BlockForge.UI
                 VRUI.Quad(_root, "Ligne", c, new Vector2(w, rowH - 0.003f), isHere ? new Color(0.10f, 0.20f, 0.30f) : new Color(0.09f, 0.10f, 0.14f), 0.2f);
                 var dot = p.Home ? new Color(0.25f, 0.55f, 1f) : p.Type == PlanetType.Volcan ? new Color(0.95f, 0.35f, 0.1f) : Color.Lerp(p.ColB == default ? new Color(0.6f, 0.6f, 0.6f) : p.ColB, Color.white, 0.15f); dot.a = 1f;
                 VRUI.Label(_root, "●", new Vector2(-w / 2f + 0.014f, c.y), 0.0038f, dot, TextAnchor.MiddleCenter);
-                VRUI.Label(_root, Short(current ? SpaceTravel.DisplayName(p) : p.Name, 27), new Vector2(-w / 2f + 0.028f, c.y + rowH * 0.19f), 0.0022f, known ? VRUI.Text : new Color(0.8f, 0.84f, 0.95f));
-                VRUI.Label(_root, (known ? p.TypeName : "Inexplorée") + "  ·  " + (known ? p.Climate : "climat inconnu") + (p.Airless ? "  ·  sans air" : ""), new Vector2(-w / 2f + 0.028f, c.y - rowH * 0.25f), 0.0015f, VRUI.TextDim);
+                VRUI.Label(_root, Short(current ? SpaceTravel.DisplayName(p) : p.Name, 27), new Vector2(-w / 2f + 0.028f, c.y), 0.0023f, known ? VRUI.Text : new Color(0.8f, 0.84f, 0.95f), TextAnchor.MiddleLeft, 2f, 0.158f);
+                VRUI.Label(_root, (known ? p.TypeName : "Inexplorée") + "  ·  " + (known ? p.Climate : "climat inconnu") + (p.Airless ? "  ·  sans air" : ""), new Vector2(-0.022f, c.y), 0.0016f, VRUI.TextDim, TextAnchor.MiddleLeft, 2f, 0.142f);
                 if (isHere) VRUI.Label(_root, "Tu es ici", new Vector2(w / 2f - 0.045f, c.y), 0.0023f, VRUI.Accent, TextAnchor.MiddleCenter);
                 else if (current) VRUI.Button(_root, "Y aller", new Vector2(w / 2f - 0.045f, c.y), new Vector2(0.08f, rowH - 0.005f), () => SpaceTravel.GoTo(idx), VRUI.On, 0.0024f);
             }

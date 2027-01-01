@@ -157,7 +157,7 @@ namespace BlockForge.Voxel
         {
             float space = EnvironmentController.Space;
             var rg = Player.VRRig.Instance; float ty = rg != null ? TrueY(rg.Head.position) : 0f; var m0 = VoxelWorld.Instance != null ? VoxelWorld.Instance.CurrentMap : 0;
-            Shader.SetGlobalFloat(IdSink, m0 == 2 ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(260f, 620f, ty)) : Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(750f, 1900f, ty)));
+            Shader.SetGlobalFloat(IdSink, m0 == 2 ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(260f, 620f, ty)) : Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(520f, 1350f, ty)));
             bool alien = !StarSystem.Here.Home;
             // depuis une planète, les autres se voient déjà dans le ciel ; depuis la Terre, seulement en altitude
             bool others = space > 0.01f || alien;

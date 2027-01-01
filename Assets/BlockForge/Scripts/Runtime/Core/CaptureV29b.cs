@@ -161,7 +161,7 @@ namespace BlockForge
             float d0 = Vector3.Distance(rig.transform.position, VoxelWorld.Center(wall));
             gh.DebugPull = true; gh.FireAt(rig.RightHand, (new Vector3(wall.x + 0.5f, gy + 9f, wall.z) - go.transform.position).normalized);
             UnityEngine.Debug.Log("[Test] grappin juste après le tir : " + gh.Debug()); yield return new WaitForSeconds(0.25f); UnityEngine.Debug.Log("[Test] grappin +0,25 s : " + gh.Debug()); yield return Shot("g3_grappin.png", null);
-            yield return new WaitForSeconds(1.2f);
+            for (int i = 0; i < 4; i++) { yield return new WaitForSeconds(0.3f); UnityEngine.Debug.Log("[Test] grappin : " + gh.Debug() + " | " + SpaceTravel.Diag()); }
             Check("Grappin : tire le joueur", rig.transform.position.y > gy + 3f, "hauteur " + (rig.transform.position.y - gy).ToString("0.0") + " m");
             gh.DebugPull = false; yield return new WaitForSeconds(0.3f); rig.RightHand.ReleaseAll(); Destroy(go);
             yield return new WaitForSeconds(1.2f);
@@ -180,12 +180,13 @@ namespace BlockForge
             Settings.TimeOfDay = 22f; yield return new WaitForSeconds(0.5f);
             var sp = w.SpawnPoint() + Vector3.up * 1.62f;
             yield return At(sp, sp + new Vector3(0.2f, 0.5f, 1f), 0.3f);
-            for (int i = 0; i < 5; i++) FX.Firework(sp + new Vector3(-14f + i * 8f, 20f + (i % 2) * 7f, 34f), Color.HSVToRGB(i * 0.19f, 0.8f, 1f));
+            Time.timeScale = 0.12f; for (int i = 0; i < 5; i++) FX.Firework(sp + new Vector3(-14f + i * 8f, 20f + (i % 2) * 7f, 34f), Color.HSVToRGB(i * 0.19f, 0.8f, 1f));
             yield return Snap("f1_feu_artifice.png", sp, sp + new Vector3(0.05f, 0.55f, 1f), 0.45f);
-            Settings.TimeOfDay = 15f; yield return new WaitForSeconds(0.3f);
+            yield return Snap("f1b_feu_artifice.png", sp, sp + new Vector3(0.05f, 0.55f, 1f), 0.6f); Time.timeScale = 1f;
+            Settings.TimeOfDay = 15f; yield return new WaitForSeconds(0.3f); Time.timeScale = 0.1f;
             Explosion.Detonate(sp + new Vector3(0.5f, -1f, 9f), 4f, 1f);
             yield return Snap("f2_explosion.png", sp, sp + new Vector3(0.05f, -0.02f, 1f), 0.14f);
-            yield return Snap("f3_fumee.png", sp, sp + new Vector3(0.05f, 0.05f, 1f), 0.9f);
+            yield return Snap("f3_fumee.png", sp, sp + new Vector3(0.05f, 0.05f, 1f), 0.35f); Time.timeScale = 1f; yield return Snap("f3b_fumee.png", sp, sp + new Vector3(0.05f, 0.05f, 1f), 0.9f);
             Settings.TimeOfDay = 23.5f; Live.LiveActions.Test(Live.LiveAct.Aurore);
             yield return Snap("f4_aurore.png", sp, sp + new Vector3(0.1f, 0.55f, 1f), 6f);
             Settings.TimeOfDay = 14f;

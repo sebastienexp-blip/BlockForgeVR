@@ -27,7 +27,6 @@ namespace BlockForge.Voxel
             }
             // allée, devant la maison et jusqu'au fond du jardin
             for (int z = cz + 3; z < cz + 30; z++) for (int x = cx - 1; x <= cx + 1; x++) if (hts[x, z] > 0 && !(x != cx && rng.NextDouble() < 0.12)) Put(x, hts[x, z], z, path);
-            for (int z = cz + 8; z < cz + 28; z += 6) foreach (int s in new[] { -3, 3 }) { int x = cx + s; if (hts[x, z] < 0) continue; Put(x, hts[x, z] + 1, z, oak); Put(x, hts[x, z] + 2, z, lamp); }
             // potager et bottes de foin
             for (int x = cx + 14; x < cx + 25; x++) for (int z = cz + 8; z < cz + 18; z++) if (hts[x, z] > 0) { Put(x, hts[x, z], z, (x - cx) % 3 == 1 ? path : farm); }
             foreach (var q in new[] { new Vector2Int(cx + 27, cz + 9), new Vector2Int(cx + 27, cz + 10), new Vector2Int(cx + 28, cz + 9) }) { Put(q.x, hts[q.x, q.y] + 1, q.y, hay); } Put(cx + 27, hts[cx + 27, cz + 9] + 2, cz + 9, hay);
@@ -54,7 +53,7 @@ namespace BlockForge.Voxel
         public static bool Outside { get; private set; }
         public static bool Exists => _active && _h != null;
         public static bool PantheonVisible => !_active || Outside;
-        Transform _shell; Vector3 _door; TextMesh _prompt; float _push, _nextSmoke; Material _pane; Light _lamp; GameObject _lampGo;
+        Transform _shell; Vector3 _door; TextMesh _prompt; float _push, _nextSmoke; Material _pane, _bulb; Light _lamp; GameObject _lampGo;
 
         /// <summary>Nouveau monde chargé.</summary>
         public static void Reset(bool interior) { _h = null; _inner = _walls = null; _active = interior; Outside = false; Arriving = interior && Cosmos.SpaceTravel.Busy; Visible(!interior || Arriving); }
@@ -139,6 +138,11 @@ namespace BlockForge.Voxel
             var lg = new GameObject("Lampe du perron"); lg.transform.SetParent(_shell, false); lg.transform.position = new Vector3(cx + 0.5f, g + 2.0f, z1 + 0.8f); _lamp = lg.AddComponent<Light>(); _lamp.type = LightType.Point; _lamp.range = 8f; _lamp.intensity = 0f; _lamp.color = new Color(1f, 0.78f, 0.48f); _lamp.shadows = LightShadows.None;
             for (float x = x0 + 1.3f; x < x1 - 1.0f; x += 2.0f) { if (Mathf.Abs(x - cx) > 1.5f) Window(new Vector3(x, g + 1.5f, z1 + 0.12f), Vector3.forward, 0.95f, 1.15f, white, doorM); Window(new Vector3(x, g + 1.5f, z0 - 0.12f), Vector3.back, 0.95f, 1.15f, white, doorM); }
             for (float z = z0 + 1.3f; z < z1 - 1.0f; z += 2.2f) { Window(new Vector3(x0 - 0.12f, g + 1.5f, z), Vector3.left, 0.95f, 1.15f, white, doorM); Window(new Vector3(x1 + 0.12f, g + 1.5f, z), Vector3.right, 0.95f, 1.15f, white, doorM); }
+            // lampadaires fins le long de l'allée et barrière blanche du jardin
+            var iron = Mats.Lit(new Color(0.07f, 0.08f, 0.09f), 0.6f, 0.5f); _bulb = new Material(Mats.Lit(new Color(0.95f, 0.88f, 0.72f), 0.4f)); _bulb.EnableKeyword("_EMISSION");
+            for (int i = 0; i < 4; i++) foreach (float s in new[] { -1f, 1f }) { var b = new Vector3(cx + s * 2.6f, g, z1 + 5f + i * 6f); Box(b + Vector3.up * 1.2f, new Vector3(0.07f, 2.4f, 0.07f), iron, true); Box(b + Vector3.up * 0.06f, new Vector3(0.26f, 0.12f, 0.26f), iron); Box(b + Vector3.up * 2.52f, new Vector3(0.20f, 0.28f, 0.20f), _bulb); Box(b + Vector3.up * 2.69f, new Vector3(0.30f, 0.05f, 0.30f), iron); Box(b + Vector3.up * 2.37f, new Vector3(0.26f, 0.04f, 0.26f), iron); }
+            void Fence(Vector3 a, Vector3 b2) { float L = (b2 - a).magnitude; var d2 = (b2 - a) / L; var r2 = Quaternion.LookRotation(d2); foreach (float y in new[] { 0.35f, 0.72f }) Box((a + b2) / 2f + Vector3.up * y, new Vector3(0.05f, 0.09f, L), white, false, r2); for (float q = 0f; q <= L; q += 0.36f) Box(a + d2 * q + Vector3.up * 0.48f, new Vector3(0.035f, 0.96f, 0.13f), white, false, r2); }
+            Fence(new Vector3(cx - 11f, g, z1 + 4f), new Vector3(cx - 11f, g, z1 + 20f)); Fence(new Vector3(cx + 11f, g, z1 + 4f), new Vector3(cx + 11f, g, z1 + 20f)); Fence(new Vector3(cx - 11f, g, z1 + 4f), new Vector3(x0 - 1f, g, z1 + 4f)); Fence(new Vector3(x1 + 1f, g, z1 + 4f), new Vector3(cx + 11f, g, z1 + 4f));
             _prompt = WristDisplay.MakeText(_shell, "Invite", 0.014f, new Color(1f, 0.9f, 0.65f), TextAnchor.MiddleCenter); _prompt.alignment = TextAlignment.Center; _prompt.text = "A : entrer"; _prompt.transform.position = _door + new Vector3(0, 2.0f, 0.55f); _prompt.transform.rotation = Quaternion.LookRotation(Vector3.back);
             _shell.gameObject.SetActive(false);
         }
@@ -190,7 +194,7 @@ namespace BlockForge.Voxel
             bool near = (rig.transform.position - _door).sqrMagnitude < 2.4f * 2.4f && !UI.GameMenu.AnyOpen;
             if (_prompt.gameObject.activeSelf != near) _prompt.gameObject.SetActive(near);
             if (near && XRInput.Right.PrimaryDown) { Enter(); return; }
-            float n = EnvironmentController.Night; _pane.SetColor("_EmissionColor", new Color(1f, 0.66f, 0.30f) * Mathf.Clamp01(n * 1.4f - 0.2f) * 1.25f); _lamp.intensity = Mathf.Clamp01(n * 1.5f - 0.2f) * 2.2f;
+            float n = EnvironmentController.Night; _pane.SetColor("_EmissionColor", new Color(1f, 0.66f, 0.30f) * Mathf.Clamp01(n * 1.4f - 0.2f) * 1.25f); _bulb.SetColor("_EmissionColor", new Color(1f, 0.80f, 0.48f) * Mathf.Clamp01(n * 1.4f - 0.1f) * 1.6f); _lamp.intensity = Mathf.Clamp01(n * 1.5f - 0.2f) * 2.2f;
             if (Time.time > _nextSmoke && (hp - _smoke).sqrMagnitude < 4900f) { _nextSmoke = Time.time + 0.45f; FX.Poof(_smoke, new Color(0.8f, 0.8f, 0.82f), 1); }
         }
     }

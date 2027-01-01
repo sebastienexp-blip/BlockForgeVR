@@ -74,7 +74,7 @@ Shader "BlockForge/Land"
                 float rock = max(smoothstep(0.90, 0.78, slope + (n3 - 0.5) * 0.16), smoothstep(_L.y - 9.0, _L.y + 7.0, h + (n2 - 0.5) * 26.0));
                 float strata = 0.86 + 0.22 * sin(h * 0.9 + n3 * 5.0);
                 alb = lerp(alb, _ColRock.rgb * (0.55 + 0.55 * n3 + 0.25 * n4) * strata, rock);
-                float snow = smoothstep(_L.z - 10.0, _L.z + 8.0, h + (n2 - 0.5) * 34.0 + (n3 - 0.5) * 10.0) * smoothstep(0.52, 0.72, slope + (n3 - 0.5) * 0.1);
+                float snow = smoothstep(_L.z - 6.0, _L.z + 22.0, h + (n2 - 0.5) * 46.0 + (n3 - 0.5) * 22.0 + (n1 - 0.5) * 30.0) * smoothstep(0.52, 0.72, slope + (n3 - 0.5) * 0.1);
                 alb = lerp(alb, _ColPeak.rgb * (0.86 + 0.14 * n3), snow);
                 alb = lerp(alb, _ColBeach.rgb * (0.82 + 0.3 * n4), smoothstep(_L.x + 1.9, _L.x + 0.5, h + (n3 - 0.5) * 0.9));
                 // lumière

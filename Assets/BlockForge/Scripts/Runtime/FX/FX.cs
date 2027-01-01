@@ -20,7 +20,7 @@ namespace BlockForge
             _fire = MakeSystem(go.transform, "Fire", Mats.Fx(true, Mats.Tex("Flame"), true, false, false, 1.6f), -0.18f, 400, true, 1.5f);
             _spark = MakeSystem(go.transform, "Sparks", Mats.Fx(true, Mats.GlowTex, true, false, false, 2.6f), 0.9f, 600);
             _glow = MakeSystem(go.transform, "Glow", Mats.Fx(true, Mats.GlowTex, true, false, false, 1.5f), 0f, 80, false, 0.6f);
-            _star = MakeSystem(go.transform, "Stars", Mats.Fx(true, Mats.GlowTex, false, false, false, 2.4f), 0.16f, 2200, false, 0.35f);
+            _star = MakeSystem(go.transform, "Stars", Mats.Fx(true, Mats.GlowTex, false, false, false, 4.5f), 0.16f, 2200, false, 0.35f);
             // boule de feu : opaque et texturée (bien orange même en plein jour), elle refroidit du jaune au rouge puis en fumée
             _ball = MakeSystem(go.transform, "Boule de feu", Mats.Fx(false, Mats.Tex("Puff"), true, false, false, 1.5f), -0.10f, 220, true, 2.1f);
             {
@@ -178,9 +178,9 @@ namespace BlockForge
                 if (style == 1) { float a = i * Mathf.PI * 2f / n; d = side * Mathf.Cos(a) + up * Mathf.Sin(a); sp = 24f; life = 1.6f; }
                 else if (style == 2) { d = Random.onUnitSphere; sp = Random.Range(13f, 20f); life = Random.Range(2.3f, 3.3f); col = Color.Lerp(new Color(1f, 0.78f, 0.35f), c, 0.25f); }
                 else { d = Random.onUnitSphere; sp = Random.Range(20f, 26f); life = Random.Range(1.3f, 2f); if (style == 3 && i % 2 == 0) { sp *= 0.55f; col = c2; } }
-                Emit(_star, pos, d * sp * size, col, Random.Range(0.42f, 0.66f) * size, life);
+                Emit(_star, pos, d * sp * size, col, Random.Range(1.0f, 1.55f) * size, life);
             }
-            for (int i = 0; i < Scale(26); i++) Emit(_star, pos, Random.insideUnitSphere * 10f * size, Color.white, 0.34f, Random.Range(0.5f, 0.9f));
+            for (int i = 0; i < Scale(26); i++) Emit(_star, pos, Random.insideUnitSphere * 10f * size, Color.white, 0.8f, Random.Range(0.5f, 0.9f));
             if (_self != null) _self.StartCoroutine(Crackle(pos, size, style));
             Emit(_glow, pos, Vector3.zero, new Color(c.r, c.g, c.b, 0.9f), 22f * size, 0.32f);
             Emit(_glow, pos, Vector3.zero, new Color(1f, 1f, 1f, 1f), 8f * size, 0.16f);
@@ -192,7 +192,7 @@ namespace BlockForge
         static System.Collections.IEnumerator Crackle(Vector3 pos, float size, int style)
         {
             yield return new WaitForSeconds(0.95f); int n = Scale(style == 2 ? 24 : 70); float r = (style == 2 ? 12f : 15f) * size;
-            for (int k = 0; k < 5; k++) { for (int i = 0; i < n / 5; i++) Emit(_star, pos + Random.onUnitSphere * r * Random.Range(0.75f, 1.05f) + Vector3.down * (1.5f + k * 0.4f), Random.insideUnitSphere * 2f, new Color(1f, 0.95f, 0.8f), Random.Range(0.3f, 0.6f) * size, Random.Range(0.08f, 0.22f)); yield return new WaitForSeconds(0.11f); }
+            for (int k = 0; k < 5; k++) { for (int i = 0; i < n / 5; i++) Emit(_star, pos + Random.onUnitSphere * r * Random.Range(0.75f, 1.05f) + Vector3.down * (1.5f + k * 0.4f), Random.insideUnitSphere * 2f, new Color(1f, 0.95f, 0.8f), Random.Range(0.8f, 1.4f) * size, Random.Range(0.08f, 0.22f)); yield return new WaitForSeconds(0.11f); }
         }
 
         /// <summary>Impact sur un corps : poussière, ou gouttes rouges si l'option « Sang » est activée.</summary>
