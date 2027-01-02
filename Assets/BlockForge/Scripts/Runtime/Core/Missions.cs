@@ -87,10 +87,10 @@ namespace BlockForge
         void Update()
         {
             if (Time.unscaledTime < _next) return; _next = Time.unscaledTime + 1f; NewDay();
-            if (Time.timeSinceLevelLoad > 8f && PlayerPrefs.GetInt("bf_news", 0) < 29 && !GameMenu.AnyOpen)
+            if (Time.timeSinceLevelLoad > 8f && PlayerPrefs.GetInt("bf_news", 0) < 30 && !GameMenu.AnyOpen)
             {
-                PlayerPrefs.SetInt("bf_news", 29);
-                Toast.Show("NOUVEAU", "L'univers est ouvert !", "Double appui sur A : tu t'envoles, jusqu'à l'espace et aux autres planètes\nMontre → Espace : vaisseau, station orbitale, pilote automatique\nMontre → Succès : tes missions et tes crédits ◆", new Color(0.45f, 0.8f, 1f), 13f, "✦", "ui/discover");
+                PlayerPrefs.SetInt("bf_news", 30);
+                Toast.Show("NOUVEAU", "Duels, os brisés et moto volante", "Montre → Espace → Moto volante : enfourche le « Frelon » avec A\nCombat : pare les coups, frappe du tranchant, tords un bras ou une nuque\nArène : les spectateurs du live ont leur place dans les gradins", new Color(0.45f, 0.8f, 1f), 13f, "✦", "ui/discover");
             }
             for (int i = 0; i < 3; i++) { var m = Pool[_pick[i]]; if (_dp[i] < 0 || m.Stat == null) continue; int p = m.Stat() - _db[i]; if (p < 0) { _db[i] = m.Stat(); p = 0; } if (p != _dp[i]) _dp[i] = p; if (p >= m.Goal) { _dp[i] = -1; Finish(m, false); } }
         }
