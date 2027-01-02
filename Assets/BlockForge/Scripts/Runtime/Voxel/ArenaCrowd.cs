@@ -184,7 +184,35 @@ namespace BlockForge.Voxel
             float ot = now - _ola; _olaPow = ot < 11f ? Mathf.Clamp01(ot * 2f) * Mathf.Clamp01((11f - ot) * 0.8f) : 0f;
             if (now > _nextOla && _nextOla > 0f) { if (Live.LiveLink.Connected || Random.value < 0.35f) Ola(); else _nextOla = now + 60f; }
             Shader.SetGlobalVector(P_Crowd, new Vector4(_ex, Mathf.Repeat(ot * 1.25f, Mathf.PI * 2f) - Mathf.PI, _olaPow, _boo));
-            UpdateFans(now, dt);
+            UpdateFans(now, dt); UpdateJudge(now);
+        }
+
+        // ───────────────────────── Verdict du public ─────────────────────────
+        Enemies.RagdollEnemy _judged; float _judgeEnd; int _mercy, _fight; readonly HashSet<string> _voted = new HashSet<string>(); TextMesh _judgeText;
+        /// <summary>Un vote est en cours sur le sort d'un adversaire qui s'est rendu.</summary>
+        public static bool Judging => _i != null && _i._judged != null;
+
+        /// <summary>Un adversaire s'est rendu dans l'arène : le chat décide (1 : grâce, 2 : combat). Sans live, les tribunes tranchent.</summary>
+        public static void Judge(Enemies.RagdollEnemy e)
+        {
+            if (!Ready || _i._judged != null || e == null) return; var c = _i; c._judged = e; c._judgeEnd = Time.time + 11f; c._mercy = c._fight = 0; c._voted.Clear();
+            Toast.Show("LE PUBLIC DÉCIDE", "Grâce ou combat ?", "Dans le chat : 1 pour la grâce, 2 pour qu'il se batte encore", new Color(1f, 0.8f, 0.35f), 5f, "⚖", "ui/open"); Excite(0.5f, 10f);
+        }
+
+        static bool Vote(string id, string text)
+        {
+            var c = _i; if (c == null || c._judged == null || string.IsNullOrEmpty(text)) return false; var t = text.Trim().TrimStart('!', '#').ToLowerInvariant(); bool yes = t == "1" || t.StartsWith("grace") || t.StartsWith("grâce") || t.Contains("👍") || t.StartsWith("pitié"), no = t == "2" || t.StartsWith("combat") || t.StartsWith("bagarre") || t.Contains("👎"); if (!yes && !no) return false;
+            if (c._voted.Add(id)) { if (yes) c._mercy++; else c._fight++; } return true;
+        }
+
+        void UpdateJudge(float now)
+        {
+            if (_judged == null || !_judged.Alive || !_judged.Surrendered) { if (_judgeText != null) { Destroy(_judgeText.gameObject); _judgeText = null; } _judged = null; return; }
+            var rig = VRRig.Instance; if (rig == null) return; if (_judgeText == null) { _judgeText = WristDisplay.MakeText(null, "Verdict", 0.022f, Color.white, TextAnchor.MiddleCenter); _judgeText.alignment = TextAlignment.Center; }
+            _judged.KeepKneeling(); int left = Mathf.CeilToInt(_judgeEnd - now); _judgeText.text = "<color=#7dff9a>1  GRÂCE  " + _mercy + "</color>     <color=#ff8a70>2  COMBAT  " + _fight + "</color>\n<size=70>" + Mathf.Max(0, left) + "</size>"; var p = _judged.HeadPosition + Vector3.up * 1.0f; var d = p - rig.Head.position; _judgeText.transform.SetPositionAndRotation(p, Quaternion.LookRotation(d)); _judgeText.transform.localScale = Vector3.one * Mathf.Clamp(d.magnitude * 0.28f, 0.8f, 4f);
+            if (now < _judgeEnd) return; var e = _judged; _judged = null; Destroy(_judgeText.gameObject); _judgeText = null; bool mercy = _mercy == _fight ? Random.value < 0.6f : _mercy > _fight;
+            if (mercy) { e.Pardon(); Credits.Add(20, e.HeadPosition + Vector3.up * 0.5f); _roarAt = now + 0.01f; Excite(0.9f, 5f); Toast.Show("LE PUBLIC ACCORDE SA GRÂCE", "Il quitte l'arène", "Beau geste : +20 ◆", new Color(0.5f, 1f, 0.65f), 3.5f, "✓", "ui/mission"); }
+            else { e.FightAgain(); _nextVoice = 0f; Voice("ambience/crowd_roar", 0.7f, 4f); Excite(1f, 6f); Toast.Show("LE PUBLIC VEUT UN COMBAT !", "Il reprend une arme", "En garde !", new Color(1f, 0.5f, 0.3f), 3f, "⚔", "power/summon"); }
         }
 
         // ───────────────────────── Spectateurs du live ─────────────────────────
@@ -195,7 +223,7 @@ namespace BlockForge.Voxel
             var f = Sit(new Viewer(string.IsNullOrEmpty(m.n) ? m.u : m.n, m.u, m.av)); if (f == null) return;
             if (m.t == "gift" || m.t == "follow" || m.t == "sub" || m.t == "share") { f.Solo = 7f; if (m.t == "gift") { Excite(Mathf.Clamp01(0.4f + m.c * 0.05f), 4f); Voice("ambience/crowd_cheer", 0.5f, 5f); } }
             else if (m.t == "like") { f.Solo = Mathf.Max(f.Solo, 2f); _likes += Mathf.Max(1, m.c); if (_likes >= 60) { Excite(Mathf.Clamp(0.22f + _likes * 0.0012f, 0.22f, 0.8f), 3f); Voice("ambience/crowd_clap", 0.35f, 7f); _likes = 0; } }      // les likes font applaudir les tribunes
-            if (m.t == "chat" && !string.IsNullOrEmpty(m.m)) Say(f, m.m);
+            if (m.t == "chat" && !string.IsNullOrEmpty(m.m)) { Vote(m.u, m.m); Say(f, m.m); }
         }
 
         /// <summary>Donne une place au premier rang à un spectateur du live (ou retrouve la sienne).</summary>

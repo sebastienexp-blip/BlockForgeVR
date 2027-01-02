@@ -358,8 +358,17 @@ namespace BlockForge.Enemies
         public void Surrender()
         {
             if (!Alive || _gaveUp || !MeleeFighter || Crawling || Swimming) return; _gaveUp = true; _gaveUpAt = Time.time; DropHeld(); _attackT = -1f; _fearUntil = 0f; _engageUntil = 0f; Faction = Faction.Villager; _targetChar = null; _targetAnimal = null;
-            Say(Mercy[Random.Range(0, Mercy.Length)]); _nextTalk = Time.time + 999f; Face?.Show(Expression.Fear, 30f); ArenaCrowd.Applaud(); SurvivalMode.OnKill();
+            Say(Mercy[Random.Range(0, Mercy.Length)]); _nextTalk = Time.time + 999f; Face?.Show(Expression.Fear, 30f); ArenaCrowd.Applaud(); SurvivalMode.OnKill(); ArenaCrowd.Judge(this);
         }
+
+        /// <summary>Verdict du public : on le laisse partir tout de suite.</summary>
+        public void Pardon() { if (_gaveUp && Alive) _gaveUpAt = Time.time - 20f; }
+        /// <summary>Verdict du public : il ramasse une arme et reprend le duel, requinqué.</summary>
+        public void FightAgain()
+        {
+            if (!_gaveUp || !Alive) return; _gaveUp = false; Faction = Faction.Bandit; _fearUntil = 0f; HealBy(45f); EquipHeld(Random.value < 0.5f ? Items.ItemKind.RSword : Items.ItemKind.RAxe); _hitDamage = Mathf.Max(_hitDamage, 14f); _nextTalk = Time.time; Say(Random.value < 0.5f ? "Alors on se bat !" : "Tu vas le regretter !"); Face?.Show(Expression.Angry, 4f); _noFar = Time.time + 20f;
+        }
+        public void KeepKneeling() { if (_gaveUp) _gaveUpAt = Time.time; }
 
         /// <summary>À genoux, mains en l'air, il tremble.</summary>
         void SurrenderStep(VRRig rig, float dt)

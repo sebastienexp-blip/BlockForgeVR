@@ -45,9 +45,9 @@ namespace BlockForge
         static void InitMats()
         {
             if (_bloodMat != null) return;
-            _bloodMat = Mats.Lit(new Color(0.42f, 0.015f, 0.025f), 0.88f);
-            _bloodDark = Mats.Lit(new Color(0.26f, 0.006f, 0.012f), 0.9f);
-            _poolMat = Mats.Lit(new Color(0.2f, 0.004f, 0.01f), 0.95f);
+            _bloodMat = Mats.Lit(new Color(0.44f, 0.014f, 0.020f), 0.74f);      // (trop lisse, le sang reflétait le ciel et virait au violet)
+            _bloodDark = Mats.Lit(new Color(0.27f, 0.006f, 0.010f), 0.62f);
+            _poolMat = Mats.Lit(new Color(0.24f, 0.004f, 0.008f), 0.84f);
             _lipMat = Mats.Lit(new Color(0.55f, 0.16f, 0.14f), 0.55f);
             _rawMat = Mats.Lit(new Color(0.62f, 0.06f, 0.07f), 0.8f);
             _deepMat = Mats.Lit(new Color(0.16f, 0.0f, 0.01f), 0.9f);
