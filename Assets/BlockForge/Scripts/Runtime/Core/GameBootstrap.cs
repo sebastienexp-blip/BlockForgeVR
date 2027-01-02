@@ -90,6 +90,7 @@ namespace BlockForge
             WaterPhysics.Create();
             Live.LiveLink.Create();
             ArenaCrowd.Create();
+            XRayVision.Create();
             CaptureDirector.TryStart();
         }
 

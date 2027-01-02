@@ -30,7 +30,7 @@ namespace BlockForge.Voxel
         sealed class Fan { public string Id; public GameObject Go; public Material M; public int Seat; public float Solo, Last, SayUntil; public Transform Bubble; public TextMesh Text; public Transform Bg; }
 
         Transform _root; Material _mat; Coroutine _job; readonly List<Seat> _front = new List<Seat>(); readonly List<Fan> _fans = new List<Fan>();
-        float _ex, _until, _level, _boo, _booUntil, _ola = -10f, _olaPow, _nextOla, _nextVoice, _roarAt, _killT; int _streak;
+        float _ex, _until, _level, _boo, _booUntil, _ola = -10f, _olaPow, _nextOla, _nextVoice, _roarAt, _killT; int _streak, _likes;
 
         public static void Create()
         {
@@ -183,7 +183,7 @@ namespace BlockForge.Voxel
             if (m.t != "chat" && m.t != "gift" && m.t != "like" && m.t != "follow" && m.t != "share" && m.t != "join" && m.t != "sub") return;
             var f = Sit(new Viewer(string.IsNullOrEmpty(m.n) ? m.u : m.n, m.u, m.av)); if (f == null) return;
             if (m.t == "gift" || m.t == "follow" || m.t == "sub" || m.t == "share") { f.Solo = 7f; if (m.t == "gift") { Excite(Mathf.Clamp01(0.4f + m.c * 0.05f), 4f); Voice("ambience/crowd_cheer", 0.5f, 5f); } }
-            else if (m.t == "like") f.Solo = Mathf.Max(f.Solo, 2f);
+            else if (m.t == "like") { f.Solo = Mathf.Max(f.Solo, 2f); _likes += Mathf.Max(1, m.c); if (_likes >= 60) { Excite(Mathf.Clamp(0.22f + _likes * 0.0012f, 0.22f, 0.8f), 3f); Voice("ambience/crowd_clap", 0.35f, 7f); _likes = 0; } }      // les likes font applaudir les tribunes
             if (m.t == "chat" && !string.IsNullOrEmpty(m.m)) Say(f, m.m);
         }
 

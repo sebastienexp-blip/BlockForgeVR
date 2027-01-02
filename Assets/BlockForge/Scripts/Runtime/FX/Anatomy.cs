@@ -22,6 +22,7 @@ namespace BlockForge
         static Material[] _mats;
 
         public static Material Mat(M m) { Init(); return _mats[(int)m]; }
+        public static Material SkullMaterial { get { Init(); return _skullMat; } }
 
         static void Init()
         {

@@ -110,6 +110,8 @@ namespace BlockForge
         public static readonly int TntRain = Add("Invocations & monde", "Pluie de TNT", PowerKind.Hand, Red, "Gâchette : des TNT tombent du ciel autour du point visé.");
         public static readonly int SummonWeapons = Add("Invocations & monde", "Arsenal", PowerKind.Hand, White, "Gâchette : une arme au hasard apparaît devant vous.");
         public static readonly int Bridge = Add("Invocations & monde", "Pont de lumière", PowerKind.Hand, Ice, "Gâchette : un pont de verre se construit dans la direction visée.");
+        // ── v0.30 (toujours à la fin : les numéros sont enregistrés) ──
+        public static readonly int XRay = Add("Défense & corps", "Vision rayons X", PowerKind.Passive, Ice, "Vois le squelette et le cœur des corps proches à travers la peau. Os fêlés en orange, os brisés en rouge.");
 
         // ── État ──
         public static bool Has(int id) => On.Contains(id);

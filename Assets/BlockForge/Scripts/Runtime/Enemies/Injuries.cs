@@ -21,6 +21,7 @@ namespace BlockForge.Enemies
         /// <summary>Nombre d'os brisés (statistiques et vérifications automatiques).</summary>
         public int BrokenBones { get; private set; }
         public bool NeckBroken => _neck;
+        public int BrokenRibs => _ribs; public bool SkullBroken => _skull;
         bool HasBones => !NoGore && Kind != EnemyKind.Golem && Kind != EnemyKind.Dummy;
         bool IsSkeleton => Spec != null && Spec.Skeleton;
 
