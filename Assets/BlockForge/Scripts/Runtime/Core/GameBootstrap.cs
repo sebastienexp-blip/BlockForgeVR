@@ -88,6 +88,7 @@ namespace BlockForge
             Petting.Create();
             WaterPhysics.Create();
             Live.LiveLink.Create();
+            ArenaCrowd.Create();
             CaptureDirector.TryStart();
         }
 

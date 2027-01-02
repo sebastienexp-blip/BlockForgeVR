@@ -480,7 +480,8 @@ namespace BlockForge.Player
             _flash = Mathf.Clamp01(_flash + amount / 30f);
             Sfx.Play(Sfx.Hurt, Head.position, 0.8f, Random.Range(0.9f, 1.1f));
             XRInput.Left.Haptic(0.8f, 0.15f); XRInput.Right.Haptic(0.8f, 0.15f);
-            if (Health <= 0f) { Stats.Deaths++; Respawn(); }
+            if (amount > 16f && Health > 0f) ArenaCrowd.Gasp();
+            if (Health <= 0f) { Stats.Deaths++; ArenaCrowd.Boo(); Respawn(); }
         }
 
         public void Knockback(Vector3 v)
@@ -503,6 +504,9 @@ namespace BlockForge.Player
             LeftHand.Teleport(); RightHand.Teleport(); _prevOk = false; Carrying = false; CarryVelocity = Vector3.zero;
         }
 
+        /// <summary>Fait tourner le joueur sur lui-même (guidon de la moto volante).</summary>
+        public void TurnBy(float angle) { if (Mathf.Abs(angle) > 1e-4f) RotateAroundHead(angle); }
+
         void RotateAroundHead(float angle)
         {
             var pivot = Head.position;
@@ -514,7 +518,7 @@ namespace BlockForge.Player
 
         public void Respawn()
         {
-            Cosmos.Ship.Eject();
+            Cosmos.Ship.Eject(); Cosmos.Speeder.Eject();
             _maxHp = MaxHealth; Health = _maxHp;
             _vy = 0f; _knock = Vector3.zero;
             LeftHand.ReleaseAll(); RightHand.ReleaseAll();

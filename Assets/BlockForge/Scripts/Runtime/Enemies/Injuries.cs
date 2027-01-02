@@ -95,7 +95,7 @@ namespace BlockForge.Enemies
             Loosen(p, shin || p == _lArmL || p == _lArmR ? 65f : 40f);
             SetDrives(_spring, _damper);
             Sfx.Play("combat/bone_snap", point, 1f, Random.Range(0.92f, 1.08f) * (arm ? 1.06f : 0.9f));
-            if (open) Sfx.Play("combat/bone_crunch", point, 0.85f, Random.Range(0.9f, 1.05f));
+            if (open) { Sfx.Play("combat/bone_crunch", point, 0.85f, Random.Range(0.9f, 1.05f)); ArenaCrowd.Gasp(); }
             var n = (point - p.Body.worldCenterOfMass); n = n.sqrMagnitude > 1e-5f ? n.normalized : p.transform.forward;
             if (open && GoreOn) Gore.OpenFracture(p.transform, point, n, p.transform.up * (Random.value < 0.5f ? 1f : -1f), p.Thick * 0.13f, this);
             else Gore.Hematoma(p.transform, point, n, 0.12f * _scale, 1f);
@@ -154,7 +154,7 @@ namespace BlockForge.Enemies
             Loosen(_head, 45f);
             Sfx.Play("combat/neck_snap", _head.transform.position, 1f, Random.Range(0.96f, 1.04f));
             if (IsSkeleton) { Sever(_head); return; }
-            Stats.Bones++; Achievements.Set("neck", 1);
+            Stats.Bones++; Achievements.Set("neck", 1); ArenaCrowd.Gasp();
             if (Alive) Die();
         }
 
@@ -217,6 +217,19 @@ namespace BlockForge.Enemies
             }
         }
 
+        float _nextRun;
+        /// <summary>Renversé par un véhicule : projeté, et les jambes cassent à grande vitesse.</summary>
+        public bool RunOver(RagdollPart part, Vector3 vel, float speed)
+        {
+            if (Time.time < _nextRun) return false; _nextRun = Time.time + 0.8f;
+            float dmg = Mathf.Clamp((speed - 5f) * 2.4f, 4f, 70f); var at = part.transform.position;
+            TakeHit(part, dmg, false, vel * 6f, at); Sfx.Play(dmg > 30f ? "combat/punch_heavy" : "combat/punch_body", at, 0.9f, 0.8f);
+            foreach (var p in _parts) if (p != null && !p.Detached && !p.Body.isKinematic) p.Body.AddForce((vel * 0.45f + Vector3.up * Mathf.Min(5f, speed * 0.22f)), ForceMode.VelocityChange);
+            if (Alive) Stun(Mathf.Clamp(speed * 0.1f, 1f, 3f));
+            if (speed > 15f) { BoneHit(Random.value < 0.5f ? _lLegL : _lLegR, at, vel, dmg, false); if (speed > 24f) BoneHit(_chest, at, vel, dmg, false); }
+            return true;
+        }
+
         // ───────────────────────── Lames ─────────────────────────
         /// <summary>Puissance (vitesse × masse) nécessaire pour trancher net. Une entaille déjà ouverte facilite la suite.</summary>
         public float CutNeed(RagdollPart p)
@@ -261,6 +274,7 @@ namespace BlockForge.Enemies
                       : headless ? Random.Range(1.3f, 2.1f)
                       : _neck ? 0.35f
                       : Blood <= 0f ? 2.2f : Random.Range(0.8f, 1.35f);
+            if (headless && IsHostile) ArenaCrowd.Gasp();
             _spasmPower = headless ? 1f : _neck ? 0.25f : 0.5f;
             _spasmEnd = Time.time + _collapse + (headless ? Random.Range(4f, 7f) : Random.Range(1.5f, 3.5f));
             if (Kind == EnemyKind.Dummy || Kind == EnemyKind.Golem || IsSkeleton) _spasmEnd = 0f;
@@ -360,7 +374,7 @@ namespace BlockForge.Enemies
                     bool metal = dealer.Metal && _heldVis != null;
                     Sfx.Play(metal ? "combat/parry" : "combat/punch_heavy", q, 1f, Random.Range(0.96f, 1.05f));
                     if (metal) { FX.Sparks(q, 18); FX.Glow(q, new Color(1f, 0.8f, 0.45f), 0.5f, 0.09f); }
-                    h.Ctrl.Haptic(0.9f, 0.09f); Achievements.Add("parade"); Parries++;
+                    h.Ctrl.Haptic(0.9f, 0.09f); Achievements.Add("parade"); Parries++; ArenaCrowd.Applaud();
                     return;
                 }
             }

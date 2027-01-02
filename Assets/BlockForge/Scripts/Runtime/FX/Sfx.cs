@@ -222,6 +222,7 @@ namespace BlockForge
         /// <summary>La foule de l'arène acclame (ennemi vaincu, sommet atteint…).</summary>
         public static void Cheer()
         {
+            if (ArenaCrowd.Here) { ArenaCrowd.Victory(); return; }
             if (_inst == null || Time.time < _inst._nextCheerAllowed || VoxelWorld.Instance == null || VoxelWorld.Instance.CurrentMap != 1) return;
             _inst._nextCheerAllowed = Time.time + 6f;
             Play2D("ambience/crowd_cheer", 0.55f * Settings.AmbienceVolume);

@@ -66,7 +66,7 @@ namespace BlockForge.Voxel
                         hgt[i, j] = Mathf.Lerp(src[i, j], m, k);
                     }
             }
-            bool sea = map == 0 || map == VoxelWorld.IslandMap || map == VoxelWorld.HouseMap || (planet && pd.Liquid != Liquid.Aucun);
+            bool sea = HasSea = map == 0 || map == VoxelWorld.IslandMap || map == VoxelWorld.HouseMap || (planet && pd.Liquid != Liquid.Aucun);
 
             // Maillage lisse partagé : position enroulée sur la planète, normale du relief, coordonnées d'origine pour le shader
             var verts = new Vector3[nx * nz]; var norms = new Vector3[nx * nz]; var uv0 = new Vector2[nx * nz]; var uv1 = new Vector2[nx * nz]; var ok = new bool[nx * nz]; var tris = new List<int>((nx - 1) * (nz - 1) * 6);
@@ -141,6 +141,8 @@ namespace BlockForge.Voxel
         }
 
         /// <summary>Cache ou montre le paysage lointain (quand on est dans la maison).</summary>
+        /// <summary>Une mer entoure la zone en blocs.</summary>
+        public static bool HasSea { get; private set; }
         public static void Show(bool on) { if (_inst != null) foreach (var r in _inst.GetComponentsInChildren<Renderer>(true)) r.enabled = on; }
         static PlanetDef _planet;
 

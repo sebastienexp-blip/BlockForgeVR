@@ -19,7 +19,8 @@ namespace BlockForge.Cosmos
         public static readonly string[] PaintNames = { "rouge course", "bleu nuit", "vert émeraude", "or", "violet", "noir mat", "orange", "rose" };
         static readonly Color[] PaintCols = { new Color(0.80f, 0.16f, 0.10f), new Color(0.10f, 0.24f, 0.72f), new Color(0.06f, 0.52f, 0.30f), new Color(0.95f, 0.68f, 0.18f), new Color(0.45f, 0.18f, 0.72f), new Color(0.07f, 0.07f, 0.08f), new Color(0.95f, 0.42f, 0.06f), new Color(0.95f, 0.35f, 0.58f) };
         public static int Paint => Mathf.Clamp(PlayerPrefs.GetInt("bf_paint", 0), 0, PaintCols.Length - 1);
-        public static void NextPaint() { PlayerPrefs.SetInt("bf_paint", (Paint + 1) % PaintCols.Length); if (Instance != null && Instance._paintM != null) { Instance._paintM.SetColor("_BaseColor", PaintCols[Paint]); } Toast.Show("PEINTURE", "Vaisseau " + PaintNames[Paint], "", PaintCols[Paint] * 1.3f, 2.5f, "●"); }
+        public static Color PaintColor => PaintCols[Paint];
+        public static void NextPaint() { PlayerPrefs.SetInt("bf_paint", (Paint + 1) % PaintCols.Length); if (Instance != null && Instance._paintM != null) { Instance._paintM.SetColor("_BaseColor", PaintCols[Paint]); } Speeder.Repaint(); Toast.Show("PEINTURE", "Vaisseau " + PaintNames[Paint], "", PaintCols[Paint] * 1.3f, 2.5f, "●"); }
         static int Lvl(string k) => PlayerPrefs.GetInt("bf_up_" + k, 0);
         Material _paintM;
 
@@ -35,7 +36,7 @@ namespace BlockForge.Cosmos
         public static void Call()
         {
             var rig = VRRig.Instance; if (rig == null || SpaceTravel.Busy) return;
-            House.Exit(false);
+            Speeder.Eject(); House.Exit(false);
             if (Instance == null) { Instance = new GameObject("Vaisseau").AddComponent<Ship>(); Instance.Build(); VRRig.ExternalMove += Instance.Move; VoxelWorld.WorldReady += Instance.OnWorld; }
             if (Instance._aboard) return;
             var f = rig.Head.forward; f.y = 0f; f = f.sqrMagnitude > 0.01f ? f.normalized : Vector3.forward;

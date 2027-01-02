@@ -65,6 +65,7 @@ namespace BlockForge
             D("Combat", "survie", "Survivant", "Atteindre la vague 5 du mode survie", 5);
             D("Combat", "survie10", "Increvable", "Atteindre la vague 10 du mode survie", 10);
 
+            D("Aventure", "speeder", "Frelon", "Conduire la moto volante", 1);
             D("Espace", "space", "Premier pas vers les étoiles", "Atteindre l'espace", 1);
             D("Espace", "planet1", "Explorateur", "Se poser sur une autre planète", 1);
             D("Espace", "planet5", "Pionnier", "Découvrir 5 planètes", 5);

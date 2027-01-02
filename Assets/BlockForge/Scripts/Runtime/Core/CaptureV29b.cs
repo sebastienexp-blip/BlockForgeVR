@@ -55,6 +55,7 @@ namespace BlockForge
             if (part == "d") yield return PartD(w);
             if (part == "e") yield return PartE(w);
             if (part == "f") yield return PartF(w);
+            if (part == "g") yield return PartG(w);
             Debug.Log("[Capture] v29b-" + part + " terminé");
         }
 

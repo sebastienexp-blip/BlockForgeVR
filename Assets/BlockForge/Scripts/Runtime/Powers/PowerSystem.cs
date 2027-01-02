@@ -126,7 +126,7 @@ namespace BlockForge
             if (!menu && Powers.PowerMode && L.SecondaryDown) CycleHand(rig, 0);
 
             // Vol : double appui sur A
-            bool canFly = CanFly && !Cosmos.Ship.Aboard;
+            bool canFly = CanFly && !Cosmos.Ship.Aboard && !Cosmos.Speeder.Riding;
             if (!menu && canFly && R.PrimaryDown && !VRRig.ActionNear)
             {
                 // (avec le double saut mais sans pouvoir de vol, il faut trois appuis pour ne pas se gêner)
