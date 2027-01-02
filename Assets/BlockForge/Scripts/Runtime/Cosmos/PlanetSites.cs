@@ -69,14 +69,14 @@ namespace BlockForge.Cosmos
             {
                 var r = _rel[i]; var gem = r.T.GetChild(0); gem.localPosition = Vector3.up * Mathf.Sin(t * 1.6f + r.Ph) * 0.12f; gem.localRotation = Quaternion.Euler(0, t * 55f, 12f); float d = (r.T.position - c).magnitude; float hd = Mathf.Min((rig.LeftHand.transform.position - gem.position).magnitude, (rig.RightHand.transform.position - gem.position).magnitude); r.Beam.enabled = d > 5f;
                 if (d > 1.1f && hd > 0.35f) continue;
-                FX.Glow(gem.position, new Color(1f, 0.75f, 0.3f), 2.5f, 0.35f); FX.Sparks(gem.position, 22); Sfx.Play("ui/heart", gem.position, 0.9f, 1f); XRInput.Left.Haptic(0.4f, 0.1f); XRInput.Right.Haptic(0.4f, 0.1f); Destroy(r.T.gameObject); _rel.RemoveAt(i); _found++; Credits.Add(20, gem.position); Achievements.Add("relic");
+                FX.Glow(gem.position, new Color(1f, 0.75f, 0.3f), 2.5f, 0.35f); FX.Sparks(gem.position, 22); Sfx.Play("space/gem", gem.position, 1f, 1f); XRInput.Left.Haptic(0.4f, 0.1f); XRInput.Right.Haptic(0.4f, 0.1f); Destroy(r.T.gameObject); _rel.RemoveAt(i); _found++; Credits.Add(20, gem.position); Achievements.Add("relic");
                 Toast.Show("RELIQUE " + _found + " / " + _total, _found == _total ? "Toutes les reliques trouvées !   +80 ◆" : "Relique ancienne", _found == _total ? "Ce monde n'a plus de secret pour toi." : "Cherche les autres rayons dorés à l'horizon.", new Color(1f, 0.75f, 0.35f), 3.5f, "◆"); if (_found == _total) Credits.Add(80);
             }
             if (_mono != Vector3.zero)
             {
                 bool near = !_spoke && (new Vector2(c.x - _mono.x, c.z - _mono.z)).magnitude < 4.2f && Mathf.Abs(c.y - _mono.y) < 6f && !GameMenu.AnyOpen; if (_prompt == null && near) { _prompt = WristDisplay.MakeText(_root, "Invite", 0.014f, new Color(0.7f, 0.95f, 1f), TextAnchor.MiddleCenter); _prompt.text = "A : toucher le monolithe"; }
                 if (near) VRRig.OfferAction(); if (_prompt != null) { _prompt.gameObject.SetActive(near); var d = c - _mono; d.y = 0; _prompt.transform.position = _mono + d.normalized * 2.1f + Vector3.up * 1.5f; _prompt.transform.rotation = Quaternion.LookRotation(_prompt.transform.position - rig.Head.position); }
-                if (near && XRInput.Right.PrimaryDown) { _spoke = true; Credits.Add(50, _mono + Vector3.up * 3f); Achievements.Add("monolith"); Sfx.Play("power/summon", _mono, 1f, 0.6f); FX.Glow(_mono + Vector3.up * 5f, new Color(0.5f, 0.9f, 1f), 14f, 0.8f); Toast.Show("LE MONOLITHE MURMURE", Words[Mathf.Abs(StarSystem.Here.Seed + Settings.SiteX) % Words.Length], "+50 ◆", new Color(0.6f, 0.9f, 1f), 7f, "✦", "ui/discover"); }
+                if (near && XRInput.Right.PrimaryDown) { _spoke = true; Credits.Add(50, _mono + Vector3.up * 3f); Achievements.Add("monolith"); Sfx.Play("space/monolith", _mono + Vector3.up * 2f, 1f, 1f); FX.Glow(_mono + Vector3.up * 5f, new Color(0.5f, 0.9f, 1f), 14f, 0.8f); Toast.Show("LE MONOLITHE MURMURE", Words[Mathf.Abs(StarSystem.Here.Seed + Settings.SiteX) % Words.Length], "+50 ◆", new Color(0.6f, 0.9f, 1f), 7f, "✦", "ui/discover"); }
             }
         }
 

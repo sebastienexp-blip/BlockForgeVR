@@ -48,7 +48,7 @@ namespace BlockForge.Live
         readonly List<(Renderer photo, TextMesh name, TextMesh info, GameObject frame)> _wall = new List<(Renderer, TextMesh, TextMesh, GameObject)>();
         readonly List<(Renderer photo, TextMesh name)> _today = new List<(Renderer, TextMesh)>();
         readonly List<(Renderer photo, TextMesh name, Func<Legend, int> key, string unit)> _honors = new List<(Renderer, TextMesh, Func<Legend, int>, string)>();
-        Transform _crown;
+        Transform _crown; AudioSource _choir;
 
         // dimensions du temple (mètres)
         const float Wd = 16f, Dp = 13f, StepH = 0.22f, Steps = 4, ColH = 6.2f;
@@ -244,7 +244,7 @@ namespace BlockForge.Live
             if (!_root.gameObject.activeSelf) _root.gameObject.SetActive(true);
             if (Time.unscaledTime > _nextCheck)
             {
-                _nextCheck = Time.unscaledTime + 3f;
+                _nextCheck = Time.unscaledTime + 3f; if (_choir != null) _choir.volume = 0.4f * Settings.AmbienceVolume;
                 if (_shownVersion != Version + LiveStats.Fans.Count * 31) { _shownVersion = Version + LiveStats.Fans.Count * 31; Refresh(); }
             }
             if (_crown != null) _crown.localRotation = Quaternion.Euler(0f, Time.time * 40f, 0f) * Quaternion.Euler(0f, 0f, Mathf.Sin(Time.time * 1.3f) * 4f);
@@ -465,6 +465,8 @@ namespace BlockForge.Live
             _root = new GameObject("Temple").transform;
             _root.SetParent(transform, false);
             _root.position = c; _root.rotation = Quaternion.Euler(0f, yaw, 0f);
+            // chœur doux, audible en s'approchant
+            _choir = new GameObject("Chœur").AddComponent<AudioSource>(); _choir.transform.SetParent(_root, false); _choir.transform.localPosition = new Vector3(0f, 4f, 0f); _choir.clip = Sfx.First("ambience/pantheon_loop"); _choir.loop = true; _choir.spatialBlend = 1f; _choir.rolloffMode = AudioRolloffMode.Linear; _choir.minDistance = 4f; _choir.maxDistance = 26f; _choir.dopplerLevel = 0f; _choir.volume = 0.4f * Settings.AmbienceVolume; if (_choir.clip != null) _choir.Play();
             var R = _root;
             // L'entrée est du côté -Z local, le fond (mur des légendes) du côté +Z.
             float top = StepH * Steps;

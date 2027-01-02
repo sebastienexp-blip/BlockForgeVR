@@ -30,7 +30,7 @@ namespace BlockForge
                 if (best == null) _t = Mathf.Max(0f, _t - 0.3f); if (best == null && _t <= 0f) _a = null;
             }
             if (_a == null || _a.IsDead) { Hide(); return; }
-            _t += Time.deltaTime; if (_t < 0.25f) return;
+            float was = _t; _t += Time.deltaTime; if (_t < 0.25f) return; if (was < 0.25f) Sfx.Play2D("ui/scan", 0.22f, 1f);
             if (_m == null) { _m = WristDisplay.MakeText(null, "Analyse", 0.02f, new Color(0.5f, 0.95f, 1f), TextAnchor.MiddleCenter); _m.alignment = TextAlignment.Center; }
             float f = Mathf.Clamp01((_t - 0.25f) / 1.3f); int n = Mathf.RoundToInt(f * 12f); _m.gameObject.SetActive(true); _m.text = "<size=70>ANALYSE</size>\n" + new string('█', n) + "<color=#3a5a66>" + new string('█', 12 - n) + "</color>";
             var p = Mid(_a) + Vector3.up * (_a.Sp.Body.y * 0.5f + 0.45f + _a.Sp.Neck * 0.6f); var v = p - h.position; _m.transform.position = p; _m.transform.rotation = Quaternion.LookRotation(v); _m.transform.localScale = Vector3.one * Mathf.Clamp(v.magnitude * 0.11f, 0.3f, 1.8f);
@@ -43,7 +43,7 @@ namespace BlockForge
         {
             var s = a.Sp; PlayerPrefs.SetInt("bfe." + s.Name, 1); PlayerPrefs.SetInt("bfe.n", Count + 1); bool alien = !Cosmos.StarSystem.Here.Home; int pay = alien ? 15 : 5; Credits.Add(pay, Mid(a) + Vector3.up * 0.6f); Achievements.Add("scan");
             string t = s.Temper == Temper.Hostile ? "Hostile" : s.Temper == Temper.Neutral ? "Méfiant" : "Paisible", hab = s.Habitat == Habitat.Air ? "volant" : s.Habitat == Habitat.Water ? "aquatique" : "terrestre"; float size = s.LegHeight + s.Body.y + s.Neck * 0.7f;
-            Toast.Show(alien ? "NOUVELLE ESPÈCE EXTRATERRESTRE" : "NOUVELLE ESPÈCE", s.Name, t + ", " + hab + "  ·  hauteur " + size.ToString("0.0") + " m  ·  " + Mathf.RoundToInt(s.Weight * 45f) + " kg\nEncyclopédie : " + Count + " espèces   +" + pay + " ◆", new Color(0.5f, 0.95f, 0.85f), 4f, "●", "ui/pop");
+            Toast.Show(alien ? "NOUVELLE ESPÈCE EXTRATERRESTRE" : "NOUVELLE ESPÈCE", s.Name, t + ", " + hab + "  ·  hauteur " + size.ToString("0.0") + " m  ·  " + Mathf.RoundToInt(s.Weight * 45f) + " kg\nEncyclopédie : " + Count + " espèces   +" + pay + " ◆", new Color(0.5f, 0.95f, 0.85f), 4f, "●", "ui/scan_done");
         }
     }
 }

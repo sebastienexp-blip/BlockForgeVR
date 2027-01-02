@@ -77,7 +77,7 @@ namespace BlockForge
         {
             if (story) { _step++; _prog = 0; }
             Save(); Credits.Add(m.Pay); var nx = story ? Current : null;
-            Toast.Show(story ? "MISSION ACCOMPLIE" : "MISSION DU JOUR", m.Title + "   +" + m.Pay + " ◆", nx != null ? "Suivante : " + nx.Title + "\n" + nx.Info : m.Info, new Color(0.45f, 0.95f, 0.75f), 5.5f, "✓", "ui/discover");
+            Toast.Show(story ? "MISSION ACCOMPLIE" : "MISSION DU JOUR", m.Title + "   +" + m.Pay + " ◆", nx != null ? "Suivante : " + nx.Title + "\n" + nx.Info : m.Info, new Color(0.45f, 0.95f, 0.75f), 5.5f, "✓", "ui/mission");
         }
 
         void Update()

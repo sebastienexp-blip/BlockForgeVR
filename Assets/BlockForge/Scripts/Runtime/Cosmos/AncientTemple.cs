@@ -110,7 +110,7 @@ namespace BlockForge.Cosmos
         void Loot(Vector3 ce)
         {
             _st = St.Looted; PlayerPrefs.SetInt(_key, 1); _seal.enabled = false; if (_prompt != null) Destroy(_prompt.gameObject); int h = Hearts; bool up = h < 10; if (up) PlayerPrefs.SetInt("bf_hearts", h + 1); PlayerPrefs.Save(); Credits.Add(150, ce); VRRig.Instance.Heal();
-            Sfx.Play("power/heal", ce, 1f, 0.8f); Sfx.Play2D("ui/discover", 0.8f, 0.9f); for (int i = 0; i < 4; i++) FX.Glow(ce + Vector3.up * (0.2f + i * 0.35f), Color.Lerp(new Color(1f, 0.8f, 0.35f), _col, i / 4f), 2.4f - i * 0.35f, 1.1f); FX.Sparks(ce, 60); FX.Firework(ce + Vector3.up * 2.6f, new Color(1f, 0.8f, 0.35f), 0.35f); XRInput.Left.Haptic(0.7f, 0.4f); XRInput.Right.Haptic(0.7f, 0.4f);
+            Sfx.Play("space/chest_open", ce, 1f, 1f); Sfx.Play("power/heal", ce, 0.5f, 0.8f); for (int i = 0; i < 4; i++) FX.Glow(ce + Vector3.up * (0.2f + i * 0.35f), Color.Lerp(new Color(1f, 0.8f, 0.35f), _col, i / 4f), 2.4f - i * 0.35f, 1.1f); FX.Sparks(ce, 60); FX.Firework(ce + Vector3.up * 2.6f, new Color(1f, 0.8f, 0.35f), 0.35f); XRInput.Left.Haptic(0.7f, 0.4f); XRInput.Right.Haptic(0.7f, 0.4f);
             Toast.Show("TRÉSOR DU TEMPLE   +150 ◆", up ? "Cœur ancien : vie maximale " + Mathf.RoundToInt(VRRig.MaxHealth) : "Vie maximale déjà au plus haut", up ? "Chaque temple en cache un : 10 à trouver dans la galaxie (" + (h + 1) + " / 10)." : "Tu as trouvé les 10 cœurs anciens !", new Color(1f, 0.55f, 0.6f), 7f, "♥", "ui/heart");
         }
     }
@@ -127,7 +127,7 @@ namespace BlockForge.Cosmos
         public static Guardian Wake(Vector3 feet, Vector3 face, Color c, Vector3 home, float health = 950f, bool live = false)
         {
             var e = RagdollEnemy.SpawnGuardian(feet, Quaternion.LookRotation(face).eulerAngles.y); var g = new GameObject("Gardien ancien").AddComponent<Guardian>(); g._e = e; g._c = c; g._home = home; e.SetHealth(health * Settings.EnemyHealthMult); g._max = e.Health; g._next = Time.time + 3.2f; g.Dress(); if (!live) g.Bar();
-            WeatherSystem.Flash(feet + Vector3.up * 60f); FX.Dust(feet, new Color(0.55f, 0.52f, 0.5f), 60); Sfx.Play("creatures/golem", feet + Vector3.up * 2f, 1f, 0.55f); Sfx.Play("power/earthquake", feet, 1f, 0.8f); XRInput.Left.Haptic(0.8f, 0.5f); XRInput.Right.Haptic(0.8f, 0.5f);
+            WeatherSystem.Flash(feet + Vector3.up * 60f); FX.Dust(feet, new Color(0.55f, 0.52f, 0.5f), 60); Sfx.Play("space/guardian_roar", feet + Vector3.up * 2f, 1f, 1f); Sfx.Play("power/earthquake", feet, 1f, 0.8f); XRInput.Left.Haptic(0.8f, 0.5f); XRInput.Right.Haptic(0.8f, 0.5f);
             if (!live) Toast.Show("LE GARDIEN S'ÉVEILLE", "Gardien ancien", "Cercle au sol : saute ou recule   ·   Tirs : renvoie-les d'un coup de main ou d'arme", new Color(1f, 0.45f, 0.35f), 3.6f, "⚔", "power/summon"); return g;
         }
 
@@ -172,7 +172,7 @@ namespace BlockForge.Cosmos
             if (_e == null && !_done) { Destroy(gameObject); return; }      // supprimé depuis un menu : aucune explosion
             if (_done || !_e.Alive)
             {
-                if (!_done) { _done = true; var p = _e != null ? _e.Center : _home; for (int i = 0; i < 3; i++) FX.Explosion(p + Random.insideUnitSphere * 0.8f, 1.4f); FX.Dust(p, new Color(0.5f, 0.5f, 0.55f), 80); FX.Glow(p, _c, 9f, 0.7f); Sfx.Play("combat/explosion_far", p, 1f, 0.8f); Sfx.Play("creatures/golem", p, 1f, 0.45f); XRInput.Left.Haptic(1f, 0.5f); XRInput.Right.Haptic(1f, 0.5f); if (_bar != null) _bar.gameObject.SetActive(false); if (_ring != null) Destroy(_ring.gameObject); _runeM.SetColor("_BaseColor", Color.black); Destroy(gameObject, 4f); }
+                if (!_done) { _done = true; var p = _e != null ? _e.Center : _home; for (int i = 0; i < 3; i++) FX.Explosion(p + Random.insideUnitSphere * 0.8f, 1.4f); FX.Dust(p, new Color(0.5f, 0.5f, 0.55f), 80); FX.Glow(p, _c, 9f, 0.7f); Sfx.Play("combat/explosion_far", p, 1f, 0.8f); Sfx.Play("space/guardian_roar", p, 1f, 0.75f); XRInput.Left.Haptic(1f, 0.5f); XRInput.Right.Haptic(1f, 0.5f); if (_bar != null) _bar.gameObject.SetActive(false); if (_ring != null) Destroy(_ring.gameObject); _runeM.SetColor("_BaseColor", Color.black); Destroy(gameObject, 4f); }
                 return;
             }
             float h = Health01; var head = _e.HeadPosition; var to = rig.Head.position - head; to.y = 0f; float dist = to.magnitude;
@@ -187,7 +187,7 @@ namespace BlockForge.Cosmos
                 if (_slam >= 1.25f)
                 {
                     var c = _ring.position; Destroy(_ring.gameObject); _ring = null; _slam = -1f; for (int i = 0; i < 18; i++) { var d = Quaternion.Euler(0, i * 20f, 0) * Vector3.forward; FX.Dust(c + d * SlamR * 0.55f + Vector3.up * 0.2f, new Color(0.5f, 0.47f, 0.45f), 5); FX.Glow(c + d * SlamR * 0.8f + Vector3.up * 0.3f, _c, 1.2f, 0.3f); }
-                    FX.Glow(c + Vector3.up, new Color(1f, 0.6f, 0.3f), 9f, 0.25f); Sfx.Play("power/slam", c, 1f, 0.8f); Sfx.Play("combat/explosion_far", c, 0.8f, 0.9f); var f = rig.transform.position - c; float fy = f.y; f.y = 0f; float near = 1f - Mathf.Clamp01(f.magnitude / 14f); XRInput.Left.Haptic(near, 0.3f); XRInput.Right.Haptic(near, 0.3f);
+                    FX.Glow(c + Vector3.up, new Color(1f, 0.6f, 0.3f), 9f, 0.25f); Sfx.Play("space/guardian_slam", c, 1f, 1f); var f = rig.transform.position - c; float fy = f.y; f.y = 0f; float near = 1f - Mathf.Clamp01(f.magnitude / 14f); XRInput.Left.Haptic(near, 0.3f); XRInput.Right.Haptic(near, 0.3f);
                     if (f.magnitude < SlamR && fy < 0.55f && rig.Grounded) { rig.Damage(20f); rig.Knockback(f.normalized * 6f + Vector3.up * 5.5f); }
                 }
                 return;
@@ -195,15 +195,15 @@ namespace BlockForge.Cosmos
             // salve de tirs
             if (_bolts > 0)
             {
-                if (t > _nextBolt) { _bolts--; _nextBolt = t + 0.34f; var m = _core != null ? _core.transform.position + _core.transform.forward * 0.2f : head; var aim = rig.Head.position + Vector3.down * 0.25f + Random.insideUnitSphere * 0.25f; Bolt.Fire(m, (aim - m).normalized * 11f, _c, _e); FX.Glow(m, _c, 1.6f, 0.15f); Sfx.Play("power/kiblast", m, 0.8f, 0.75f); }
+                if (t > _nextBolt) { _bolts--; _nextBolt = t + 0.34f; var m = _core != null ? _core.transform.position + _core.transform.forward * 0.2f : head; var aim = rig.Head.position + Vector3.down * 0.25f + Random.insideUnitSphere * 0.25f; Bolt.Fire(m, (aim - m).normalized * 11f, _c, _e); FX.Glow(m, _c, 1.6f, 0.15f); Sfx.Play("space/bolt", m, 0.9f, 1f); }
                 return;
             }
             if (t < _next || _e.Thrown) return; _next = t + Mathf.Lerp(2.6f, 4.6f, h) + Random.value;
             if (dist < SlamR + 0.8f && Random.value < 0.65f)
             {
-                _slam = 0f; var g = new GameObject("Cercle d'impact"); g.transform.position = Floor(_e.Center) + Vector3.up * 0.05f; g.AddComponent<MeshFilter>().sharedMesh = RingMesh(); var r = g.AddComponent<MeshRenderer>(); r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; _ringM = Mats.Fx(true, null, false, false, false, 1.4f); r.sharedMaterial = _ringM; _ring = g.transform; Sfx.Play("power/charge", g.transform.position, 1f, 0.7f);
+                _slam = 0f; var g = new GameObject("Cercle d'impact"); g.transform.position = Floor(_e.Center) + Vector3.up * 0.05f; g.AddComponent<MeshFilter>().sharedMesh = RingMesh(); var r = g.AddComponent<MeshRenderer>(); r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; _ringM = Mats.Fx(true, null, false, false, false, 1.4f); r.sharedMaterial = _ringM; _ring = g.transform; Sfx.Play("space/guardian_charge", g.transform.position, 1f, 1f);
             }
-            else { _bolts = h < 0.5f ? 5 : 3; _nextBolt = t + 0.5f; Sfx.Play("power/charge", head, 0.8f, 1.2f); FX.Glow(head, _c, 2.5f, 0.5f); }
+            else { _bolts = h < 0.5f ? 5 : 3; _nextBolt = t + 0.5f; Sfx.Play("space/guardian_charge", head, 0.7f, 1.35f); FX.Glow(head, _c, 2.5f, 0.5f); }
         }
         void OnDestroy() { if (_ring != null) Destroy(_ring.gameObject); }
     }

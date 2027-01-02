@@ -13,8 +13,8 @@ namespace BlockForge
         {
             if (n == 0) return;
             _v = Mathf.Max(0, Value + n); PlayerPrefs.SetInt("bf_credits", _v); Changed?.Invoke(n);
-            if (n > 0) { Achievements.Add("credit", n); if (at.HasValue) UI.FloatText.Show(at.Value, "+" + n + " ◆", new Color(0.55f, 0.95f, 1f)); Sfx.Play2D("ui/pop", 0.5f, 1.5f); }
+            if (n > 0) { Achievements.Add("credit", n); if (at.HasValue) UI.FloatText.Show(at.Value, "+" + n + " ◆", new Color(0.55f, 0.95f, 1f)); Sfx.Play2D("ui/coins", 0.4f, 1f); }
         }
-        public static bool Spend(int n) { if (Value < n) { Sfx.Play2D("ui/close", 0.6f, 0.6f); return false; } Add(-n); return true; }
+        public static bool Spend(int n) { if (Value < n) { Sfx.Play2D("ui/error", 0.35f, 1f); return false; } Add(-n); return true; }
     }
 }

@@ -20,11 +20,11 @@ namespace BlockForge
         static Sfx _inst;
         static readonly Dictionary<string, AudioClip[]> Groups = new Dictionary<string, AudioClip[]>();
         static readonly Dictionary<AudioClip, string> GroupOf = new Dictionary<AudioClip, string>();
-        static readonly string[] Folders = { "ambience", "animals", "blocks", "combat", "creatures", "power", "steps", "ui", "voices", "world", "guns", "ship", "vehicle" };
+        static readonly string[] Folders = { "ambience", "animals", "blocks", "combat", "creatures", "power", "steps", "ui", "voices", "world", "guns", "ship", "vehicle", "space", "planet" };
 
         AudioSource[] _pool;
         int _next;
-        AudioSource _wind, _highWind, _rain, _crickets, _crowd, _space, _underwater, _waves; float _shore, _nextShore;
+        AudioSource _planet, _place; string _planetKey = "", _placeKey = ""; AudioSource _wind, _highWind, _rain, _crickets, _crowd, _space, _underwater, _waves; float _shore, _nextShore;
         AudioLowPassFilter _muffle;
         float _rainTarget, _nextBird = 5f, _nextCheerAllowed;
         const int Rate = 44100;
@@ -63,6 +63,7 @@ namespace BlockForge
             _inst._space = _inst.Loop("Espace", "ambience/space_loop");
             _inst._waves = _inst.Loop("Vagues", "ambience/waves_loop");
             _inst._underwater = _inst.Loop("SousLEau", "ambience/underwater_loop");
+            _inst._planet = _inst.Loop("Planète", ""); _inst._place = _inst.Loop("Lieu", "");
         }
 
         static void LoadGroups()
@@ -253,7 +254,11 @@ namespace BlockForge
             Fade(_highWind, amb * 0.55f * height * (1f - space * 0.85f) * muff, dt);
             Fade(_space, amb * 0.45f * space, dt);
             Fade(_rain, _rainTarget * 0.6f * (1f - space) * muff, dt * 0.5f);
-            Fade(_crickets, amb * 0.3f * night * (storm ? 0.2f : 1f) * (1f - height) * (1f - space) * muff, dt * 0.5f);
+            var here = Cosmos.StarSystem.Here; bool earthly = here.Home || here.Type == Cosmos.PlanetType.Terre;
+            // Chaque type de planète a son ambiance ; les lieux clos (temple, station) ont la leur
+            string pk = here.Home || here.Airless ? "" : PlanetSound(here.Type), lk = Cosmos.Station.PlayerInside ? "space/station_loop" : Cosmos.AncientTemple.Inside ? "space/temple_loop" : "";
+            Ambience(_planet, ref _planetKey, pk, amb * 0.55f * (1f - space) * (1f - height * 0.8f) * (1f - 0.75f * SkySystem.Indoor) * muff, dt); Ambience(_place, ref _placeKey, lk, amb * (lk == "space/temple_loop" ? 0.6f : 0.4f), dt);
+            Fade(_crickets, !earthly ? 0f : amb * 0.3f * night * (storm ? 0.2f : 1f) * (1f - height) * (1f - space) * muff, dt * 0.5f);
             // Vagues : plus fortes au bord d'une grande étendue d'eau
             if (w != null && Time.unscaledTime > _nextShore)
             {
@@ -286,12 +291,29 @@ namespace BlockForge
             if (_nextBird <= 0f)
             {
                 _nextBird = Random.Range(3f, 10f);
-                if (amb > 0.01f && night < 0.3f && !storm && height < 0.5f && space < 0.1f && !under)
+                if (earthly && amb > 0.01f && night < 0.3f && !storm && height < 0.5f && space < 0.1f && !under)
                 {
                     var p = rig.Head.position + Random.onUnitSphere * Random.Range(8f, 20f); p.y = Mathf.Max(p.y, headY + Random.Range(3f, 8f));
                     Play("ambience/bird", p, amb * 0.55f, Random.Range(0.92f, 1.08f));
                 }
             }
+        }
+
+        static string PlanetSound(Cosmos.PlanetType t)
+        {
+            switch (t)
+            {
+                case Cosmos.PlanetType.Mars: case Cosmos.PlanetType.Desert: case Cosmos.PlanetType.Morte: return "planet/desert_loop";
+                case Cosmos.PlanetType.Glace: return "planet/ice_loop"; case Cosmos.PlanetType.Volcan: return "planet/lava_loop"; case Cosmos.PlanetType.Toxique: return "planet/toxic_loop";
+                case Cosmos.PlanetType.Cristal: case Cosmos.PlanetType.Exotique: return "planet/crystal_loop"; case Cosmos.PlanetType.Luxuriante: case Cosmos.PlanetType.Champignon: return "planet/jungle_loop"; default: return "";
+            }
+        }
+
+        /// <summary>Ambiance qui change de boucle : l'ancienne s'éteint avant que la nouvelle ne monte.</summary>
+        static void Ambience(AudioSource s, ref string now, string want, float vol, float dt)
+        {
+            if (s == null) return; if (now != want && s.volume < 0.01f) { now = want; s.Stop(); s.clip = want == "" ? null : First(want); if (s.clip != null) { s.time = Random.Range(0f, s.clip.length * 0.9f); s.Play(); } }
+            Fade(s, now == want && s.clip != null ? vol : 0f, dt * (now == want ? 1f : 2.5f));
         }
 
         static void Fade(AudioSource s, float target, float dt)

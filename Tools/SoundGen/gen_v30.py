@@ -157,4 +157,79 @@ def claps(sec, rate, people, sync):
     return y
 if want('ambience/crowd_clap'):
     sv('ambience/crowd_clap_0', reverb(claps(4, 5.4, 60, False) * adsr(4 * SR, .4, .1, 1, 1.4), 1.3, .35)); sv('ambience/crowd_clap_1', reverb(claps(4, 2.2, 55, True) * adsr(4 * SR, .2, .1, 1, .5), 1.3, .35))
+
+# ───────── Interface : missions, succès, analyse, crédits ─────────
+def bellnote(f, sec, g=1.0, dec=1.0): return modal([f, f * 2, f * 2.76, f * 4.07, f * 5.4], [.5 * dec, .3 * dec, .2 * dec, .1 * dec, .06 * dec], [1, .35, .28, .14, .08], sec, .0008) * g
+def seq(notes, sec, wet=.28):
+    y = np.zeros(int(sec * SR))
+    for p, f, g, d in notes: ev(y, bellnote(f, sec - p if sec - p > .2 else .2, g, d), p)
+    return reverb(y, 1.2, wet)
+sv('ui/mission', seq([(0, 392, .7, 1), (.11, 523.25, .8, 1), (.22, 659.25, .85, 1), (.36, 783.99, 1, 1.8), (.36, 1046.5, .5, 1.6), (.36, 523.25, .5, 1.6)], 1.9))
+sv('ui/achievement', seq([(0, 880, .6, .8), (.07, 1108.7, .7, .8), (.14, 1318.5, .8, 1), (.24, 1760, 1, 2), (.24, 880, .5, 2), (.31, 2217.5, .4, 1.6)], 2.0, .35))
+sv('ui/coins', sum_ := mix(*[at(bellnote(U(2100, 2500), .35, U(.5, 1), .35), .045 * k) for k in range(4)]))
+sv('ui/buy', mix(at(bellnote(1568, .6, .9, .6), 0), at(bellnote(2093, .8, 1, .9), .09), at(bp(nz(.08), 1800, 6000) * env(int(.08 * SR), .001, .012), 0) * .5))
+def tone(f, sec, a=.004, r=.03, k=.25): t = t_axis(sec); return (np.sin(2 * np.pi * f * t) + k * np.sin(4 * np.pi * f * t)) * adsr(len(t), a, .01, .85, r)
+sv('ui/error', mix(tone(196, .13), at(tone(155.6, .24), .15)))
+sv('ui/scan', mix(*[at(tone(900 + 130 * k, .035, .002, .012), .085 * k) * .8 for k in range(8)], bp(nz(.7), 2500, 5200) * .05 * np.sin(np.pi * t_axis(.7) / .7)))
+sv('ui/scan_done', reverb(mix(tone(1320, .07), at(tone(1760, .07), .08), at(tone(2640, .22, .004, .15), .16)), .6, .2))
+
+# ───────── Temple, gardien, coffre ─────────
+def growl(sec, f0, f1, k=1.0):
+    t = t_axis(sec); u = t / sec; f = f0 + (f1 - f0) * u + 5 * lp(nz(sec), 8) * 8; ph = np.cumsum(f) / SR; src = (np.mod(ph, 1) - .5) + .6 * (np.mod(ph * .5, 1) - .5) + .35 * nz(sec)
+    y = reson(src, 190, 3) + .8 * reson(src, 420, 4) + .5 * reson(src, 900, 5) + .25 * reson(src, 2100, 6); return np.tanh(y / np.std(y) * .8 * k) * np.sin(np.pi * np.clip(u * 1.02, 0, 1)) ** .5
+def stone(sec, d=3): t = t_axis(sec); g = np.clip(lp(nz(sec), 26) * 9, 0, 1.6); return (bp(nz(sec), 70, 900) * 1.2 + .35 * bp(nz(sec), 900, 3200)) * g * np.minimum(1, t * 12) * np.exp(-np.maximum(t - sec * .6, 0) * d * 3)
+for i in range(2): sv(f'space/guardian_roar_{i}', warm(reverb(mix(growl(2.2, U(52, 60), 34), at(stone(1.6), .1) * .5, thump(1.5, 40, 3) * .6), 2.2, .35, 2600), 1.6))
+sv('space/guardian_charge', reverb(mix(sweep(1.1, 70, 620) * .7, growl(1.1, 46, 74) * .4, *[at(bellnote(300 * 1.335 ** k, .5, .16, .5), .12 * k) for k in range(8)]), 1.2, .25))
+def slam(): y = np.zeros(int(2.2 * SR)); ev(y, thump(1.6, 36, 3.2), 0, 1.6); ev(y, bp(nz(1), 60, 1600) * env(int(SR), .002, .16), 0, 1.3); ev(y, stone(1.3, 2), .05, .6); [ev(y, snap(U(700, 1500), U(180, 360), .5), .05 + R.random() ** 1.6 * 1.2, U(.1, .4)) for _ in range(24)]; return warm(reverb(y, 1.8, .25, 2600), 2)
+for i in range(2): sv(f'space/guardian_slam_{i}', slam())
+def bolt(): s = .42; t = t_axis(s); f = 1500 * np.exp(-t * 7) + 170; ph = 2 * np.pi * np.cumsum(f) / SR; x = np.sin(ph) + .5 * np.sin(1.503 * ph) + .25 * np.sign(np.sin(ph * .5)); return reverb(np.tanh(x * 1.2) * np.exp(-t * 7.5) + hp(nz(s), 2500) * np.exp(-t * 45) * .5 + thump(s, 70, 14) * .7, .5, .15)
+for i in range(3): sv(f'space/bolt_{i}', bolt())
+def ret(): y = np.zeros(int(1.4 * SR)); ev(y, parry()[:int(1.3 * SR)], 0, .7); ev(y, sweep(.5, 300, 1900), .01, .55); ev(y, thump(.4, 90, 12), 0, .7); return tailfade(y, .3)
+for i in range(2): sv(f'space/bolt_parry_{i}', ret())
+sv('space/chest_open', reverb(mix(stone(1.5, 2) * .9, at(thump(.5, 60, 9), 1.15) * .9, at(snap(1300, 330), 1.16) * .5, *[at(bellnote(f, 2.2, .22, 2.2), 1.2 + .07 * k) for k, f in enumerate((523.25, 659.25, 783.99, 987.77, 1174.7, 1568))]), 2.0, .35))
+def drips(n, count, lo=700, hi=1900):
+    y = np.zeros(n)
+    for _ in range(count): d = .16; t = t_axis(d); f = U(lo, hi); q = np.sin(2 * np.pi * (f * t + f * 1.6 * t * t)) * np.exp(-t * 34); p = R.integers(0, n); m = len(q); idx = (p + np.arange(m)) % n; y[idx] += q * U(.15, 1)
+    return y
+def wrapverb(x, t60, damp):   # réverbération circulaire : la boucle reste parfaite
+    n = len(x); m = min(n, int(t60 * SR)); ir = np.zeros(n); ir[:m] = R.standard_normal(m) * np.exp(-6.9 * np.arange(m) / m); ir = lp(ir, damp); ir /= np.sqrt((ir ** 2).sum()); return np.fft.irfft(np.fft.rfft(x) * np.fft.rfft(ir), n)
+def tones(n, L): t = np.arange(n) / SR; T = n / SR; return sum(a * np.sin(2 * np.pi * round(f * T) / T * t + U(0, 6)) * (1 + m * np.sin(2 * np.pi * max(1, round(w * T)) / T * t + U(0, 6))) for f, a, m, w in L)
+n14 = SR * 14
+if want('space/temple_loop'): x = tones(n14, [(41, 1, .3, .14), (61.5, .7, .5, .21), (82.4, .45, .6, .09), (123, .2, .8, .3), (164.5, .1, .9, .17)]) * .5 + .35 * perio(n14, bell(140, .9)) + .5 * wrapverb(drips(n14, 11), 3, 4200) * 3; save('space/temple_loop', x / np.abs(x).max())
+if want('space/station_loop'): x = tones(n14, [(60, 1, .05, .1), (120, .6, .05, .2), (180, .25, .1, .3), (240, .12, .2, .14), (1830, .012, .9, .2)]) * .35 + .4 * perio(n14, bell(420, 1.3)) + .12 * perio(n14, bell(2600, .8)) * (1 + .4 * np.sin(2 * np.pi * np.arange(n14) / n14 * 3)); save('space/station_loop', x / np.abs(x).max())
+sv('space/beacon', reverb(mix(tone(740, .11), at(tone(740, .11), .18), at(tone(740, .11), .36), at(tone(554.4, .34), .56)) + .03 * hp(nz(.9), 2000), .9, .3))
+sv('space/hatch', warm(reverb(mix(bp(nz(.9), 900, 6500) * env(int(.9 * SR), .01, .22) * .8, at(stone(.9, 2), .1) * .5, at(door(), .75)), .7, .2), 1.6))
+def chirp(): y = np.zeros(int(.8 * SR)); p = 0; [(ev(y, (lambda d, a, b: (np.sin(2 * np.pi * np.cumsum(np.linspace(a, b, int(d * SR))) / SR) + .3 * np.sin(4 * np.pi * np.cumsum(np.linspace(a, b, int(d * SR))) / SR)) * adsr(int(d * SR), .004, .01, .8, .02))(U(.05, .13), U(900, 2600), U(900, 2900)), .02 + k * .13, U(.5, 1))) for k in range(int(R.integers(3, 6)))]; return reverb(y, .3, .12)
+for i in range(4): sv(f'space/drone_{i}', chirp())
+for i in range(2): sv(f'space/worm_roar_{i}', warm(reverb(mix(growl(2.8, U(38, 44), 24, 1.3), at(growl(1.6, 130, 74), .25) * .4, bp(nz(2.8), 200, 2600) * np.sin(np.pi * t_axis(2.8) / 2.8) * .3), 2.4, .35, 3000), 1.8))
+if want('space/worm_loop'): n = SR * 6; x = 1.3 * perio(n, bell(48, .7)) * (1 + .35 * np.sin(2 * np.pi * np.arange(n) / SR * 3)) + .55 * perio(n, bell(260, 1)) * np.clip(1 + .8 * perio(n, bell(11, .6)), 0, 3) + .15 * perio(n, bell(1900, .9)); save('space/worm_loop', np.tanh(x * .6))
+sv('space/gem', reverb(mix(snap(2600, 900, .6) * .5, *[at(bellnote(f, 1.3, .5, 1.3), .03 * k) for k, f in enumerate((1318.5, 1661.2, 1975.5, 2637))]), 1.4, .35))
+sv('space/monolith', reverb(mix(tones(int(3.4 * SR), [(55, 1, .2, .5), (82.5, .8, .2, .7), (110, .7, .2, .4), (164.8, .5, .3, .9), (220, .4, .3, 1.1)]) * np.sin(np.pi * t_axis(3.4) / 3.4) ** .7 * .5, at(bellnote(440, 2.6, .5, 3), .3), at(bellnote(659.25, 2.2, .4, 3), .8)), 2.6, .4))
+
+# ───────── Ambiances des planètes, panthéon ─────────
+def gusts(n, k=5, depth=.6): t = np.arange(n) / n; g = sum(np.sin(2 * np.pi * (j * t) + U(0, 6)) / j for j in range(1, k + 1)); g = (g - g.min()) / (g.max() - g.min()); return 1 - depth + depth * g
+def calls(n, count, make):
+    y = np.zeros(n)
+    for _ in range(count): q = make(); p = R.integers(0, n); idx = (p + np.arange(len(q))) % n; y[idx] += q * U(.25, 1)
+    return y
+def trill(): d = U(.25, .9); t = t_axis(d); f = U(1700, 4300); return np.sin(2 * np.pi * (f * t + 30 * np.sin(2 * np.pi * U(12, 34) * t) / 8)) * (.5 + .5 * np.sign(np.sin(2 * np.pi * U(14, 40) * t))) * np.sin(np.pi * t / d) ** .7 * .5
+def croak(): d = U(.2, .5); return voice(d, [(0, U(70, 120)), (1, U(60, 95))], [(0, 'o'), (1, 'a')], 1.3, .03, .2, .2, creak=.7, a=.02, r=.1) * .9
+def bubble(): d = U(.05, .14); t = t_axis(d); f = U(160, 520); return np.sin(2 * np.pi * (f * t + f * 3.2 * t * t)) * np.sin(np.pi * t / d)
+def crackle(): return snap(U(1200, 3600), U(300, 900), .5) * .5
+def pl(name, x):
+    if want('planet/' + name): save('planet/' + name + '_loop', x / (np.abs(x).max() + 1e-9))
+if want('planet/'):
+    N = SR * 16
+    pl('desert', perio(N, bell(330, .9)) * gusts(N) + .30 * perio(N, bell(3600, .8)) * gusts(N, 7, .9) + .25 * perio(N, bell(90, .7)))
+    pl('ice', perio(N, bell(620, .35)) * gusts(N, 6, .85) * .8 + .5 * perio(N, bell(930, .12)) * gusts(N, 4, .95) + .3 * perio(N, bell(150, .8)) + .8 * wrapverb(calls(N, 22, crackle), 1.6, 5000) * 2)
+    pl('jungle', .35 * perio(N, bell(260, 1)) + 1.1 * calls(N, 46, trill) + 2.2 * calls(N, 13, croak) + .25 * perio(N, bell(5200, .35)) * (.6 + .4 * np.sign(np.sin(2 * np.pi * 12 * np.arange(N) / SR))))
+    pl('lava', 1.1 * perio(N, bell(58, .8)) * gusts(N, 6, .5) + .35 * perio(N, bell(420, .9)) * gusts(N, 9, .7) + 1.6 * calls(N, 90, bubble) + .8 * calls(N, 60, crackle))
+    pl('toxic', .6 * perio(N, bell(210, 1)) * gusts(N) + 1.6 * calls(N, 130, bubble) + .5 * perio(N, bell(1400, .3)) * gusts(N, 5, .95) * .6)
+    pl('crystal', .5 * tones(N, [(220, 1, .9, .12), (277.2, .7, .9, .19), (329.6, .7, .9, .07), (415.3, .5, .95, .25), (554.4, .35, .95, .31), (830.6, .2, .95, .14)]) + .35 * perio(N, bell(700, 1)) * gusts(N) + 1.2 * wrapverb(calls(N, 18, lambda: bellnote(U(1200, 3000), .7, .5, .6)), 2.5, 6000) * 2)
+def choir():
+    N = SR * 16; y = np.zeros(N)
+    for f in (130.8, 196, 261.6, 329.6, 392): 
+        for k in range(3): v = voice(16, [(0, f * U(.995, 1.005)), (1, f * U(.995, 1.005))], [(0, 'a'), (.5, 'o'), (1, 'a')], U(.95, 1.1), .004, .02, .06, vib=.006, vibrate=U(4.5, 5.6), a=.01, r=.01); y += v[:N] / (np.abs(v).max() + 1e-9) * (.6 if f > 300 else 1)
+    w = int(1.5 * SR); u = np.linspace(0, 1, w); z = y.copy(); z[:w] = y[:w] * np.sqrt(u) + y[-w:] * np.sqrt(1 - u); z = z[:-w]; return wrapverb(lp(z, 2600), 2.8, 3200) + .25 * lp(z, 2600) / 6
+if want('ambience/pantheon_loop'): x = choir(); save('ambience/pantheon_loop', x / np.abs(x).max())
 print('v30 ok')

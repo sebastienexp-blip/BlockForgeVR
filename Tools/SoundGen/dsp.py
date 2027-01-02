@@ -255,7 +255,7 @@ def save(rel, x, peak=0.89, tail=0.0):
     x = np.asarray(x, dtype=float)
     if tail: x = np.pad(x, (0, int(tail * SR)))
     x = norm(x, peak)
-    x = fade(x, 0.0015, min(0.03, len(x) / SR * 0.2))
+    if not rel.endswith('_loop'): x = fade(x, 0.0015, min(0.03, len(x) / SR * 0.2))     # (une boucle ne doit pas s'éteindre à la jointure)
     path = os.path.join(OUT, rel + '.ogg')
     os.makedirs(os.path.dirname(path), exist_ok=True)
     pcm = (np.clip(x, -1, 1) * 32767).astype(np.int16).tobytes()

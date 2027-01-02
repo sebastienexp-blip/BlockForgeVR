@@ -31,6 +31,8 @@ namespace BlockForge.Cosmos
         /// <summary>Distance à la station (pour ralentir en approchant).</summary>
         public static float Distance(Vector3 p) { if (_s == null) return 1e9f; var l = _s._hall.InverseTransformPoint(p); var q = new Vector3(Mathf.Max(0, Mathf.Abs(l.x) - 20f), Mathf.Max(0, Mathf.Abs(l.y - H / 2f) - 12f), Mathf.Max(0, Mathf.Abs(l.z) - D / 2f - 6f)); return q.magnitude; }
         /// <summary>Dans le hangar : gravité artificielle, air respirable.</summary>
+        /// <summary>Le joueur est dans la station (ambiance sonore).</summary>
+        public static bool PlayerInside { get; private set; }
         public static bool Inside(Vector3 p) { if (_s == null) return false; var l = _s._hall.InverseTransformPoint(p); return Mathf.Abs(l.x) < W / 2f && l.y > -1f && l.y < H && Mathf.Abs(l.z) < D / 2f; }
 
         public static void Build(Transform parent, Vector3 pos)
@@ -155,11 +157,11 @@ namespace BlockForge.Cosmos
 
         void Update()
         {
-            var rig = VRRig.Instance; if (rig == null || _hall == null) return; float tm = Time.time; _ring.localRotation = Quaternion.Euler(0, 0, tm * 1.6f); var hp = rig.Head.position; float far = Distance(hp); if (far > 260f) return;
+            var rig = VRRig.Instance; if (rig == null || _hall == null) return; float tm = Time.time; _ring.localRotation = Quaternion.Euler(0, 0, tm * 1.6f); var hp = rig.Head.position; float far = Distance(hp); if (far > 260f) { PlayerInside = false; return; }
             _fieldM.SetColor("_BaseColor", new Color(0.25f, 0.65f, 1f, 0.07f + 0.03f * Mathf.Sin(tm * 1.7f)));
             foreach (var b in _bots) { b.t.localPosition = new Vector3(b.t.localPosition.x, 1.75f + Mathf.Sin(tm * 1.3f + b.ph) * 0.07f, b.t.localPosition.z); var d = hp - b.eye.position; if (d.sqrMagnitude > 0.1f) b.eye.rotation = Quaternion.Slerp(b.eye.rotation, Quaternion.LookRotation(-d), Time.deltaTime * 3f); }
             UpdateHonors(hp);
-            bool inside = Inside(rig.transform.position + Vector3.up * 0.5f);
+            bool inside = PlayerInside = Inside(rig.transform.position + Vector3.up * 0.5f);
             if (inside && !_in && (rig.Grounded || Ship.Aboard)) { _in = true; Missions.Event("station"); Achievements.Set("station", 1); Toast.Show("BIENVENUE À BORD", StationName, "Approche-toi d'un présentoir et appuie sur A pour acheter.\nTu as " + Credits.Value + " ◆ crédits.", new Color(0.5f, 0.85f, 1f), 5f, "✦", "ui/discover"); }
             if (!inside && far > 40f) _in = false;
             if (tm > _nextBoard) { _nextBoard = tm + 1f; var h = StarSystem.Here; _board.text = "<size=130>" + StationName.ToUpper() + "</size>\nen orbite autour de " + SpaceTravel.DisplayName(h) + "\n\n" + h.TypeName + "  ·  " + h.Gravity.ToString("0.00") + " g\nTes crédits : " + Credits.Value + " ◆"; foreach (var s in _stands) Refresh(s); }
@@ -168,9 +170,9 @@ namespace BlockForge.Cosmos
             if (near != null) VRRig.OfferAction();
             if (near != null && XRInput.Right.PrimaryDown && !GameMenu.AnyOpen)
             {
-                int pr = near.Price(); if (pr < 0) { Sfx.Play2D("ui/close", 0.5f, 0.8f); return; }
+                int pr = near.Price(); if (pr < 0) { Sfx.Play2D("ui/error", 0.35f, 1f); return; }
                 if (!Credits.Spend(pr)) { Toast.Show("CRÉDITS INSUFFISANTS", "Il te manque " + (pr - Credits.Value) + " ◆", "Mine des astéroïdes, découvre des planètes ou accomplis des missions.", new Color(1f, 0.6f, 0.3f), 3.5f, "◆"); return; }
-                near.Buy(_hall.TransformPoint(near.P + Vector3.up * 1.5f - new Vector3(0, 0, 0.8f))); Refresh(near); Sfx.Play2D("ui/equip", 0.8f, 1.1f); FX.Glow(near.Icon.position, new Color(0.6f, 0.9f, 1f), 1.6f, 0.3f); XRInput.Right.Haptic(0.5f, 0.1f); if (pr > 0) { Missions.Event("buy"); Achievements.Add("buy"); }
+                near.Buy(_hall.TransformPoint(near.P + Vector3.up * 1.5f - new Vector3(0, 0, 0.8f))); Refresh(near); Sfx.Play2D("ui/buy", 0.8f, 1f); FX.Glow(near.Icon.position, new Color(0.6f, 0.9f, 1f), 1.6f, 0.3f); XRInput.Right.Haptic(0.5f, 0.1f); if (pr > 0) { Missions.Event("buy"); Achievements.Add("buy"); }
             }
         }
         static void Refresh(Stand s) { int p = s.Price(); s.Label.text = s.Name() + "\n" + (p < 0 ? "déjà au maximum" : p == 0 ? "gratuit  ·  A" : p + " ◆  ·  A : acheter"); s.Label.color = p < 0 ? new Color(0.6f, 0.65f, 0.7f) : p > Credits.Value ? new Color(1f, 0.6f, 0.5f) : Color.white; }
@@ -179,7 +181,7 @@ namespace BlockForge.Cosmos
     /// <summary>Drone compagnon : il flotte près de l'épaule, éclaire la nuit et tire sur les ennemis proches.</summary>
     public sealed class Drone : MonoBehaviour
     {
-        static Drone _d; Vector3 _v; Transform _eye; Light _l; LineRenderer _b; float _next, _off; static readonly Collider[] Hits = new Collider[40];
+        static Drone _d; Vector3 _v; Transform _eye; Light _l; LineRenderer _b; float _next, _off, _talk = 1f; static readonly Collider[] Hits = new Collider[40];
         public static void Create() { new GameObject("Gestion du drone").AddComponent<Keeper>(); }
         sealed class Keeper : MonoBehaviour { float _n; void Update() { if (Time.time < _n) return; _n = Time.time + 1f; bool want = Settings.Drone && PlayerPrefs.GetInt("bf_up_drone", 0) > 0 && VRRig.Instance != null; if (want && _d == null) { _d = new GameObject("Drone").AddComponent<Drone>(); _d.Make(); } else if (!want && _d != null) { FX.Poof(_d.transform.position, Color.white, 8); Destroy(_d.gameObject); _d = null; } } }
         void Make()
@@ -194,11 +196,12 @@ namespace BlockForge.Cosmos
         {
             var rig = VRRig.Instance; if (rig == null) return; float dt = Time.deltaTime; var h = rig.Head; var f = h.forward; f.y = 0; f = f.sqrMagnitude > 0.01f ? f.normalized : Vector3.forward; var r = Vector3.Cross(Vector3.up, f);
             var goal = h.position + r * 0.75f + f * 0.55f + Vector3.up * (0.12f + Mathf.Sin(Time.time * 1.8f) * 0.05f); var d = goal - transform.position; if (d.sqrMagnitude > 400f) { transform.position = goal; d = Vector3.zero; } transform.position += d * (1f - Mathf.Exp(-dt * 5f)) + rig.Velocity * dt * 0.0f; bool vis = !Ship.Aboard; foreach (var q in GetComponentsInChildren<MeshRenderer>()) q.enabled = vis;
+            if (vis && Time.time > _talk) { if (_talk > 0f) Sfx.Play("space/drone", transform.position, 0.28f, Random.Range(0.95f, 1.1f)); _talk = Time.time + Random.Range(14f, 40f); }
             _l.intensity = Mathf.Lerp(_l.intensity, vis && EnvironmentController.Night > 0.5f ? 2.6f : 0f, dt * 2f);
             Vector3 look = h.forward; if (Time.time > _next && vis)
             {
                 _next = Time.time + 1.4f; int n = Physics.OverlapSphereNonAlloc(h.position, 13f, Hits, 1 << Layers.Enemy, QueryTriggerInteraction.Ignore); Enemies.RagdollPart best = null; float bd = 1e9f; for (int i = 0; i < n; i++) { var p = Hits[i].GetComponent<Enemies.RagdollPart>(); if (p == null || p.Owner == null || !p.Owner.Alive || !p.Owner.IsHostile) continue; float k = (Hits[i].transform.position - h.position).sqrMagnitude; if (k < bd) { bd = k; best = p; } }
-                if (best != null) { var tp = best.transform.position; _b.enabled = true; _b.SetPosition(0, _eye.position); _b.SetPosition(1, tp); _off = Time.time + 0.07f; best.Owner.TakeDamage(9f, best, false); FX.Sparks(tp, 6); FX.Glow(_eye.position, new Color(0.4f, 0.9f, 1f), 0.3f, 0.1f); Sfx.Play("ship/laser", transform.position, 0.3f, 1.5f); transform.rotation = Quaternion.LookRotation(tp - transform.position); }
+                if (best != null) { var tp = best.transform.position; _b.enabled = true; _b.SetPosition(0, _eye.position); _b.SetPosition(1, tp); _off = Time.time + 0.07f; best.Owner.TakeDamage(9f, best, false); FX.Sparks(tp, 6); FX.Glow(_eye.position, new Color(0.4f, 0.9f, 1f), 0.3f, 0.1f); Sfx.Play("ship/laser", transform.position, 0.3f, 1.5f); if (Random.value < 0.3f) _talk = 0f; transform.rotation = Quaternion.LookRotation(tp - transform.position); }
             }
             if (_b.enabled && Time.time > _off) _b.enabled = false; transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(look), dt * 3f);
         }

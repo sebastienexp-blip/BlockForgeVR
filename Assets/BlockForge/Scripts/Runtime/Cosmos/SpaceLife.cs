@@ -190,7 +190,7 @@ namespace BlockForge.Cosmos
                 for (int i = 0; i <= 3; i++) { var q = p + step * (i / 3f); var ab = b - a; float k = ab.sqrMagnitude > 1e-4f ? Mathf.Clamp01(Vector3.Dot(q - a, ab) / ab.sqrMagnitude) : 0f; d = Mathf.Min(d, (a + ab * k - q).magnitude); }
                 if (d > 0.5f && !(body && d < 0.95f)) continue;
                 var aim = _from != null && _from.Alive ? _from.Center - p : -_v; _v = aim.normalized * Mathf.Max(24f, _v.magnitude * 1.4f); _mine = true; _t = 0f; Parried++; transform.rotation = Quaternion.LookRotation(_v); _r.sharedMaterial = Tint(new Color(0.4f, 0.9f, 1f));
-                FX.Sparks(p, 20); FX.Glow(p, new Color(0.5f, 0.9f, 1f), 1.8f, 0.2f); Sfx.Play("combat/clang", p, 1f, 1.3f); (h.IsLeft ? XRInput.Left : XRInput.Right).Haptic(1f, 0.12f); return true;
+                FX.Sparks(p, 20); FX.Glow(p, new Color(0.5f, 0.9f, 1f), 1.8f, 0.2f); Sfx.Play("space/bolt_parry", p, 1f, 1f); Voxel.ArenaCrowd.Applaud(); (h.IsLeft ? XRInput.Left : XRInput.Right).Haptic(1f, 0.12f); return true;
             }
             return false;
         }

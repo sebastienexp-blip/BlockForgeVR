@@ -190,7 +190,7 @@ namespace BlockForge
                 Set("maps", maps);
                 foreach (var d in All) if (d.Stat != null) Check(d);
             }
-            while (_toasts.Count > 0) { var d = _toasts.Dequeue(); UI.Toast.Show("SUCCÈS DÉBLOQUÉ", d.Name, d.Info, new Color(1f, 0.78f, 0.28f), 4.5f, "★", "ui/heart"); }
+            while (_toasts.Count > 0) { var d = _toasts.Dequeue(); UI.Toast.Show("SUCCÈS DÉBLOQUÉ", d.Name, d.Info, new Color(1f, 0.78f, 0.28f), 4.5f, "★", "ui/achievement"); }
         }
     }
 }

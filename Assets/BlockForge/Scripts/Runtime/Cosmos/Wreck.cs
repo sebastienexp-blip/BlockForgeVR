@@ -74,7 +74,7 @@ namespace BlockForge.Cosmos
             if (_lamp != null) _lamp.enabled = on || _looted && Mathf.Repeat(t, 4f) < 0.1f; _beam.enabled = !_looted && d > 14f; _beamM.SetColor("_BaseColor", new Color(1f, 0.2f, 0.12f) * (on ? 1.25f : 0.35f));
             if (d < 70f && t > _nextSmoke) { _nextSmoke = t + 0.28f; FX.Smoke(_root.GetChild(0).TransformPoint(new Vector3(0.3f, 1.2f, -2.9f)), 0.55f); if (Random.value < 0.35f) FX.Flame(_root.GetChild(0).TransformPoint(new Vector3(-0.2f, 1.0f, -2.95f)), 0.35f, 2); }
             if (d < 40f && t > _nextSpark) { _nextSpark = t + Random.Range(0.8f, 3.2f); var q = _root.GetChild(0).TransformPoint(new Vector3(Random.Range(-0.5f, 0.5f), 0.95f, 0.95f)); FX.Sparks(q, 8); Sfx.Play("power/zap", q, 0.18f, Random.Range(1.2f, 1.6f)); }
-            if (!_looted && d < 45f && t > _nextBeep) { _nextBeep = t + 1.6f; Sfx.Play("ui/hover", _p + Vector3.up * 3f, 0.5f, 0.75f); }
+            if (!_looted && d < 45f && t > _nextBeep) { _nextBeep = t + 3.2f; Sfx.Play("space/beacon", _p + Vector3.up * 3f, 0.45f, 1f); }
             if (!_seen && d < 20f) { _seen = true; if (!_looted) Toast.Show("SIGNAL DE DÉTRESSE", "Un vaisseau s'est écrasé ici", "Fouille la caisse tombée à côté de l'épave.", new Color(1f, 0.5f, 0.35f), 4.5f, "!", "ui/open"); }
             if (_looted) { if (_prompt != null) _prompt.gameObject.SetActive(false); return; }
             bool near = (hp - _hatch).magnitude < 2.3f && !GameMenu.AnyOpen; if (near && _prompt == null) { _prompt = WristDisplay.MakeText(_root, "Invite", 0.013f, new Color(1f, 0.82f, 0.6f), TextAnchor.MiddleCenter); _prompt.text = "A ou touche la caisse : fouiller"; }
@@ -86,7 +86,7 @@ namespace BlockForge.Cosmos
         {
             _looted = true; PlayerPrefs.SetInt(_key, 1); PlayerPrefs.Save(); int pay = 45 + _rng.Next(10) * 6; Credits.Add(pay, _hatch + Vector3.up * 0.5f); Achievements.Add("wreck");
             var pool = new[] { ItemKind.RKatana, ItemKind.RShotgun, ItemKind.RRifle, ItemKind.RBattleAxe, ItemKind.Grapple, ItemKind.FireworkLauncher, ItemKind.RSpear, ItemKind.RBow, ItemKind.Blaster }; ItemFactory.Spawn(pool[_rng.Next(pool.Length)], _hatch + Vector3.up * 0.75f, Quaternion.Euler(0, _rng.Next(360), 0)); Stats.ItemsSpawned++;
-            FX.Sparks(_hatch, 24); FX.Glow(_hatch + Vector3.up * 0.4f, new Color(1f, 0.75f, 0.45f), 2f, 0.4f); Sfx.Play("ui/equip", _hatch, 1f, 0.9f); XRInput.Right.Haptic(0.5f, 0.15f);
+            FX.Sparks(_hatch, 24); FX.Glow(_hatch + Vector3.up * 0.4f, new Color(1f, 0.75f, 0.45f), 2f, 0.4f); Sfx.Play("space/hatch", _hatch, 1f, 1f); XRInput.Right.Haptic(0.5f, 0.15f);
             Toast.Show("JOURNAL DE BORD  ·  " + Who[_rng.Next(Who.Length)].ToUpper(), "Cargaison récupérée   +" + pay + " ◆", Log[_rng.Next(Log.Length)], new Color(1f, 0.72f, 0.45f), 9f, "✎", "ui/discover");
         }
     }
