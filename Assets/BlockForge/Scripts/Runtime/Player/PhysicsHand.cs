@@ -42,6 +42,9 @@ namespace BlockForge.Player
 
         public Vector3 TargetPosition => _rig.TrackingToWorld(Ctrl.Position);
         public Quaternion TargetRotation => _rig.TrackingToWorld(Ctrl.Rotation);
+        float _swing; int _swingFrame;
+        /// <summary>Vitesse du dernier geste (m/s), gardée un court instant : un coup porté un rien trop tôt compte encore.</summary>
+        public float Swing { get { if (_swingFrame != Time.frameCount) { _swing = Mathf.Max(WorldVelocity.magnitude, _swing - (Time.frameCount - _swingFrame > 30 ? 99f : Time.deltaTime * 12f)); _swingFrame = Time.frameCount; } return _swing; } }
         public Vector3 WorldVelocity => _rig.transform.TransformVector(Ctrl.Velocity);
 
         public static PhysicsHand Create(VRRig rig, bool left)

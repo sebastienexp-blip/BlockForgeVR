@@ -416,7 +416,7 @@ namespace BlockForge.EditorTools
                 var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
                 var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {
-                    scenes = scenes, locationPathName = "build/Windows/BlockForgeVR.exe", target = BuildTarget.StandaloneWindows64, options = BuildOptions.None
+                    scenes = scenes, locationPathName = "build/Windows/BlockForgeVR.exe", target = BuildTarget.StandaloneWindows64, options = File.Exists("ci-perf") ? BuildOptions.Development : BuildOptions.None
                 });
                 rep.AppendLine("- Résultat : **" + r.summary.result + "**, " + r.summary.totalErrors + " erreur(s)");
                 foreach (var step in r.steps)

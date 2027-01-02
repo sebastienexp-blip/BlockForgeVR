@@ -181,14 +181,14 @@ namespace BlockForge.Cosmos
         void OnDestroy() => All.Remove(this);
 
         /// <summary>Renvoyer un tir : la main (ou ce qu'elle tient) le frappe d'un geste vif.</summary>
-        bool Parry(VRRig rig, Vector3 p, Vector3 step)
+        bool Parry(VRRig rig, Vector3 p, Vector3 step, bool body = false)
         {
             if (Ship.Aboard) return false;
             foreach (var h in new[] { rig.LeftHand, rig.RightHand })
             {
-                if (h == null || h.WorldVelocity.magnitude < 1.1f) continue; var a = h.transform.position; var b = h.Held != null ? h.Held.worldCenterOfMass + (h.Held.worldCenterOfMass - a) * 0.8f : a; float d = 9f;
+                if (h == null || h.Swing < 1.1f) continue; var a = h.transform.position; var b = h.Held != null ? h.Held.worldCenterOfMass + (h.Held.worldCenterOfMass - a) * 0.8f : a; float d = 9f;
                 for (int i = 0; i <= 3; i++) { var q = p + step * (i / 3f); var ab = b - a; float k = ab.sqrMagnitude > 1e-4f ? Mathf.Clamp01(Vector3.Dot(q - a, ab) / ab.sqrMagnitude) : 0f; d = Mathf.Min(d, (a + ab * k - q).magnitude); }
-                if (d > 0.42f) continue;
+                if (d > 0.5f && !(body && d < 0.95f)) continue;
                 var aim = _from != null && _from.Alive ? _from.Center - p : -_v; _v = aim.normalized * Mathf.Max(24f, _v.magnitude * 1.4f); _mine = true; _t = 0f; Parried++; transform.rotation = Quaternion.LookRotation(_v); _r.sharedMaterial = Tint(new Color(0.4f, 0.9f, 1f));
                 FX.Sparks(p, 20); FX.Glow(p, new Color(0.5f, 0.9f, 1f), 1.8f, 0.2f); Sfx.Play("combat/clang", p, 1f, 1.3f); (h.IsLeft ? XRInput.Left : XRInput.Right).Haptic(1f, 0.12f); return true;
             }
@@ -201,7 +201,7 @@ namespace BlockForge.Cosmos
             if (!_mine)
             {
                 var body = rig.Head.position + Vector3.down * 0.45f; float rad = Ship.Aboard ? 2.6f : _from != null ? 0.42f : 0.6f; var q = p + step * Mathf.Clamp01(Vector3.Dot(body - p, step) / Mathf.Max(0.001f, step.sqrMagnitude));
-                if ((q - body).sqrMagnitude < rad * rad) { rig.Damage(Ship.Aboard ? 4f : 8f); FX.Sparks(q, 14); FX.Glow(q, _c, 1.5f, 0.15f); if (Ship.Aboard) { Sfx.Play("combat/clang", q, 0.7f, 0.7f); XRInput.Left.Haptic(0.6f, 0.1f); XRInput.Right.Haptic(0.6f, 0.1f); } Destroy(gameObject); return; }
+                if ((q - body).sqrMagnitude < rad * rad && !Parry(rig, q, step, true)) { rig.Damage(Ship.Aboard ? 4f : 8f); FX.Sparks(q, 14); FX.Glow(q, _c, 1.5f, 0.15f); if (Ship.Aboard) { Sfx.Play("combat/clang", q, 0.7f, 0.7f); XRInput.Left.Haptic(0.6f, 0.1f); XRInput.Right.Haptic(0.6f, 0.1f); } Destroy(gameObject); return; }
             }
             int mask = _mine ? ~((1 << Layers.Player) | (1 << Layers.Hands) | (1 << Layers.Held) | (1 << Layers.UI) | (1 << Layers.Debris)) : Layers.WorldMask;
             if (Physics.SphereCast(p, _mine ? 0.25f : 0.02f, step.normalized, out var hit, step.magnitude, mask, QueryTriggerInteraction.Ignore))
