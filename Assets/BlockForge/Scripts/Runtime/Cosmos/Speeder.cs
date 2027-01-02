@@ -97,7 +97,7 @@ namespace BlockForge.Cosmos
         {
             _on = true; _boot = Time.time + 0.5f; _vel = Vector3.zero; foreach (var c in _cols) c.enabled = false;
             _off = Mathf.DeltaAngle(0f, rig.Head.localEulerAngles.y); rig.TeleportTo(rig.transform.position, Quaternion.Euler(0f, _yaw - _off, 0f)); _anchor = rig.Head.localPosition; rig.TeleportTo(transform.position + Quaternion.Euler(0f, _yaw, 0f) * Eye - rig.transform.rotation * _anchor); VRRig.NoSnap = true;
-            Sfx.Play2D("vehicle/hover_start", 0.6f); Achievements.Set("speeder", 1); Missions.Event("speeder");
+            Sfx.Play2D("vehicle/hover_start", 0.6f); Achievements.Set("speeder", 1);
             Toast.Show("« FRELON »", "Accroche-toi !", "Joystick gauche : avancer, freiner  ·  droit : tourner\nOu attrape le guidon à deux mains : gâchette droite pour accélérer\nA en roulant : turbo et saut  ·  A à l'arrêt : descendre", new Color(0.45f, 0.9f, 1f), 7f, "➤");
         }
         float _off;

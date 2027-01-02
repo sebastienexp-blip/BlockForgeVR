@@ -1289,6 +1289,13 @@ namespace BlockForge.Enemies
                     }
                     Gore.Stump(part.transform, point + normal * 0.004f, normal, Mathf.Clamp(dmg / 45f, 0.15f, 0.9f), 0f, 8f, false, this, Mathf.Clamp(0.08f + dmg * 0.012f, 0.1f, 0.7f) * (part.IsHand ? 0.5f : 1f));
                     Gore.Spray(point, normal + vd * 0.6f, amount * 1.1f, 2f + amount * 2.2f);
+                    // Balle : elle ressort de l'autre côté, la plaie de sortie est plus large et projette le sang derrière lui
+                    if (pierce && vel.sqrMagnitude > 600f && part.Col != null && part.Col.Raycast(new Ray(point + vd * 0.8f, -vd), out var ex, 0.9f))
+                    {
+                        Gore.Hole(part.transform, ex.point, ex.normal, Mathf.Clamp(0.007f + dmg * 0.0003f, 0.008f, 0.02f));
+                        Gore.Stump(part.transform, ex.point + ex.normal * 0.004f, ex.normal, Mathf.Clamp(dmg / 60f, 0.15f, 0.7f), 0f, 8f, false, this, 0.15f);
+                        Gore.Spray(ex.point, vd + Vector3.up * 0.12f, 0.35f + amount * 1.1f, 3.5f + amount * 3.5f);
+                    }
                     Sfx.Play("combat/gore_squelch", point, Mathf.Clamp(0.3f + amount, 0.3f, 0.9f), Random.Range(0.95f, 1.15f));
                 }
                 // Coup de lame au ventre : les intestins sortent

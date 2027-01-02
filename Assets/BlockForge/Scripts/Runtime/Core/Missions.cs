@@ -34,12 +34,16 @@ namespace BlockForge
             N("crystal", "Chasse aux cristaux", "Détruis 5 astéroïdes à cristaux", 5, 200),
             N("planet", "Cartographe", "Découvre 10 nouvelles planètes", 10, 400),
             N("pirate", "Terreur des pirates", "Abats 25 vaisseaux pirates", 25, 500),
+            N("speeder", "Le Frelon", "Appelle la moto volante (montre → Espace) et enfourche-la", 1, 60),
+            N("parade", "Escrimeur", "Pare 10 attaques avec ton arme ou ton bouclier", 10, 150),
+            N("guardian", "Chasseur de gardiens", "Vaincs 3 gardiens anciens", 3, 500),
         };
         static readonly M[] Pool =
         {
             N("kill", "Bagarre", "Vaincs 10 ennemis", 10, 60, () => Stats.Kills), N("place", "Bâtisseur", "Pose 60 blocs", 60, 40, () => Stats.BlocksPlaced), N("break", "Terrassier", "Casse 80 blocs", 80, 40, () => Stats.BlocksBroken), N("boom", "Boum !", "Provoque 5 explosions", 5, 40, () => Stats.Explosions),
             N("peche", "Pêche du jour", "Attrape 4 poissons", 4, 50), N("asteroid", "Cailloux de l'espace", "Détruis 6 astéroïdes", 6, 80), N("pirate", "Police galactique", "Abats 3 pirates", 3, 90), N("planet", "Terre inconnue", "Découvre une nouvelle planète", 1, 80),
             N("pet", "Câlins", "Caresse 5 fois un animal", 5, 30), N("firework", "Artificier", "Tire 5 feux d'artifice", 5, 30), N("boomerang", "Aller-retour", "Rattrape 3 fois ton boomerang", 3, 30), N("grapple", "Voltige", "Tire-toi 5 fois au grappin", 5, 40), N("survie", "Trois vagues", "Atteins la vague 3 du mode survie", 3, 70), N("eat", "Petite faim", "Mange 5 bouchées", 5, 30),
+            N("parade", "Fine lame", "Pare 5 attaques", 5, 50), N("bones", "Coups durs", "Brise 5 os en combat", 5, 40, () => Stats.Bones), N("speeder", "Balade", "Fais un tour en moto volante", 1, 30),
         };
 
         static int _step, _prog, _base, _day; static readonly int[] _pick = new int[3], _dp = new int[3], _db = new int[3]; static bool _loaded; static Missions _inst; float _next;

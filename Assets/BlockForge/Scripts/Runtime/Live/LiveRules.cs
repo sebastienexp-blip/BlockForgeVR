@@ -379,7 +379,7 @@ namespace BlockForge.Live
             r.Add(new LiveRule { trig = LiveTrigger.Partage, act = LiveAct.FeuArtifice, count = 2 });
             r.Add(new LiveRule { on = false, trig = LiveTrigger.Arrivee, act = LiveAct.Pnj, count = 1, announce = false, userCooldown = 600f });
             r.AddRange(V29Rules()); r.AddRange(V30Rules());
-            c.rev = 29;
+            c.rev = 30;
             return c;
         }
 
