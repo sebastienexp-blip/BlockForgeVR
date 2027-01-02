@@ -674,7 +674,7 @@ namespace BlockForge.UI
             {
                 int s = Mathf.FloorToInt(Stats.PlaySeconds);
                 t.text =
-                    "BlockForge VR  v" + Application.version + "\n\n" +
+                    "BlockForge VR  v0.30  <color=#8a93a6>(" + Application.version + ")</color>\n\n" +
                     "Images/s : " + Mathf.RoundToInt(FpsCounter.Fps) + "\n" +
                     "Graine du monde : " + VoxelWorld.Instance.Seed + "\n" +
                     "Objets en jeu : " + Sandbox.Instance.SpawnedCount + "\n" +

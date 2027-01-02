@@ -117,7 +117,7 @@ namespace BlockForge.UI
                     float room = mid ? 2f * (lim - Mathf.Abs(x)) : right ? x + lim : lim - x; if (room > 0.02f && w > room) t.characterSize *= Mathf.Max(0.55f, room / w);
                     continue;
                 }
-                var b = c.GetComponent<UIButton>(); if (b == null || b.Text == null) continue; var box = c.GetComponent<BoxCollider>(); if (box == null) continue;
+                var b = c.GetComponent<UIButton>(); if (b == null || b.Text == null || b.Text.text.Length < 2) continue; var box = c.GetComponent<BoxCollider>(); if (box == null) continue;
                 var key = (Mathf.RoundToInt(c.localPosition.y * 500f), Mathf.RoundToInt(box.size.x * 500f), Mathf.RoundToInt(box.size.y * 500f)); if (!rows.TryGetValue(key, out var l)) rows[key] = l = new List<UIButton>(); l.Add(b);
             }
             foreach (var l in rows.Values)

@@ -170,6 +170,7 @@ namespace BlockForge.Cosmos
             var pos = transform.position; var dir = flat.sqrMagnitude > 1f ? flat.normalized : f; float gy = Terrain(pos, dir, flat.magnitude, out var nrm, out _water); _ground = gy; _clear = pos.y - gy; _n = Vector3.Slerp(_n, nrm, dt * 6f); float g = 13f * Mathf.Max(0.25f, SpaceTravel.GravityFactor) * Settings.Gravity;
             float y = gy + Hover + Mathf.Sin(Time.time * 2.3f) * 0.03f - pos.y; if (gy < -9000f) _vel.y = Mathf.Lerp(_vel.y, 0f, dt); else if (y > -0.5f && _vel.y < 5f) _vel.y = Mathf.Lerp(_vel.y, Mathf.Clamp(y * (y > 0f ? 9f : 5f), -7f, 15f), 1f - Mathf.Exp(-dt * 11f)); else _vel.y = Mathf.Max(_vel.y - g * dt, -38f);
             if (y < -3f && _vel.y < -6f && _clear < 9f) _vel.y = Mathf.Max(_vel.y, -Mathf.Max(3f, (_clear - Hover) * 2.6f));       // coussin d'air à l'atterrissage
+            if (Height < 0.15f && Height > -6f) _vel.y = Mathf.Max(_vel.y, Mathf.Min((0.35f - Height) / dt, 22f));      // jamais dans le sol
             // Obstacles devant : on rebondit, et on a mal si on arrive trop vite
             sp = flat.magnitude; if (sp > 1f && Physics.SphereCast(pos + Vector3.up * 0.35f - dir * 0.4f, 0.42f, dir, out var hit, 1.9f + sp * dt * 1.5f, Layers.WorldMask, QueryTriggerInteraction.Ignore) && hit.distance > 0f && hit.normal.y < 0.55f && !hit.collider.transform.IsChildOf(transform))
             {
