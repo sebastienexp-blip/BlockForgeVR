@@ -36,6 +36,35 @@ namespace BlockForge.Live
                 case LiveAct.Ovni: StartCoroutine(Ufo(who)); break;
                 case LiveAct.EtoilesFilantes: StartCoroutine(Shooting(dur * 1.5f)); break;
                 case LiveAct.CreditsSpatiaux: Credits.Add(Mathf.Clamp(n, 1, 100) * 10, rig.Head.position + rig.Head.forward * 1.2f); break;
+                case LiveAct.Ovation:
+                    if (ArenaCrowd.Here) { ArenaCrowd.Ola(); ArenaCrowd.Excite(1f, 6f); } else Sfx.Play2D("ambience/crowd_roar", 0.7f * Settings.AmbienceVolume);
+                    Sfx.Play2D("ambience/crowd_clap", 0.45f * Settings.AmbienceVolume); foreach (var e in Enemies.RagdollEnemy.All) if (e != null && e.Alive && !e.IsHostile) e.Face?.Show(Enemies.Expression.Happy, 4f);
+                    for (int i = 0; i < 4; i++) { var q = Around(4f, 9f); FX.Firework(q + Vector3.up * Random.Range(5f, 8f), Color.HSVToRGB(Random.value, 0.7f, 1f), 0.5f); }
+                    break;
+                case LiveAct.Duel:
+                {
+                    // un adversaire à son nom : plus solide qu'un bandit, il salue puis engage le joueur
+                    var spec = (Named("Chef bandit") ?? Named("Bandit")).Clone(); spec.Name = who.Name; spec.Held = new[] { ItemKind.RSword, ItemKind.RKatana, ItemKind.RBattleAxe, ItemKind.RMace }[Random.Range(0, 4)]; spec.Damage = 16f * Mathf.Clamp(pw, 0.5f, 2.5f); spec.Shirt = Color.HSVToRGB(Random.value, 0.65f, 0.55f);
+                    var p = Around(4.5f, 6.5f); var e = Enemies.RagdollEnemy.SpawnCharacter(spec, p, YawToPlayer(p)); if (e == null) break; e.EquipHeld(spec.Held); e.SetHealth(190f * Mathf.Clamp(pw, 0.5f, 3f) * Settings.EnemyHealthMult);
+                    FX.Glow(p + Vector3.up, spec.Shirt * 2f, 3f, 0.4f); FX.Dust(p, new Color(0.6f, 0.55f, 0.45f), 16); Sfx.Play("combat/parry", p + Vector3.up, 1f, 0.9f); ArenaCrowd.Excite(0.7f, 4f); LiveSpawned.Add(e.gameObject); LiveTag.Attach(e.gameObject, who, "BOSS " + who.Name, new Color(1f, 0.55f, 0.35f)); break;
+                }
+                case LiveAct.Gladiateurs:
+                    for (int i = 0; i < Mathf.Clamp(n, 1, 4); i++)
+                    {
+                        var c0 = Around(5f, 8f); var side = Vector3.Cross(Vector3.up, (c0 - rig.transform.position).normalized);
+                        for (int k = 0; k < 2; k++)
+                        {
+                            var spec = (k == 0 ? Named("Chevalier") : Named("Bandit")).Clone(); spec.Faction = k == 0 ? Enemies.Faction.Ally : Enemies.Faction.Bandit; spec.FollowPlayer = false; var p = VoxelWorld.Instance.FeetAt(c0 + side * (k == 0 ? -1.8f : 1.8f), c0.y, 3); var e = Enemies.RagdollEnemy.SpawnCharacter(spec, p, Quaternion.LookRotation(k == 0 ? side : -side).eulerAngles.y); if (e == null) continue; e.EquipHeld(k == 0 ? ItemKind.RSword : ItemKind.RBattleAxe); e.SetHealth(130f); FX.Dust(p, new Color(0.6f, 0.55f, 0.45f), 10);
+                            LiveSpawned.Add(e.gameObject); if (k == 0) LiveTag.Attach(e.gameObject, who, who.Name, new Color(0.5f, 0.9f, 1f));
+                        }
+                    }
+                    Sfx.Play("combat/parry", rig.Head.position + rig.Head.forward * 4f, 0.9f, 0.85f); ArenaCrowd.Excite(0.8f, 6f);
+                    break;
+                case LiveAct.CrochePied:
+                    foreach (var e in Enemies.RagdollEnemy.All) { if (e == null || !e.Alive || (e.Center - rig.Head.position).sqrMagnitude > 30f * 30f) continue; e.Push((Random.insideUnitSphere * 0.4f + Vector3.up * 0.35f + e.transform.forward).normalized * 130f * Mathf.Clamp(pw, 0.5f, 2f)); e.Stun(Random.Range(1.4f, 2.6f)); }
+                    Sfx.Play2D("combat/swish_heavy", 0.8f, 0.7f); ArenaCrowd.Gasp();
+                    break;
+                case LiveAct.MotoVolante: Cosmos.Speeder.Call(); break;
                 case LiveAct.Gadget:
                 {
                     var kinds = new[] { ItemKind.Grapple, ItemKind.FishingRod, ItemKind.Boomerang, ItemKind.FireworkLauncher };

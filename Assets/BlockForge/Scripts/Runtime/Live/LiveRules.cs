@@ -24,6 +24,8 @@ namespace BlockForge.Live
         Familier,
         // v0.29
         PluiePoissons, BouquetFinal, VoteDuChat, Trampolines, Aurore, Gadget, Voyage, Hyperespace, RaidPirates, Ovni, EtoilesFilantes, CreditsSpatiaux, VerGeant,
+        // v0.30
+        Ovation, Duel, Gladiateurs, CrochePied, MotoVolante,
         Count
     }
 
@@ -154,7 +156,8 @@ namespace BlockForge.Live
             "Statue du spectateur", "Roue de la chance", "Tout redevient normal", "Tout rebondit",
             "Familier (chien ou chat)",
             "Pluie de poissons", "Bouquet final (fusées)", "Vote du chat", "Trampolines", "Aurore boréale", "Gadget dans la main", "Voyage vers une planète", "Hyperespace (autre système)",
-            "Raid de vaisseaux pirates", "OVNI (enlèvement)", "Pluie d'étoiles filantes", "Crédits spatiaux offerts", "Ver géant"
+            "Raid de vaisseaux pirates", "OVNI (enlèvement)", "Pluie d'étoiles filantes", "Crédits spatiaux offerts", "Ver géant",
+            "Ovation du public", "Duel contre le joueur", "Combat de gladiateurs", "Croche-pied général", "Moto volante"
         };
 
         public static readonly string[] CatNames = { "Créatures", "Objets", "Constructions", "Destruction", "Ciel & météo", "Physique", "Joueur", "Spécial" };
@@ -165,7 +168,7 @@ namespace BlockForge.Live
             {
                 case LiveAct.Zombie: case LiveAct.Horde: case LiveAct.Boss: case LiveAct.Pnj: case LiveAct.Allie: case LiveAct.Animal:
                 case LiveAct.Ennemi: case LiveAct.PluieZombies: case LiveAct.Invasion: case LiveAct.Bagarre: case LiveAct.GardeDuCorps:
-                case LiveAct.Tireurs: case LiveAct.ArmeeAllies: case LiveAct.Troupeau: case LiveAct.Zoo: case LiveAct.PluieAnimaux: case LiveAct.Familier: case LiveAct.RaidPirates: case LiveAct.Ovni: case LiveAct.VerGeant:
+                case LiveAct.Tireurs: case LiveAct.ArmeeAllies: case LiveAct.Troupeau: case LiveAct.Zoo: case LiveAct.PluieAnimaux: case LiveAct.Familier: case LiveAct.RaidPirates: case LiveAct.Ovni: case LiveAct.VerGeant: case LiveAct.Duel: case LiveAct.Gladiateurs:
                     return LiveCat.Creatures;
                 case LiveAct.Arme: case LiveAct.PluieArmes: case LiveAct.Objet: case LiveAct.Coffre: case LiveAct.PluieNourriture:
                 case LiveAct.PluieOr: case LiveAct.PluieBallons: case LiveAct.PluieCaisses: case LiveAct.PluieFleches: case LiveAct.PluieBlocs: case LiveAct.PluiePoissons: case LiveAct.Gadget:
@@ -180,7 +183,7 @@ namespace BlockForge.Live
                 case LiveAct.FeuArtifice: case LiveAct.Confettis: case LiveAct.BouquetFinal: case LiveAct.Aurore: case LiveAct.EtoilesFilantes:
                     return LiveCat.Ciel;
                 case LiveAct.GraviteLune: case LiveAct.Ralenti: case LiveAct.Tornade: case LiveAct.TrouNoir: case LiveAct.OndeDeChoc: case LiveAct.Aimant:
-                case LiveAct.Levitation: case LiveAct.GraviteInversee: case LiveAct.GraviteLourde: case LiveAct.TousAuSol: case LiveAct.Geler: case LiveAct.Glissade:
+                case LiveAct.Levitation: case LiveAct.GraviteInversee: case LiveAct.GraviteLourde: case LiveAct.TousAuSol: case LiveAct.CrochePied: case LiveAct.Geler: case LiveAct.Glissade:
                     return LiveCat.Physique;
                 case LiveAct.Propulsion: case LiveAct.Soin: case LiveAct.Degats: case LiveAct.Teleportation: case LiveAct.SuperSaut: case LiveAct.Vitesse: case LiveAct.Invincible:
                     return LiveCat.Joueur;
@@ -207,12 +210,12 @@ namespace BlockForge.Live
         {
             LiveAct.Ennemi, LiveAct.PluieZombies, LiveAct.Invasion, LiveAct.Bagarre, LiveAct.GardeDuCorps, LiveAct.Tireurs, LiveAct.ArmeeAllies,
             LiveAct.Troupeau, LiveAct.Zoo, LiveAct.PluieAnimaux, LiveAct.Coffre, LiveAct.PluieNourriture, LiveAct.PluieOr, LiveAct.PluieBallons,
-            LiveAct.PluieCaisses, LiveAct.PluieFleches, LiveAct.ChampDeMines, LiveAct.FrappeAerienne, LiveAct.Confettis, LiveAct.PluiePoissons, LiveAct.BouquetFinal, LiveAct.Trampolines, LiveAct.RaidPirates, LiveAct.CreditsSpatiaux
+            LiveAct.PluieCaisses, LiveAct.PluieFleches, LiveAct.ChampDeMines, LiveAct.FrappeAerienne, LiveAct.Confettis, LiveAct.PluiePoissons, LiveAct.BouquetFinal, LiveAct.Trampolines, LiveAct.RaidPirates, LiveAct.CreditsSpatiaux, LiveAct.Gladiateurs
         };
         static readonly HashSet<LiveAct> PowerActs = new HashSet<LiveAct>
         {
             LiveAct.BombeNucleaire, LiveAct.FrappeAerienne, LiveAct.Tornade, LiveAct.TrouNoir, LiveAct.OndeDeChoc, LiveAct.Seisme, LiveAct.Aimant,
-            LiveAct.ArbreGeant, LiveAct.Pyramide, LiveAct.Escalier, LiveAct.Inondation, LiveAct.Piscine, LiveAct.SuperSaut, LiveAct.Vitesse, LiveAct.Trappe, LiveAct.VerGeant
+            LiveAct.ArbreGeant, LiveAct.Pyramide, LiveAct.Escalier, LiveAct.Inondation, LiveAct.Piscine, LiveAct.SuperSaut, LiveAct.Vitesse, LiveAct.Trappe, LiveAct.VerGeant, LiveAct.Duel, LiveAct.CrochePied
         };
         static readonly HashSet<LiveAct> DurationActs = new HashSet<LiveAct>
         {
@@ -242,6 +245,7 @@ namespace BlockForge.Live
                     {
                         Cfg = c;
                         if (Cfg.rev < 29) { Cfg.rules.AddRange(V29Rules().FindAll(nr => !Cfg.rules.Exists(x => x.trig == nr.trig && x.gift == nr.gift && x.word == nr.word))); Cfg.rev = 29; try { File.WriteAllText(PathFile, JsonUtility.ToJson(Cfg, true)); } catch { } }
+                        if (Cfg.rev < 30) { Cfg.rules.AddRange(V30Rules().FindAll(nr => !Cfg.rules.Exists(x => x.trig == nr.trig && x.gift == nr.gift && x.word == nr.word))); Cfg.rev = 30; try { File.WriteAllText(PathFile, JsonUtility.ToJson(Cfg, true)); } catch { } }
                         foreach (var r in Cfg.rules) r.lastByUser = new Dictionary<string, float>();
                         ApplyDisplay(); return;
                     }
@@ -306,6 +310,16 @@ namespace BlockForge.Live
             C("!etoile", LiveAct.EtoilesFilantes, 1, "", 60f, 15f),
         };
 
+        /// <summary>Règles ajoutées en v0.30.</summary>
+        static List<LiveRule> V30Rules() => new List<LiveRule>
+        {
+            C("!bravo", LiveAct.Ovation, 1, "", 30f, 6f),
+            C("!duel", LiveAct.Duel, 1, "", 90f, 20f),
+            C("!gladiateur", LiveAct.Gladiateurs, 1, "", 90f, 25f),
+            C("!crochepied", LiveAct.CrochePied, 1, "", 60f, 15f),
+            C("!moto", LiveAct.MotoVolante, 1, "", 120f, 60f),
+        };
+
         public static LiveConfig Defaults()
         {
             var c = new LiveConfig();
@@ -364,7 +378,7 @@ namespace BlockForge.Live
             r.Add(C("!familier", LiveAct.Familier, 1, "", 30f, 2f));
             r.Add(new LiveRule { trig = LiveTrigger.Partage, act = LiveAct.FeuArtifice, count = 2 });
             r.Add(new LiveRule { on = false, trig = LiveTrigger.Arrivee, act = LiveAct.Pnj, count = 1, announce = false, userCooldown = 600f });
-            r.AddRange(V29Rules());
+            r.AddRange(V29Rules()); r.AddRange(V30Rules());
             c.rev = 29;
             return c;
         }
