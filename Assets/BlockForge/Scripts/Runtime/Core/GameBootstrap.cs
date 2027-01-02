@@ -15,7 +15,8 @@ namespace BlockForge
             Settings.Load();
             Stats.Load();
             Time.fixedDeltaTime = 1f / 72f;
-            Physics.defaultSolverIterations = 8;
+            Physics.defaultSolverIterations = 8; Physics.reuseCollisionCallbacks = true;
+            Application.SetStackTraceLogType(LogType.Log, StackTraceLogType.None);
             Physics.defaultSolverVelocityIterations = 2;
             Physics.bounceThreshold = 1.5f;
             Physics.autoSyncTransforms = false;

@@ -26,7 +26,7 @@ namespace BlockForge.Enemies
 
         public Species Sp { get; private set; }
         Rigidbody _rb;
-        readonly List<Transform> _legs = new List<Transform>();
+        readonly List<Transform> _legs = new List<Transform>(); int _animTick;
         readonly List<Transform> _wings = new List<Transform>();
         readonly List<Transform> _tentacles = new List<Transform>();
         Transform _head, _tail;
@@ -76,6 +76,7 @@ namespace BlockForge.Enemies
             else if (sp.Habitat != Habitat.Water) a._rb.centerOfMass = new Vector3(0f, sp.Legs > 0 ? sp.LegHeight * 0.55f : sp.Body.y * 0.25f, 0f);
             go.AddComponent<Items.Grabbable>().DisplayName = sp.Name;
             Sandbox.Register(go);
+            BodyProxy.Attach(go, 9f);
             return a;
         }
 
@@ -371,7 +372,7 @@ namespace BlockForge.Enemies
             }
             var hv = _rb.linearVelocity; if (Sp.Habitat != Habitat.Air && Sp.Habitat != Habitat.Water) hv.y = 0f;
             _amount = Mathf.Lerp(_amount, Mathf.Clamp01(hv.magnitude / Mathf.Max(0.5f, Sp.Speed)), dt * 8f);
-            Animate(_amount);
+            if (dist < 24f || (++_animTick & 3) == 0) Animate(_amount);      // de loin, les pattes bougent quatre fois moins souvent
 
             if (Time.time > _nextSound && dist < 14f)
             {

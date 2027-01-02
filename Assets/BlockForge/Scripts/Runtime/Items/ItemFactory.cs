@@ -682,6 +682,7 @@ namespace BlockForge.Items
             }
             if (d != null) d.MinSpeed = 1.8f;
             if (!Previewing) Sandbox.Register(root);
+            BodyProxy.Attach(root, 5f);
             return root;
         }
 

@@ -31,6 +31,17 @@ namespace BlockForge
             foreach (var q in scripts) q.r.Dispose(); dc.Dispose(); sp.Dispose(); tr.Dispose(); vt.Dispose(); sc.Dispose(); gc.Dispose(); mem.Dispose(); tex.Dispose();
         }
 
+        /// <summary>Coupe chaque type de script l'un après l'autre : ce que l'image économise en temps et en mémoire désigne les coupables.</summary>
+        public static IEnumerator Blame(string where, int frames = 14)
+        {
+            var gcr = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame", frames); double gc0 = 0, ms0 = 0; var res = new List<(string n, int c, double gc, double ms)>();
+            IEnumerator Run(System.Action<double, double> done) { gcr.Reset(); gcr.Start(); yield return null; float t0 = Time.realtimeSinceStartup; for (int i = 0; i < frames; i++) yield return null; double ms = (Time.realtimeSinceStartup - t0) * 1000.0 / frames, s = 0; for (int i = 0; i < gcr.Count; i++) s += gcr.GetSample(i).Value; gcr.Stop(); done(s / Mathf.Max(1, gcr.Count) / 1024.0, ms); }
+            yield return Run((g, m) => { gc0 = g; ms0 = m; });
+            var types = new Dictionary<System.Type, List<MonoBehaviour>>(); foreach (var b in Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None)) { if (b == null || !b.enabled || b.GetType().Assembly != typeof(PerfProbe).Assembly || b is CaptureDirector || b is Player.VRRig) continue; if (!types.TryGetValue(b.GetType(), out var l)) types[b.GetType()] = l = new List<MonoBehaviour>(); l.Add(b); }
+            foreach (var kv in types) { foreach (var b in kv.Value) if (b != null) b.enabled = false; double g1 = 0, m1 = 0; yield return Run((g, m) => { g1 = g; m1 = m; }); foreach (var b in kv.Value) if (b != null) b.enabled = true; res.Add((kv.Key.Name, kv.Value.Count, gc0 - g1, ms0 - m1)); }
+            gcr.Dispose(); Debug.Log("[Perf] coupables " + where + " (base " + gc0.ToString("0") + " Ko, " + ms0.ToString("0") + " ms/image) mémoire : " + string.Join(" · ", res.OrderByDescending(q => q.gc).Take(9).Select(q => q.n + "×" + q.c + " " + q.gc.ToString("0") + " Ko")) + "  ||  temps : " + string.Join(" · ", res.OrderByDescending(q => q.ms).Take(12).Select(q => q.n + "×" + q.c + " " + q.ms.ToString("0.0") + " ms")));
+        }
+
         /// <summary>Ce qui est dessiné à l'écran, regroupé par nom d'objet : d'où viennent les dessins.</summary>
         public static void Census(string where, int top = 16)
         {

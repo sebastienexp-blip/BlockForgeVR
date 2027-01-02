@@ -184,7 +184,7 @@ namespace BlockForge.Voxel
             for (int bx = 0; bx < AvenuesX; bx++)
                 for (int bz = 0; bz < StreetsZ; bz++)
                 {
-                    int blockIdx = bx * StreetsZ + bz;
+                    int blockIdx = (bx >> 1) * StreetsZ + (bz >> 1);      // quatre pâtés de maisons par maillage : quatre fois moins de dessins
                     var b0 = o + new Vector3(Avenue + bx * (BlockW + Avenue), y, Street + bz * (BlockD + Street));
                     var b1 = b0 + new Vector3(BlockW, 0, BlockD);
                     bool park = bx >= px0 && bx <= px1 && bz >= pz0 && bz <= pz1;
@@ -761,6 +761,7 @@ namespace BlockForge.Voxel
             Quad(root.transform, Vector3.zero, new Vector2(w, h), a.bg);
             // Bande de couleur en bas, façon logo de réseau social
             Quad(root.transform, new Vector3(0, -h * 0.36f, -0.01f), new Vector2(w * 0.92f, h * 0.06f), a.accent);
+            BodyProxy.Merge(root.transform);
             float t1 = Mathf.Min(h * 0.42f, w / Mathf.Max(4, a.top.Length) * 1.55f);
             float t2 = Mathf.Min(h * 0.2f, w / Mathf.Max(6, a.bottom.Length) * 1.6f);
             var r1 = Text(root.transform, a.top, new Vector3(0, h * 0.1f, -0.04f), t1, Color.white);

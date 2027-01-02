@@ -325,6 +325,29 @@ namespace BlockForge.Enemies
             Sfx.Play(IsSkeleton ? "combat/gore_bone" : "world/body_fall", point, Mathf.Clamp(speed / 7f, 0.25f, 0.9f), Random.Range(0.92f, 1.08f) / Mathf.Max(0.7f, Mathf.Sqrt(_scale)));
         }
 
+        // ───────────────────────── Personnages lointains ─────────────────────────
+        bool _far; int _farTick; float _noFar;
+        /// <summary>Animé sans simulation physique (il est loin et il ne se passe rien).</summary>
+        public bool FarMode => _far;
+
+        /// <summary>
+        /// Au-delà de 26 m, un personnage tranquille n'a pas besoin de ses dix corps articulés : il est simplement animé, quatre fois
+        /// moins souvent. Le moindre choc, ou l'approche du joueur, lui rend sa vraie physique.
+        /// </summary>
+        bool FarStep()
+        {
+            var rig = VRRig.Instance; if (rig == null || Kind == EnemyKind.Dummy) return false; float d = (rig.Head.position - _chest.transform.position).sqrMagnitude;
+            bool calm = Time.time > _noFar && Time.time - SpawnTime > 3.5f && Time.time > _stunUntil && _strength > 0.97f && _rise >= 1f && !Crawling && !Swimming && !Frozen && !Panicking && _targetChar == null && _targetAnimal == null && _attackT < 0f && !IsHeldByPlayer() && (Spec == null || Spec.Model == null);
+            bool want = calm && d > (_far ? 22f * 22f : 26f * 26f); if (want == _far) return _far;
+            if (!want) { WakeFar(); return false; }
+            _far = true; foreach (var p in _parts) if (p != null && p.Body != null && !p.Detached) p.Body.isKinematic = true; return true;
+        }
+
+        void WakeFar()
+        {
+            _noFar = Time.time + 5f; if (!_far) return; _far = false; foreach (var p in _parts) if (p != null && p.Body != null) { p.Body.isKinematic = false; p.Body.linearVelocity = Vector3.zero; p.Body.angularVelocity = Vector3.zero; }
+        }
+
         // ───────────────────────── Duel ─────────────────────────
         float _dodgeUntil, _engageUntil, _restUntil, _openUntil; Vector3 _dodgeDir; int _attackStyle, _attacksLeft; float _gaitSign = 1f, _circleSide;
         /// <summary>Il vient d'être paré : sa garde est ouverte, les coups portent plus fort.</summary>

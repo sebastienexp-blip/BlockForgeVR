@@ -134,6 +134,7 @@ namespace BlockForge.Enemies
                     Physics.IgnoreCollision(cols[i], cols[j], true);
             SetDrives(_spring, _damper);
             if (Bleeds) Anatomy.Build(_parts, Female);
+            BodyProxy.Attach(gameObject, 9f, _chest.transform);
         }
 
         RagdollPart Part(string name, GameObject root, Vector3 feet, Quaternion rot, Vector3 center, Vector3 size, float mass, Color color,
@@ -532,6 +533,8 @@ namespace BlockForge.Enemies
                 if (Time.time - _deadTime > 35f) { FX.Poof(_chest.transform.position, _poofColor, 30); Destroy(gameObject); }
                 return;
             }
+            float dt = Time.fixedDeltaTime;
+            if (FarStep()) { if ((_farTick++ & 3) != 0) return; dt *= 4f; }
             bool stunned = Time.time < _stunUntil;
             bool legsOk = _lLegL.Joint != null && _lLegR.Joint != null && _uLegL.Joint != null && _uLegR.Joint != null
                           && !_lLegL.Stumped && !_lLegR.Stumped && !_uLegL.Stumped && !_uLegR.Stumped;
@@ -550,7 +553,6 @@ namespace BlockForge.Enemies
             if (Crawling && Alive && Time.time > _nextMoan && Settings.Gore) { _nextMoan = Time.time + Random.Range(2.5f, 5.5f); Moan(); }
             if (!_rootInit) InitRoot();
 
-            float dt = Time.fixedDeltaTime;
             float s = _scale;
             var rig = VRRig.Instance;
             ChooseGoal(rig, out Vector3 target, out float stopDist, out float speedMul, out bool aggressive);
@@ -720,6 +722,7 @@ namespace BlockForge.Enemies
                     p.TargetPos = pivot + p.TargetRot * (p.BindCenter - p.BindPivot);
                 }
                 p.TargetRotKnown = true;
+                if (_far && !resync) { p.Body.MovePosition(p.TargetPos); p.Body.MoveRotation(p.TargetRot); p.Flinch = 0f; continue; }
                 if (!drive) continue;
                 p.Flinch = Mathf.MoveTowards(p.Flinch, 0f, dt * 2.2f);
                 if (p.Fracture > 0 || (p.Parent != null && p.Parent.Fracture > 0 && !p.IsHead)) continue;   // os brisé : le membre pend
@@ -771,6 +774,7 @@ namespace BlockForge.Enemies
         public void TakeHit(RagdollPart part, float damage, bool sever, Vector3 momentum, Vector3 point)
         {
             if (damage <= 0f) return;
+            WakeFar();
             if (part.Detached) { FX.Poof(point, _poofColor, 4); return; }
             if (part.IsHead) damage *= 1.6f;
             if (Exposed) damage *= 1.5f;      // garde ouverte après une parade
@@ -808,6 +812,7 @@ namespace BlockForge.Enemies
 
         public void TakeDamage(float damage, RagdollPart part, bool explosive)
         {
+            WakeFar();
             if (explosive) { foreach (var p in _parts) if (p.CanSever && !p.Detached && p != _head && Random.value < damage / 400f) Sever(p); foreach (var p in _parts) if (p != null && !p.Detached && Random.value < 0.5f) BoneHit(p, p.transform.position + Random.insideUnitSphere * 0.05f, Random.onUnitSphere * 6f, damage * Random.Range(0.2f, 0.9f), false); }
             ApplyDamage(damage, explosive ? 2.5f : Mathf.Clamp(damage / 40f, 0f, 1.5f));
         }
@@ -868,6 +873,7 @@ namespace BlockForge.Enemies
         public bool SlicePart(RagdollPart part, Plane world, Vector3 point, Vector3 push)
         {
             if (part == null || part.Detached || Time.time < part.NextCut || NoGore) return false;
+            WakeFar();
             part.NextCut = Time.time + 0.15f;
             FreezeSkin(part);
             // Côté gardé : celui de l'articulation avec le parent (pour le bassin : celui du torse)
@@ -1014,11 +1020,12 @@ namespace BlockForge.Enemies
         public Vector3 Center => _chest != null ? _chest.transform.position : transform.position;
 
         /// <summary>Étourdi : muscles relâchés quelques secondes (il s'effondre puis se relève).</summary>
-        public void Stun(float seconds) { if (!Alive) return; ApplyDamage(0.01f, seconds); _stunUntil = Mathf.Max(_stunUntil, Time.time + seconds); _strength = Mathf.Min(_strength, 0.05f); }
+        public void Stun(float seconds) { if (!Alive) return; WakeFar(); ApplyDamage(0.01f, seconds); _stunUntil = Mathf.Max(_stunUntil, Time.time + seconds); _strength = Mathf.Min(_strength, 0.05f); }
 
         /// <summary>Gelé / figé : le corps devient une statue pendant quelques secondes.</summary>
         public void Freeze(float seconds)
         {
+            WakeFar();
             if (_frozenUntil > Time.time) { _frozenUntil = Time.time + seconds; return; }
             _frozenUntil = Time.time + seconds;
             foreach (var p in _parts) if (p != null && p.Body != null && !p.Detached) { p.Body.linearVelocity = Vector3.zero; p.Body.angularVelocity = Vector3.zero; p.Body.isKinematic = true; }
@@ -1034,6 +1041,7 @@ namespace BlockForge.Enemies
         /// <summary>Pousse tout le corps (souffle, onde de choc…).</summary>
         public void Push(Vector3 impulse)
         {
+            WakeFar();
             foreach (var p in _parts) if (p != null && p.Body != null && !p.Body.isKinematic) p.Body.AddForce(impulse * p.Body.mass / Mathf.Max(1f, _totalMass) * 3f, ForceMode.Impulse);
             _rootPos += new Vector3(impulse.x, 0f, impulse.z).normalized * Mathf.Min(0.6f, impulse.magnitude * 0.02f);
         }
@@ -1377,7 +1385,7 @@ namespace BlockForge.Enemies
         {
             DropHeld();
             if (_deadTime > 0f) return;
-            BeginDeath();
+            WakeFar(); BeginDeath();
             Face?.Kill();
             Health = 0f;
             _deadTime = Time.time;
@@ -1422,11 +1430,12 @@ namespace BlockForge.Enemies
         public float LastPlayerHit = -10f, NextCut, Thick = 0.1f;
         /// <summary>Os : chocs accumulés, fêlure, fracture (1 fermée, 2 ouverte). Chair : profondeur de l'entaille (0 à 1).</summary>
         public float BoneHurt, CutDepth; public bool Cracked; public int Fracture;
-        float _nextSelfHit;
+        float _nextSelfHit, _nextStay;
 
         void OnCollisionStay(Collision c)
         {
-            if (Owner == null || !Owner.Alive) return;
+            if (Owner == null || !Owner.Alive || Time.time < _nextStay) return;
+            _nextStay = Time.time + 0.12f;
             var op = c.collider.GetComponentInParent<RagdollPart>();
             if (op != null && op.Owner != null && op.Owner != Owner && op.Owner.Alive) Owner.NpcContactUntil = Time.time + 0.4f;
         }
