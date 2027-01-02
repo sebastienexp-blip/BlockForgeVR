@@ -65,7 +65,7 @@ namespace BlockForge.Live
             var d = p - rig.Head.position;
             transform.rotation = Quaternion.LookRotation(d, Vector3.up);
             float dist = d.magnitude;
-            transform.localScale = Vector3.one * Mathf.Clamp(dist / 5f, 0.6f, _max) * Mathf.Clamp(LiveRules.Cfg.tagScale, 0.5f, 3f);
+            transform.localScale = Vector3.one * Mathf.Clamp(dist / (_max > 3f ? 3.2f : 5f), 0.6f, _max) * Mathf.Clamp(LiveRules.Cfg.tagScale, 0.5f, 3f);
             bool alive = (_npc == null || _npc.Alive) && (_animal == null || !_animal.IsDead);
             if (_boss && _hpFill != null)
             {

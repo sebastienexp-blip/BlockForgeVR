@@ -147,7 +147,7 @@ namespace BlockForge.Items
                 float weaponMass = body != null ? Mathf.Min(body.mass, 8f) : 1.5f;
                 // Coup donné avec le plat de la lame : ça claque, ça assomme, mais ça ne coupe pas
                 float edge = sharp ? EdgeOn(contact.thisCollider, pv) : 1f;
-                if (sharp && wielded && Settings.RealCuts && edge < 0.32f) { sharp = false; dmg *= 0.55f; Sfx.Play("combat/blade_flat", contact.point, Mathf.Clamp01(0.3f + hitSpeed / 12f), Random.Range(0.95f, 1.08f)); }
+                if (sharp && wielded && Settings.RealCuts && edge < 0.32f) { sharp = false; dmg *= 0.4f; Sfx.Play("combat/blade_flat", contact.point, Mathf.Clamp01(0.3f + hitSpeed / 12f), Random.Range(0.95f, 1.08f)); }
                 // Lame : coupe réelle dans le sens du coup (plan contenant la lame et sa trajectoire)
                 bool sliced = false;
                 // Puissance du coup (vitesse × poids) : elle décide seule de la coupe / de l'arrachage,
@@ -155,7 +155,7 @@ namespace BlockForge.Items
                 float power = hitSpeed * weaponMass * (Hand != null || wielded ? Powers.StrengthMult : 1f);
                 if (Settings.Dismember && sharp && wielded && hitSpeed > 2.6f && (dmg > 8f || power > 6f) && CutPlane(contact.point, pv, out var plane))
                 {
-                    float need = Settings.RealCuts ? part.Owner.CutNeed(part) : 0f, blow = power * (0.55f + 0.45f * edge);
+                    float need = Settings.RealCuts ? part.Owner.CutNeed(part) : 0f, blow = pv.magnitude * Mathf.Clamp(0.97f + 0.28f * Mathf.Log(weaponMass / 0.95f), 0.55f, 1.5f) * (0.55f + 0.45f * edge) * Powers.StrengthMult;      // m/s, pondérés par le poids de l'arme et l'angle du tranchant
                     if (blow >= need) sliced = part.Owner.SlicePart(part, plane, contact.point, pv.normalized * Mathf.Min(3f, hitSpeed * 0.3f));
                     else part.Owner.DeepCut(part, contact.point, pv, blow / Mathf.Max(0.1f, need));
                 }

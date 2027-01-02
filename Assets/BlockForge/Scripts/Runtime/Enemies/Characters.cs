@@ -159,8 +159,26 @@ namespace BlockForge.Enemies
         }
 
         /// <summary>À la mort : l'arme tombe au sol (vraie arme, ramassable).</summary>
+        static Items.ItemKind ItemOf(NpcWeapon w)
+        {
+            switch (w)
+            {
+                case NpcWeapon.Sword: return Items.ItemKind.RSword; case NpcWeapon.Axe: return Items.ItemKind.RAxe; case NpcWeapon.Hammer: return Items.ItemKind.RHammer;
+                case NpcWeapon.Spear: case NpcWeapon.Pitchfork: case NpcWeapon.Staff: return Items.ItemKind.RSpear; case NpcWeapon.Bow: return Items.ItemKind.RBow; default: return Items.ItemKind.Count;
+            }
+        }
+
+        /// <summary>L'arme des personnages en cubes tombe pour de vrai : une arme que le joueur peut ramasser.</summary>
+        void DropBuilt()
+        {
+            if (Spec == null || Spec.Weapon == NpcWeapon.None || Spec.Mage) return; var w = Spec.Weapon; var arm = w == NpcWeapon.Bow ? _lArmL : _lArmR; if (arm == null) return; var t = arm.transform.Find("Arme_" + w); if (t == null) return;
+            var k = ItemOf(w); if (k != Items.ItemKind.Count) { var item = Items.ItemFactory.Spawn(k, t.position, t.rotation); var rb = item.GetComponent<Rigidbody>(); if (rb != null && arm.Body != null) { rb.linearVelocity = arm.Body.linearVelocity + Vector3.up * 0.6f; rb.angularVelocity = Random.insideUnitSphere * 3f; } item.AddComponent<AutoDestroy>().Init(75f); foreach (var c in item.GetComponentsInChildren<Collider>()) foreach (var p in _parts) if (p != null && p.Col != null) Physics.IgnoreCollision(c, p.Col, true); }
+            Destroy(t.gameObject); Spec = Spec.Clone(); Spec.Weapon = NpcWeapon.None; _hitDamage *= 0.55f;      // il se bat maintenant à mains nues
+        }
+
         void DropHeld()
         {
+            DropBuilt();
             if (_heldVis == null) return;
             var t = _heldVis.transform;
             var item = Items.ItemFactory.Spawn(_heldKind, t.position, t.rotation);

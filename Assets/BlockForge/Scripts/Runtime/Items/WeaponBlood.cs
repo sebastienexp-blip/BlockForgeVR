@@ -31,13 +31,13 @@ namespace BlockForge.Items
         void Add(Vector3 point, Vector3 axis, float amount)
         {
             // Pièce visible la plus proche du point d'impact
-            MeshFilter best = null; float bd = 0.12f * 0.12f;
+            MeshFilter best = null; float bd = 0.4f * 0.4f;
             foreach (var mf in GetComponentsInChildren<MeshFilter>())
             {
                 var r = mf.GetComponent<Renderer>(); if (r == null || !r.enabled || mf.sharedMesh == null || !mf.sharedMesh.isReadable || mf.name == "Sang") continue;
                 float d = r.bounds.SqrDistance(point) + r.bounds.size.sqrMagnitude * 0.0004f; if (d < bd) { bd = d; best = mf; }
             }
-            if (best == null) return;
+            if (best == null) return; point = best.GetComponent<Renderer>().bounds.ClosestPoint(point);
             var m = best.sharedMesh; var t = best.transform; var vs = m.vertices; var tr = m.triangles; if (tr.Length > 12000) return;
             var along = axis.sqrMagnitude > 0.01f ? axis.normalized : t.forward;
             var across = Vector3.Cross(along, Mathf.Abs(along.y) < 0.9f ? Vector3.up : Vector3.right).normalized; var third = Vector3.Cross(along, across);

@@ -293,7 +293,7 @@ namespace BlockForge
     {
         float _t, _life;
         Vector3 _scale;
-        System.Action _onDone;
+        System.Action _onDone; Items.Grabbable _g; bool _looked;
 
         public void Init(float life, System.Action onDone = null)
         {
@@ -302,6 +302,8 @@ namespace BlockForge
 
         void Update()
         {
+            if (!_looked) { _looked = true; _g = GetComponent<Items.Grabbable>(); }
+            if (_g != null && _g.Holders > 0 && _onDone == null) { transform.localScale = _scale; Destroy(this); return; }      // ramassé : le joueur le garde
             _t -= Time.deltaTime;
             if (_t < 0.4f) transform.localScale = _scale * Mathf.Max(0f, _t / 0.4f);
             if (_t <= 0f) Destroy(gameObject);

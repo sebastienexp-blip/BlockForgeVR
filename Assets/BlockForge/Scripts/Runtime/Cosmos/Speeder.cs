@@ -19,11 +19,11 @@ namespace BlockForge.Cosmos
         public static Speeder Instance { get; private set; }
         public static bool Riding => Instance != null && Instance._on;
         public static float Speed => Instance != null ? new Vector3(Instance._vel.x, 0f, Instance._vel.z).magnitude : 0f;
-        public static float Height => Instance != null ? Instance._clear : 0f;
+        public static float Height => Instance != null ? Instance.transform.position.y - Instance._under : 0f;
 
         static readonly Vector3 Eye = new Vector3(0f, 1.12f, -0.38f), GripL = new Vector3(-0.36f, 0.60f, 0.20f), GripR = new Vector3(0.36f, 0.60f, 0.20f);
         const float Hover = 0.82f;
-        bool _on, _held, _wasHeld; Vector3 _vel, _anchor = new Vector3(0f, 1.6f, 0f); float _yaw, _pitch, _roll, _steer, _thr, _clear = 9f, _boot, _ground, _nextHit, _nextDust, _nextText, _boost, _nextBoost, _snd; Vector3 _n = Vector3.up; bool _water;
+        bool _on, _held, _wasHeld; float _under; Vector3 _vel, _anchor = new Vector3(0f, 1.6f, 0f); float _yaw, _pitch, _roll, _steer, _thr, _clear = 9f, _boot, _ground, _nextHit, _nextDust, _nextText, _boost, _nextBoost, _snd; Vector3 _n = Vector3.up; bool _water;
         Transform _tilt, _bar, _fanL, _fanR; Material _paint, _glowM, _flameM; MeshRenderer _flame; TextMesh _dash, _prompt; AudioSource _eng; Light _lamp; readonly List<Collider> _cols = new List<Collider>(); static readonly Collider[] Hits = new Collider[24]; static readonly HashSet<Object> Done = new HashSet<Object>();
 
         public static void Call()
@@ -52,7 +52,7 @@ namespace BlockForge.Cosmos
         void Build()
         {
             _tilt = new GameObject("Corps").transform; _tilt.SetParent(transform, false); var q0 = Quaternion.identity; var one = Vector3.one; var fw = Quaternion.Euler(90f, 0f, 0f);
-            _paint = Ship.Metal(Ship.PaintColor, 0.78f, 0.3f); var dark = Ship.Metal(new Color(0.07f, 0.075f, 0.085f), 0.55f, 0.6f); var steel = Ship.Metal(new Color(0.55f, 0.57f, 0.60f), 0.82f, 0.95f); var seat = Ship.Metal(new Color(0.16f, 0.10f, 0.07f), 0.38f, 0f); var rubber = Ship.Metal(new Color(0.05f, 0.05f, 0.05f), 0.2f, 0f); var copper = Ship.Metal(new Color(0.62f, 0.34f, 0.18f), 0.7f, 0.9f);
+            _paint = Ship.Metal(Ship.PaintColor, 0.58f, 0.05f); var dark = Ship.Metal(new Color(0.07f, 0.075f, 0.085f), 0.55f, 0.6f); var steel = Ship.Metal(new Color(0.55f, 0.57f, 0.60f), 0.82f, 0.95f); var seat = Ship.Metal(new Color(0.16f, 0.10f, 0.07f), 0.38f, 0f); var rubber = Ship.Metal(new Color(0.05f, 0.05f, 0.05f), 0.2f, 0f); var copper = Ship.Metal(new Color(0.62f, 0.34f, 0.18f), 0.7f, 0.9f);
             // Carénage : long nez effilé, réservoir, coque arrière
             Piece("Carénage", Ship.Loft(new (float, float, float, float, float)[] { (-1.25f, 0.10f, 0.08f, 0.08f, 0.10f), (-1.05f, 0.20f, 0.15f, 0.15f, 0.09f), (-0.55f, 0.20f, 0.13f, 0.17f, 0.08f), (0.0f, 0.19f, 0.20f, 0.19f, 0.10f), (0.35f, 0.21f, 0.30f, 0.20f, 0.11f), (0.85f, 0.17f, 0.20f, 0.17f, 0.10f), (1.45f, 0.11f, 0.11f, 0.11f, 0.05f), (1.95f, 0.05f, 0.05f, 0.05f, 0.0f), (2.08f, 0.012f, 0.012f, 0.012f, 0.0f) }, 0f, 360f, 28, true), _paint, Vector3.zero, q0, one);
             Piece("Ventre", Ship.Loft(new (float, float, float, float, float)[] { (-0.95f, 0.13f, 0.08f, 0.10f, -0.08f), (-0.4f, 0.17f, 0.10f, 0.15f, -0.11f), (0.5f, 0.17f, 0.10f, 0.15f, -0.10f), (1.15f, 0.09f, 0.07f, 0.08f, -0.05f) }, 0f, 360f, 20, true), dark, Vector3.zero, q0, one);
@@ -125,7 +125,7 @@ namespace BlockForge.Cosmos
             {
                 var off = i == 0 ? Vector3.zero : i == 1 ? dir * 1.3f : i == 2 ? -dir * 1.0f : i == 3 ? dir * look : i == 4 ? dir * (look * 0.6f) : i == 5 ? dir * 0.8f + right * 0.55f : dir * 0.8f - right * 0.55f;
                 var o = pos + off + Vector3.up * 2.6f; if (!Physics.Raycast(o, Vector3.down, out var h, 400f, Layers.WorldMask, QueryTriggerInteraction.Ignore)) continue;
-                float y = WaterAt(h.point, h.point.y); if (i < 3) { if (y > h.point.y + 0.01f) { water = true; normal += Vector3.up; } else normal += h.normal; } if (i >= 3 && y > pos.y + 2.3f) continue; best = Mathf.Max(best, y);
+                float y = WaterAt(h.point, h.point.y); if (i == 0) _under = y; if (i < 3) { if (y > h.point.y + 0.01f) { water = true; normal += Vector3.up; } else normal += h.normal; } if (i >= 3 && y > pos.y + 2.3f) continue; best = Mathf.Max(best, y);
             }
             normal = normal.sqrMagnitude > 0.01f ? normal.normalized : Vector3.up; return best;
         }
@@ -144,12 +144,12 @@ namespace BlockForge.Cosmos
             _steer = Mathf.Lerp(_steer, _held ? turn : menu ? 0f : R.Stick.x, 1f - Mathf.Exp(-dt * 7f));
             // Turbo et saut
             var flat = new Vector3(_vel.x, 0f, _vel.z); float sp = flat.magnitude;
-            if (!menu && Time.time > _nextBoost && (R.PrimaryDown && sp > 4f || L.GripHeld && !_held && gas > 0.5f && _boost <= 0f)) { _boost = 1.6f; _nextBoost = Time.time + 2.4f; if (R.PrimaryDown && _clear < 2.2f) _vel.y = 7.5f; Sfx.Play2D("vehicle/hover_boost", 0.7f); L.Haptic(0.8f, 0.2f); R.Haptic(0.8f, 0.2f); }
-            else if (!menu && R.PrimaryDown && Time.time > _boot && sp <= 4f) { Dismount(rig); return true; }
+            if (!menu && Time.time > _nextBoost && (R.PrimaryDown && sp > 6.5f || L.GripHeld && !_held && gas > 0.5f && _boost <= 0f)) { _boost = 1.6f; _nextBoost = Time.time + 2.4f; if (R.PrimaryDown && _clear < 2.2f) _vel.y = 7.5f; Sfx.Play2D("vehicle/hover_boost", 0.7f); L.Haptic(0.8f, 0.2f); R.Haptic(0.8f, 0.2f); }
+            else if (!menu && R.PrimaryDown && Time.time > _boot && sp <= 6.5f) { Dismount(rig); return true; }
             _boost = Mathf.Max(0f, _boost - dt); float top = (_boost > 0f ? 46f : 30f) * (1f + 0.15f * PlayerPrefs.GetInt("bf_up_speed", 0));
             var want = f * (gas > 0f ? gas * top : gas * 10f) + r * slide * 9f; if (_boost > 0f && gas > -0.2f) want = f * top + r * slide * 9f;
             // la machine dérape un peu : l'élan tourne moins vite que le nez
-            float acc = want.sqrMagnitude > flat.sqrMagnitude ? (_boost > 0f ? 3.2f : 1.15f) : gas < -0.2f && Vector3.Dot(flat, f) > 1f ? 2.6f : 0.75f; flat = Vector3.Lerp(flat, want, 1f - Mathf.Exp(-dt * acc)); var along = f * Vector3.Dot(flat, f); flat = Vector3.Lerp(flat, along + (flat - along) * Mathf.Exp(-dt * 3.4f), 1f);
+            float acc = want.sqrMagnitude > flat.sqrMagnitude ? (_boost > 0f ? 3.2f : 1.15f) : gas < -0.2f && Vector3.Dot(flat, f) > 1f ? 2.8f : 1.15f; flat = Vector3.Lerp(flat, want, 1f - Mathf.Exp(-dt * acc)); var along = f * Vector3.Dot(flat, f); flat = Vector3.Lerp(flat, along + (flat - along) * Mathf.Exp(-dt * 3.4f), 1f);
             _thr = Mathf.Lerp(_thr, Mathf.Clamp01(Mathf.Abs(gas)) + (_boost > 0f ? 0.6f : 0f), dt * 5f);
             // Sustentation : ressort vers la bonne hauteur, gravité quand le sol se dérobe
             var pos = transform.position; var dir = flat.sqrMagnitude > 1f ? flat.normalized : f; float gy = Terrain(pos, dir, flat.magnitude, out var nrm, out _water); _ground = gy; _clear = pos.y - gy; _n = Vector3.Slerp(_n, nrm, dt * 6f); float g = 13f * Mathf.Max(0.25f, SpaceTravel.GravityFactor) * Settings.Gravity;

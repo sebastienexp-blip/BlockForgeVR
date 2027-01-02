@@ -57,6 +57,7 @@ Shader "BlockForge/Crowd"
                     p = v.uv2.xyz + fwd * r.x + right * ds + float3(0, r.y, 0);
                     float nf = dot(n, fwd), ny = n.y; n = right * dot(n, right) + fwd * (nf * ca - ny * sa) + float3(0, nf * sa + ny * ca, 0);
                 }
+                else if (v.uv2.w > 0.1) p.y = v.uv2.y + (p.y - v.uv2.y) * (1.0 + 3.0 * saturate(e * 1.5 + boo) * (0.7 + 0.3 * sin(t * (8.0 + seed * 5.0) + seed * 60.0)));
                 float st = saturate(e * 1.6 - 0.45);
                 p.y += lift * st * (0.34 + 0.13 * abs(sin(t * (5.2 + seed * 2.5) + seed * 25.0)));
                 p += right * (lift * sin(t * (0.7 + seed * 0.7) + seed * 31.0) * 0.022) + fwd * (lift * (st * 0.10 + boo * 0.09));

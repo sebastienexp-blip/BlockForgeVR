@@ -232,11 +232,11 @@ namespace BlockForge.Enemies
         }
 
         // ───────────────────────── Lames ─────────────────────────
-        /// <summary>Puissance (vitesse × masse) nécessaire pour trancher net. Une entaille déjà ouverte facilite la suite.</summary>
+        /// <summary>Force de coupe nécessaire pour trancher net (à peu près la vitesse de la lame d'une épée, en m/s). Une entaille déjà ouverte facilite la suite.</summary>
         public float CutNeed(RagdollPart p)
         {
             float s = _scale * _scale;
-            float need = p.IsHead ? 6.2f : p == _lArmL || p == _lArmR ? 4.6f : p == _uArmL || p == _uArmR ? 6f : p == _lLegL || p == _lLegR ? 6.4f : p == _uLegL || p == _uLegR ? 9f : 12.5f;
+            float need = p.IsHead ? 5.3f : p == _lArmL || p == _lArmR ? 4.4f : p == _uArmL || p == _uArmR ? 5.3f : p == _lLegL || p == _lLegR ? 5.6f : p == _uLegL || p == _uLegR ? 7.4f : 9.5f;
             if (p.Fracture > 0) need *= 0.7f;
             if (IsSkeleton) need *= 0.6f;
             return need * s * (1f - 0.75f * p.CutDepth);

@@ -118,7 +118,7 @@ namespace BlockForge.Enemies
                 }
             }
             LimpPose();
-            bool armsL = _uArmL.Joint != null && _lArmL.Joint != null, armsR = _uArmR.Joint != null && _lArmR.Joint != null;
+            bool armsL = ArmOk(false), armsR = ArmOk(true);
             if (t < _reflexGuardUntil)
             {
                 if (armsL) { Pose(_uArmL, -125f, 0f, 22f); Pose(_lArmL, -115f); }

@@ -75,14 +75,14 @@ namespace BlockForge.Voxel
                     if (R() > fill) { if (front) _front.Add(new Seat { P = p, F = f, Lamp = lamp }); continue; }
                     p += Vector3.Cross(Vector3.up, f) * (R() - 0.5f) * 0.18f;
                     int s = Mathf.Clamp((int)((ang + Mathf.PI) / (2f * Mathf.PI) * Sectors), 0, Sectors - 1);
-                    Person(bufs[s], p, Quaternion.Euler(0f, (R() - 0.5f) * 22f, 0f) * f, R(), Cloth[rng.Next(Cloth.Length)] * (0.8f + 0.35f * R()), Skins[rng.Next(Skins.Length)], Hairs[rng.Next(Hairs.Length)], lamp, 0.94f + 0.13f * R(), R() < 0.45f); count++;
+                    Person(bufs[s], p, Quaternion.Euler(0f, (R() - 0.5f) * 22f, 0f) * f, R(), Cloth[rng.Next(Cloth.Length)] * (0.8f + 0.35f * R()), Skins[rng.Next(Skins.Length)], Hairs[rng.Next(Hairs.Length)], lamp, 0.94f + 0.13f * R(), R() < 0.45f, k <= 5); count++;
                 }
                 if ((x & 7) == 0) yield return null;
             }
             // L'empereur sur son trône, et ses deux gardes
             int lz = cz + 18 + 2; var ep = new Vector3(cx + 0.5f, g + 9f, lz + 3.35f); float el = Mathf.Max(0.35f, Lamp(w, ep + Vector3.up));
             int es = Mathf.Clamp((int)((Mathf.Atan2((lz - cz) / 36f, 0f) + Mathf.PI) / (2f * Mathf.PI) * Sectors), 0, Sectors - 1);
-            Person(bufs[es], ep, Vector3.back, 0.97f, new Color(0.34f, 0.06f, 0.30f), Skins[0], new Color(0.85f, 0.62f, 0.16f), el, 1.12f, false); count++;
+            Person(bufs[es], ep, Vector3.back, 0.97f, new Color(0.34f, 0.06f, 0.30f), Skins[0], new Color(0.85f, 0.62f, 0.16f), el, 1.12f, false, true); count++;
             for (int i = 0; i < Sectors; i++)
             {
                 var b = bufs[i]; if (b.V.Count == 0) continue; var mr = Make("Secteur " + i, b, _root, _mat); mr.receiveShadows = true;
@@ -102,7 +102,7 @@ namespace BlockForge.Voxel
         }
 
         /// <summary>Un spectateur assis, tourné vers la piste (p : bord de son siège).</summary>
-        static void Person(Buf b, Vector3 p, Vector3 f, float seed, Color cloth, Color skin, Color hair, float lamp, float s, bool longHair)
+        static void Person(Buf b, Vector3 p, Vector3 f, float seed, Color cloth, Color skin, Color hair, float lamp, float s, bool longHair, bool face = false)
         {
             var r = new Vector3(f.z, 0f, -f.x);
             // pos : centre local (droite, haut, avant) ; liftB / liftF : part soulevée à l'arrière et à l'avant de la pièce
@@ -133,6 +133,17 @@ namespace BlockForge.Voxel
             Box(new Vector3(0f, 0.42f, -0.02f), new Vector3(0.20f, 0.26f, 0.12f), cloth, 1f, 1f, 0, default, noBottom: false);                         // buste
             Box(new Vector3(0f, 0.83f, 0f), new Vector3(0.125f, 0.13f, 0.125f), longHair ? hair : Color.Lerp(skin, hair, 0.45f), 1f, 1f, 0, default, skin, hair, noBottom: false);   // tête
             if (longHair) Box(new Vector3(0f, 0.72f, -0.13f), new Vector3(0.13f, 0.17f, 0.035f), hair, 1f, 1f, 0, default);
+            if (face)
+            {
+                // visage des premiers rangs : yeux et bouche (elle s'ouvre quand ils crient)
+                void Mark(float x, float y, float w, float h, Color col, float open)
+                {
+                    int i0 = b.V.Count; col.a = lamp; for (int q = 0; q < 4; q++) { float u = q == 1 || q == 2 ? 1f : -1f, v = q >= 2 ? 1f : -1f; b.V.Add(p + (r * (x + u * w) + Vector3.up * (y + v * h) + f * 0.1275f) * s); b.N.Add(f); b.C.Add(col); b.U.Add(new Vector4(seed, 1f, f.z, f.x)); b.U2.Add((Vector4)(p + (Vector3.up * y + f * 0.1275f) * s) + new Vector4(0, 0, 0, open)); }
+                    b.T.Add(i0); b.T.Add(i0 + 1); b.T.Add(i0 + 2); b.T.Add(i0); b.T.Add(i0 + 2); b.T.Add(i0 + 3);
+                }
+                foreach (int a in new[] { -1, 1 }) { Mark(a * 0.055f, 0.865f, 0.027f, 0.02f, new Color(0.9f, 0.89f, 0.86f), 0f); int k0 = b.V.Count; Mark(a * 0.05f, 0.865f, 0.012f, 0.0185f, new Color(0.05f, 0.04f, 0.035f), 0f); for (int q = k0; q < b.V.Count; q++) b.V[q] += f * 0.002f; Mark(a * 0.055f, 0.902f, 0.032f, 0.008f, hair * 0.8f, 0f); }
+                Mark(0f, 0.765f, 0.038f, 0.010f, new Color(0.30f, 0.08f, 0.07f), 0.25f);
+            }
             foreach (int a in new[] { -1, 1 })
             {
                 var sh = new Vector3(a * 0.25f, 0.62f, 0f);
@@ -203,9 +214,9 @@ namespace BlockForge.Voxel
             }
             if (best < 0) return null; var st = _front[best]; st.Taken = true; _front[best] = st;
             int h = 7; foreach (var ch in v.Id) h = h * 31 + ch; h &= 0x7fffffff; var b = new Buf(); var mat = new Material(_mat);
-            Person(b, Vector3.zero, st.F, (h % 97) / 97f, Color.HSVToRGB((h % 360) / 360f, 0.62f, 0.72f), Skins[h % Skins.Length], Hairs[(h / 7) % Hairs.Length], st.Lamp, 1.1f, (h & 1) == 0);
+            Person(b, Vector3.zero, st.F, (h % 97) / 97f, Color.HSVToRGB((h % 360) / 360f, 0.62f, 0.72f), Skins[h % Skins.Length], Hairs[(h / 7) % Hairs.Length], st.Lamp, 1.1f, (h & 1) == 0, true);
             var mr = Make("Spectateur " + v.Name, b, _root, mat); mr.transform.position = st.P;
-            var fan = new Fan { Id = v.Id, Go = mr.gameObject, M = mat, Seat = best, Last = Time.time, Solo = 3f }; _fans.Add(fan); LiveTag.Attach(mr.gameObject, v, v.Name, Color.HSVToRGB((h % 360) / 360f, 0.35f, 1f), 7f); return fan;
+            var fan = new Fan { Id = v.Id, Go = mr.gameObject, M = mat, Seat = best, Last = Time.time, Solo = 3f }; _fans.Add(fan); LiveTag.Attach(mr.gameObject, v, v.Name, Color.HSVToRGB((h % 360) / 360f, 0.35f, 1f), 9f); return fan;
         }
 
         void Say(Fan f, string text)
@@ -226,7 +237,7 @@ namespace BlockForge.Voxel
             {
                 if (f.Go == null) continue; f.Solo = Mathf.Max(0f, f.Solo - dt); f.M.SetFloat(P_Solo, Mathf.Clamp01(f.Solo));
                 if (f.Bubble == null) continue; if (now > f.SayUntil || !LiveFeed.Tags) { Destroy(f.Bubble.gameObject); f.Bubble = null; continue; }
-                var p = f.Go.transform.position + Vector3.up * 1.45f; var d = p - rig.Head.position; float dist = d.magnitude, sc = Mathf.Clamp(dist / 5f, 0.6f, 7f) * Mathf.Clamp(LiveRules.Cfg.tagScale, 0.5f, 3f); f.Bubble.position = p + Vector3.up * 0.11f * sc; f.Bubble.rotation = Quaternion.LookRotation(d); f.Bubble.localScale = Vector3.one * sc;
+                var p = f.Go.transform.position + Vector3.up * 1.45f; var d = p - rig.Head.position; float dist = d.magnitude, sc = Mathf.Clamp(dist / 3.2f, 0.6f, 9f) * Mathf.Clamp(LiveRules.Cfg.tagScale, 0.5f, 3f); f.Bubble.position = p + Vector3.up * 0.11f * sc; f.Bubble.rotation = Quaternion.LookRotation(d); f.Bubble.localScale = Vector3.one * sc;
             }
         }
         static void Remove(Fan f) { if (f.Go != null) { var mf = f.Go.GetComponent<MeshFilter>(); if (mf != null) Destroy(mf.sharedMesh); Destroy(f.Go); } if (f.M != null) Destroy(f.M); }
