@@ -14,7 +14,7 @@ namespace BlockForge
     {
         static Gore _i;
         ParticleSystem _ps;
-        static Material _bloodMat, _bloodDark, _poolMat, _lipMat, _rawMat, _deepMat, _boneMat, _marrowMat, _tendonMat;
+        static Material _splatNew, _splatMid, _splatOld, _bloodMat, _bloodDark, _poolMat, _lipMat, _rawMat, _deepMat, _boneMat, _marrowMat, _tendonMat;
         static Material[] _bruiseMats;
         static Mesh _drop, _boneMesh, _segMesh;
         static readonly List<Mesh> _blobs = new List<Mesh>();
@@ -23,6 +23,7 @@ namespace BlockForge
         readonly List<Drop> _drops = new List<Drop>(256);
         const int MaxSplats = 220;
         readonly Transform[] _splats = new Transform[MaxSplats];
+        readonly float[] _splatT = new float[MaxSplats]; readonly byte[] _splatAge = new byte[MaxSplats]; int _dry;
         int _nextSplat;
         float _nextSplatSound;
 
@@ -45,9 +46,15 @@ namespace BlockForge
         static void InitMats()
         {
             if (_bloodMat != null) return;
-            _bloodMat = Mats.Lit(new Color(0.44f, 0.014f, 0.020f), 0.74f);      // (trop lisse, le sang reflétait le ciel et virait au violet)
-            _bloodDark = Mats.Lit(new Color(0.27f, 0.006f, 0.010f), 0.62f);
-            _poolMat = Mats.Lit(new Color(0.24f, 0.004f, 0.008f), 0.84f);
+            // Sang : matériau liquide à part (reflets nets, pas de plages grises) ; il fonce, brunit et devient mat en séchant
+            Material Liquid(Color c, float wet, float flat, float smooth)
+            {
+                var m = Mats.Own("BF_Blood"); if (m == null) return Mats.Lit(c, smooth);
+                m.SetColor("_BaseColor", c); m.SetFloat("_Wet", wet); m.SetFloat("_Flat", flat); m.enableInstancing = true; return m;
+            }
+            _bloodMat = Liquid(new Color(0.50f, 0.016f, 0.022f), 1f, 0f, 0.74f); _bloodDark = Liquid(new Color(0.30f, 0.022f, 0.020f), 0.35f, 0f, 0.62f);
+            _splatNew = Liquid(new Color(0.47f, 0.012f, 0.018f), 1f, 1f, 0.74f); _splatMid = Liquid(new Color(0.36f, 0.014f, 0.016f), 0.55f, 1f, 0.62f); _splatOld = Liquid(new Color(0.25f, 0.035f, 0.024f), 0.05f, 1f, 0.3f);
+            _poolMat = Liquid(new Color(0.36f, 0.006f, 0.010f), 1f, 1f, 0.84f);
             _lipMat = Mats.Lit(new Color(0.55f, 0.16f, 0.14f), 0.55f);
             _rawMat = Mats.Lit(new Color(0.62f, 0.06f, 0.07f), 0.8f);
             _deepMat = Mats.Lit(new Color(0.16f, 0.0f, 0.01f), 0.9f);
@@ -99,6 +106,12 @@ namespace BlockForge
         void Update()
         {
             float dt = Time.deltaTime;
+            // séchage : deux taches vérifiées par image
+            for (int q = 0; q < 2; q++)
+            {
+                _dry = (_dry + 1) % MaxSplats; var st = _splats[_dry]; if (st == null || _splatAge[_dry] >= 2) continue; float age = Time.time - _splatT[_dry];
+                if (_splatAge[_dry] == 0 && age > 35f) { _splatAge[_dry] = 1; st.GetComponent<MeshRenderer>().sharedMaterial = _splatMid; } else if (_splatAge[_dry] == 1 && age > 95f) { _splatAge[_dry] = 2; st.GetComponent<MeshRenderer>().sharedMaterial = _splatOld; }
+            }
             for (int k = _drops.Count - 1; k >= 0; k--)
             {
                 var d = _drops[k];
@@ -127,12 +140,13 @@ namespace BlockForge
                 go.AddComponent<MeshFilter>();
                 var mr = go.AddComponent<MeshRenderer>();
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                mr.receiveShadows = false;
+                mr.receiveShadows = true;
                 _splats[_nextSplat] = t = go.transform;
             }
+            _splatT[_nextSplat] = Time.time + Random.Range(0f, 25f); _splatAge[_nextSplat] = 0;
             _nextSplat = (_nextSplat + 1) % MaxSplats;
             t.GetComponent<MeshFilter>().sharedMesh = _blobs[Random.Range(0, _blobs.Count)];
-            t.GetComponent<MeshRenderer>().sharedMaterial = Random.value < 0.5f ? _bloodMat : _bloodDark;
+            t.GetComponent<MeshRenderer>().sharedMaterial = _splatNew;
             // Étirée dans le sens où la goutte arrivait (une goutte rasante fait une traînée)
             var flat = Vector3.ProjectOnPlane(vel, n);
             float slide = Mathf.Clamp(flat.magnitude / Mathf.Max(0.5f, vel.magnitude), 0f, 0.95f);
@@ -201,7 +215,6 @@ namespace BlockForge
             var mr = go.AddComponent<MeshRenderer>();
             mr.sharedMaterial = _poolMat;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            mr.receiveShadows = false;
             go.transform.SetPositionAndRotation(p + n * 0.003f, Quaternion.LookRotation(Vector3.ProjectOnPlane(Random.onUnitSphere, n).normalized + n * 0.001f, n));
             go.transform.localScale = new Vector3(0.05f, 0.4f, 0.05f);
             go.AddComponent<AutoDestroy>().Init(150f);

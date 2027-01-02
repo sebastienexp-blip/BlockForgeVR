@@ -31,11 +31,26 @@ namespace BlockForge.Cosmos
             var rig = VRRig.Instance; if (rig == null || SpaceTravel.Busy || Ship.Aboard || Riding) return;
             House.Exit(false);
             if (Instance == null) { Instance = new GameObject("Moto volante").AddComponent<Speeder>(); Instance.Build(); VRRig.ExternalMove += Instance.Move; VoxelWorld.WorldReady += Instance.OnWorld; }
-            var f = rig.Head.forward; f.y = 0f; f = f.sqrMagnitude > 0.01f ? f.normalized : Vector3.forward; var p = rig.Head.position + f * 2.6f;
-            if (Physics.Raycast(p + Vector3.up * 2f, Vector3.down, out var h, 60f, Layers.WorldMask, QueryTriggerInteraction.Ignore)) p.y = h.point.y; p.y = Mathf.Max(p.y, WaterAt(p, p.y));
+            var f = rig.Head.forward; f.y = 0f; f = f.sqrMagnitude > 0.01f ? f.normalized : Vector3.forward; var p = Spot(rig, ref f);
             Instance.transform.position = p + Vector3.up * (Hover + 5f); Instance._vel = Vector3.zero; Instance._yaw = Quaternion.LookRotation(Vector3.Cross(Vector3.up, f)).eulerAngles.y; Instance._snd = 0f;
             Sfx.Play("vehicle/hover_start", p, 0.8f); FX.Glow(p + Vector3.up * 4f, new Color(0.4f, 0.85f, 1f), 3f, 0.3f);
             Toast.Show("MOTO VOLANTE", "Le « Frelon » est là", "Approche-toi et appuie sur A pour l'enfourcher.", new Color(0.45f, 0.9f, 1f), 4f, "➤"); WatchMenu.Close();
+        }
+
+        /// <summary>Endroit dégagé et à peu près plat autour du joueur (d'abord devant lui) : la moto n'arrive jamais dans un talus ou un arbre.</summary>
+        static Vector3 Spot(VRRig rig, ref Vector3 f)
+        {
+            var head = rig.Head.position; var keep = f; Vector3 best = head + f * 2.6f; float bestBad = float.MaxValue;
+            foreach (float dist in new[] { 2.8f, 4f, 5.5f }) foreach (float ang in new[] { 0f, 30f, -30f, 60f, -60f, 100f, -100f, 150f, -150f })
+            {
+                var d = Quaternion.Euler(0f, ang, 0f) * keep; var q = head + d * dist; var along = Vector3.Cross(Vector3.up, d); float lo = float.MaxValue, hi = float.MinValue; int hits = 0;
+                for (int i = -2; i <= 2; i++) for (int j = -1; j <= 1; j++) if (Physics.Raycast(q + along * (i * 1f) + d * (j * 0.45f) + Vector3.up * 1.2f, Vector3.down, out var h, 60f, Layers.WorldMask, QueryTriggerInteraction.Ignore)) { hits++; lo = Mathf.Min(lo, h.point.y); hi = Mathf.Max(hi, h.point.y); }
+                if (hits < 12) continue; hi = Mathf.Max(hi, WaterAt(q, hi)); bool blocked = Physics.CheckBox(new Vector3(q.x, hi + Hover + 0.35f, q.z), new Vector3(0.65f, 0.45f, 2.2f), Quaternion.LookRotation(along), Layers.WorldMask, QueryTriggerInteraction.Ignore);
+                float bad = (hi - Mathf.Max(lo, hi - 3f)) * 2f + (blocked ? 10f : 0f) + Mathf.Abs(ang) * 0.004f + dist * 0.05f + Mathf.Abs(hi - (head.y - 1.6f)) * 0.3f; if (bad < bestBad) { bestBad = bad; best = new Vector3(q.x, hi, q.z); f = d; }
+                if (bad < 0.45f) return best;
+            }
+            if (bestBad > 1e6f && Physics.Raycast(best + Vector3.up * 2f, Vector3.down, out var g, 60f, Layers.WorldMask, QueryTriggerInteraction.Ignore)) best.y = Mathf.Max(g.point.y, WaterAt(best, g.point.y));
+            return best;
         }
 
         // ───────────────────────── Construction ─────────────────────────

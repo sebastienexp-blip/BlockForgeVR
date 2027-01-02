@@ -125,11 +125,12 @@ Shader "BlockForge/Skin"
                 half3 col = LightSkin(sun, albedo, n, V, rough, sun.shadowAttenuation * sun.distanceAttenuation);
 
                 #if defined(_ADDITIONAL_LIGHTS)
+                half lampK = 1.0h / (1.0h + 2.2h * dot(sun.color, half3(0.3h, 0.5h, 0.2h)) * sun.shadowAttenuation * saturate(n.y * 0.5h + 0.5h));     // lampes discrètes en plein soleil
                 uint count = GetAdditionalLightsCount();
                 for (uint li = 0u; li < count; li++)
                 {
                     Light l = GetAdditionalLight(li, i.positionWS);
-                    col += LightSkin(l, albedo, n, V, rough, l.distanceAttenuation);
+                    col += LightSkin(l, albedo, n, V, rough, l.distanceAttenuation * lampK);
                 }
                 #endif
 

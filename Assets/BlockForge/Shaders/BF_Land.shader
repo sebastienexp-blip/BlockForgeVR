@@ -81,6 +81,7 @@ Shader "BlockForge/Land"
                 Light sun = GetMainLight();
                 float ndl = saturate((dot(Nb, sun.direction) + 0.10) / 1.10) * saturate(dot(up, sun.direction) * 6.0 + 0.6);
                 float3 c = alb * (BFAMB(Nb) + sun.color * (ndl * i.cs));
+                float hi = max(c.r, max(c.g, c.b)); if (hi > 0.58) c *= (0.58 + (hi - 0.58) / (1.0 + (hi - 0.58) * 2.1)) / hi;     // mêmes hautes lumières que les blocs
                 c = MixFog(c, i.d.w);
                 return float4(c, 1.0);
             }

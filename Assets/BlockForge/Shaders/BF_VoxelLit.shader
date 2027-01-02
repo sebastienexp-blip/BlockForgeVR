@@ -155,12 +155,13 @@ Shader "BlockForge/VoxelLit"
                 direct *= smoothstep(0.0h, 0.16h, sky); specular *= saturate(sky * 4.0h);
 
                 #if defined(_ADDITIONAL_LIGHTS)
-                uint count = GetAdditionalLightsCount();
+                uint count = GetAdditionalLightsCount(); half3 lamps = 0;
                 for (uint li = 0u; li < count; li++)
                 {
                     Light l = GetAdditionalLight(li, i.positionWS);
-                    direct += l.color * (l.distanceAttenuation * saturate(dot(n, l.direction) * 0.8h + 0.2h));
+                    lamps += l.color * (l.distanceAttenuation * saturate(dot(n, l.direction) * 0.8h + 0.2h));
                 }
+                direct += lamps / (1.0h + 2.2h * dot(direct, half3(0.3h, 0.5h, 0.2h)));     // une torche se voit peu en plein soleil
                 #endif
 
                 half3 ambient = BFAMB(n) * lerp((half)_BF_Dark, 1.0h, sky * (1.6h - 0.6h * sky)) + half3(0.012h, 0.014h, 0.020h) * (1.0h - sky);
@@ -171,6 +172,7 @@ Shader "BlockForge/VoxelLit"
                 half3 glow = i.glow.rgb * (lerp(1.0h, ao, 0.6h) * 1.55h / (1.0h + 2.6h * dot(lit, half3(0.3h, 0.5h, 0.2h)))); glow /= 1.0h + 0.55h * max(glow.r, max(glow.g, glow.b));   // pas de blanc brûlé
                 half3 col = albedo.rgb * (lit + glow) + specular * ao + BFAMB(reflect(-V, n)) * (fres * sky);
                 col += albedo.rgb * lerp(half3(1, 1, 1), i.glow.rgb, 0.35h) * i.glow.a * (0.66h / (1.0h + 1.5h * dot(lit, half3(0.3h, 0.5h, 0.2h))));
+                half hi = max(col.r, max(col.g, col.b)); if (hi > 0.58h) col *= (0.58h + (hi - 0.58h) / (1.0h + (hi - 0.58h) * 2.1h)) / hi;     // hautes lumières douces : le sable au soleil garde son grain et sa couleur
                 col = MixFog(col, i.fog);
                 return half4(col, 1.0h);
             }

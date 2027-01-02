@@ -152,7 +152,7 @@ namespace BlockForge.EditorTools
             if (waterSh != null) Mat("BF_Water", waterSh);
             else Debug.LogWarning("[BlockForge] Shader BlockForge/Water introuvable");
 
-            foreach (var (mat, sh) in new[] { ("BF_SkyReal", "BlockForge/Sky"), ("BF_CloudDeck", "BlockForge/CloudDeck"), ("BF_Planet", "BlockForge/Planet"), ("BF_Atmo", "BlockForge/Atmosphere"), ("BF_Fx", "BlockForge/Fx"), ("BF_Text", "BlockForge/Text"), ("BF_Star", "BlockForge/Star"), ("BF_Land", "BlockForge/Land"), ("BF_Grass", "BlockForge/Grass"), ("BF_Glass", "BlockForge/Glass"), ("BF_Crowd", "BlockForge/Crowd"), ("BF_Proxy", "BlockForge/Proxy"), ("BF_XRay", "BlockForge/XRay") })
+            foreach (var (mat, sh) in new[] { ("BF_SkyReal", "BlockForge/Sky"), ("BF_CloudDeck", "BlockForge/CloudDeck"), ("BF_Planet", "BlockForge/Planet"), ("BF_Atmo", "BlockForge/Atmosphere"), ("BF_Fx", "BlockForge/Fx"), ("BF_Text", "BlockForge/Text"), ("BF_Star", "BlockForge/Star"), ("BF_Land", "BlockForge/Land"), ("BF_Grass", "BlockForge/Grass"), ("BF_Glass", "BlockForge/Glass"), ("BF_Crowd", "BlockForge/Crowd"), ("BF_Proxy", "BlockForge/Proxy"), ("BF_XRay", "BlockForge/XRay"), ("BF_Blood", "BlockForge/Blood") })
             {
                 var own = Shader.Find(sh);
                 if (own != null) { var om = Mat(mat, own); EditorUtility.SetDirty(om); if (UnityEditor.ShaderUtil.ShaderHasError(own)) Debug.LogError("[BlockForge] Erreur dans le shader " + sh); }
