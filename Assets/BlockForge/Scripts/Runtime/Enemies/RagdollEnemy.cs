@@ -1414,6 +1414,7 @@ namespace BlockForge.Enemies
             if (part.LastPlayerHit + 0.8f > Time.time) return;
             part.LastPlayerHit = Time.time;
             if (_targetChar != null || _targetAnimal != null) return; // il frappe quelqu'un d'autre
+            if (Guarded(rig)) return;
             rig.Damage(_hitDamage * Settings.EnemyDamageMult);
             var push = rig.Head.position - _chest.transform.position; push.y = 0f;
             rig.Knockback(push.normalized * 3.5f * _scale + Vector3.up * 2f);

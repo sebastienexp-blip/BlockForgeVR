@@ -106,7 +106,7 @@ namespace BlockForge.UI
         /// </summary>
         public static void Tidy(Transform root, float width, int first = 0, float margin = 0.012f)
         {
-            float lim = width * 0.5f - margin; var rows = new Dictionary<(int y, int w, int h), List<TextMesh>>();
+            float lim = width * 0.5f - margin; var rows = new Dictionary<(int y, int w, int h), List<UIButton>>();
             for (int i = first; i < root.childCount; i++)
             {
                 var c = root.GetChild(i); if (!c.gameObject.activeSelf) continue;
@@ -118,12 +118,21 @@ namespace BlockForge.UI
                     continue;
                 }
                 var b = c.GetComponent<UIButton>(); if (b == null || b.Text == null) continue; var box = c.GetComponent<BoxCollider>(); if (box == null) continue;
-                var key = (Mathf.RoundToInt(c.localPosition.y * 500f), Mathf.RoundToInt(box.size.x * 500f), Mathf.RoundToInt(box.size.y * 500f)); if (!rows.TryGetValue(key, out var l)) rows[key] = l = new List<TextMesh>(); l.Add(b.Text);
+                var key = (Mathf.RoundToInt(c.localPosition.y * 500f), Mathf.RoundToInt(box.size.x * 500f), Mathf.RoundToInt(box.size.y * 500f)); if (!rows.TryGetValue(key, out var l)) rows[key] = l = new List<UIButton>(); l.Add(b);
             }
             foreach (var l in rows.Values)
             {
-                if (l.Count < 3) continue; float lo = float.MaxValue, hi = 0f; foreach (var t in l) { lo = Mathf.Min(lo, t.characterSize); hi = Mathf.Max(hi, t.characterSize); }
-                if (hi < lo * 1.06f) continue; float goal = Mathf.Max(lo, hi * 0.66f); foreach (var t in l) if (t.characterSize > goal) t.characterSize = goal;
+                if (l.Count < 4) continue; float lo = float.MaxValue, hi = 0f; foreach (var b in l) { lo = Mathf.Min(lo, b.Text.characterSize); hi = Mathf.Max(hi, b.Text.characterSize); }
+                if (hi < lo * 1.06f) continue;
+                // la rangée garde sa largeur : chaque bouton prend la place de son libellé
+                l.Sort((p, q) => p.transform.localPosition.x.CompareTo(q.transform.localPosition.x)); var first0 = l[0].GetComponent<BoxCollider>().size; float w0 = first0.x, h0 = first0.y, x0 = l[0].transform.localPosition.x - w0 * 0.5f, x1 = l[l.Count - 1].transform.localPosition.x + w0 * 0.5f, gap = (x1 - x0 - w0 * l.Count) / (l.Count - 1); if (gap > 0.02f || gap < 0f) continue;
+                float sum = 0f; var ws = new float[l.Count]; for (int i = 0; i < l.Count; i++) { l[i].Text.characterSize = hi; ws[i] = Width(l[i].Text); sum += ws[i]; }
+                float pad = w0 * 0.16f, room = x1 - x0 - gap * (l.Count - 1) - pad * l.Count, k = Mathf.Min(1f, room / Mathf.Max(1e-4f, sum)), extra = Mathf.Max(0f, room - sum * k) / l.Count, x = x0;
+                for (int i = 0; i < l.Count; i++)
+                {
+                    float w = ws[i] * k + pad + extra; var b = l[i]; b.Text.characterSize = hi * k; b.transform.localPosition = new Vector3(x + w * 0.5f, b.transform.localPosition.y, b.transform.localPosition.z); x += w + gap;
+                    b.GetComponent<BoxCollider>().size = new Vector3(w, h0, 0.01f); var bg = b.Bg.transform; bg.localScale = new Vector3(w, h0, 1f); b.Bg.GetComponent<MeshFilter>().sharedMesh = Rounded(new Vector2(w, h0));
+                }
             }
         }
 

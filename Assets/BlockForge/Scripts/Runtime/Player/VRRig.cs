@@ -22,7 +22,8 @@ namespace BlockForge.Player
         public static float MaxHealth => 100f + Cosmos.AncientTemple.Hearts * 10f;
         public bool Grounded => _cc.isGrounded;
         /// <summary>Vitesse de déplacement du joueur (marche, course, saut).</summary>
-        public Vector3 Velocity => _cc != null ? _cc.velocity : Vector3.zero;
+        public Vector3 Velocity => _cc != null && Time.frameCount - _tpFrame > 1 ? _cc.velocity : Vector3.zero;   // (un déplacement instantané n'est pas une vitesse)
+        int _tpFrame = -9;
         public bool InWater { get; private set; }
         float _swimTimer;
         Vector3 _swimVel;          // élan donné par les brasses (bras)
@@ -501,7 +502,7 @@ namespace BlockForge.Player
             if (rotation.HasValue) transform.rotation = rotation.Value;
             _cc.enabled = true;
             Physics.SyncTransforms();
-            LeftHand.Teleport(); RightHand.Teleport(); _prevOk = false; Carrying = false; CarryVelocity = Vector3.zero;
+            LeftHand.Teleport(); RightHand.Teleport(); _prevOk = false; Carrying = false; CarryVelocity = Vector3.zero; _tpFrame = Time.frameCount;
             _vy = 0f; _knock = Vector3.zero; _landSpeed = 0f; _airTime = 0f;   // une chute en cours s'arrête là : pas de dégâts à l'arrivée
         }
 

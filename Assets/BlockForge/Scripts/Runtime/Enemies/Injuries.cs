@@ -446,17 +446,50 @@ namespace BlockForge.Enemies
                 {
                     if (c.isTrigger || (c is MeshCollider mc && !mc.convex)) continue;
                     var q = c.ClosestPoint(Vector3.Lerp(a, b, 0.5f)); var ab = b - a; var s = a + ab * Mathf.Clamp01(Vector3.Dot(q - a, ab) / Mathf.Max(1e-4f, ab.sqrMagnitude));
-                    if ((q - s).sqrMagnitude > 0.16f * 0.16f) continue;
-                    _attackT = -1f; _attackHitDone = true; _openUntil = Time.time + 1.3f; _nextAttack = Time.time + Random.Range(1.5f, 2.2f); AttackDone();
-                    _stunUntil = Mathf.Max(_stunUntil, Time.time + 0.55f); _stunFloor = 0.5f; _strength = Mathf.Min(_strength, 0.55f);
-                    var away = _rootPos - rig.Head.position; away.y = 0f; Stagger(away, 1.2f); arm.Flinch = 1f;
-                    bool metal = dealer.Metal && _heldVis != null;
-                    Sfx.Play(metal ? "combat/parry" : "combat/punch_heavy", q, 1f, Random.Range(0.96f, 1.05f));
-                    if (metal) { FX.Sparks(q, 18); FX.Glow(q, new Color(1f, 0.8f, 0.45f), 0.5f, 0.09f); }
-                    h.Ctrl.Haptic(0.9f, 0.09f); Achievements.Add("parade"); Parries++; ArenaCrowd.Applaud();
-                    return;
+                    if ((q - s).sqrMagnitude > 0.18f * 0.18f) continue;
+                    Parried(rig, h, dealer, q, arm); return;
                 }
             }
+        }
+
+        /// <summary>
+        /// Au moment de l'impact : l'arme tenue entre le bras de l'adversaire et la poitrine (ou la tête) du joueur bloque le coup,
+        /// même si les deux armes ne se sont pas touchées exactement au bon instant.
+        /// </summary>
+        bool Guarded(VRRig rig)
+        {
+            if (rig == null || Spec == null || Spec.Ranged || Spec.Mage || Spec.Gunner) return false;
+            var arm = _attackStyle == 3 ? _lArmL : _lArmR; if (arm == null || arm.Detached) return false;
+            var a = arm.transform.position - arm.transform.up * 0.2f * _scale;
+            foreach (var h in new[] { rig.LeftHand, rig.RightHand })
+            {
+                if (h == null || h.Held == null) continue; var dealer = h.Held.GetComponent<Items.ImpactDealer>(); if (dealer == null) continue;
+                foreach (var c in h.Held.GetComponentsInChildren<Collider>())
+                {
+                    if (c.isTrigger || (c is MeshCollider mc && !mc.convex)) continue;
+                    foreach (float drop in new[] { 0.35f, 0.05f })
+                    {
+                        var ab = rig.Head.position + Vector3.down * drop - a;
+                        foreach (float k in new[] { 0.3f, 0.5f, 0.7f })
+                        {
+                            var q = c.ClosestPoint(a + ab * k); float u = Mathf.Clamp(Vector3.Dot(q - a, ab) / Mathf.Max(1e-4f, ab.sqrMagnitude), 0.05f, 0.9f);
+                            if ((q - (a + ab * u)).sqrMagnitude < 0.2f * 0.2f) { Parried(rig, h, dealer, q, arm); return true; }
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        void Parried(VRRig rig, PhysicsHand h, Items.ImpactDealer dealer, Vector3 q, RagdollPart arm)
+        {
+            _attackT = -1f; _attackHitDone = true; _openUntil = Time.time + 1.3f; _nextAttack = Time.time + Random.Range(1.5f, 2.2f); AttackDone();
+            _stunUntil = Mathf.Max(_stunUntil, Time.time + 0.55f); _stunFloor = 0.5f; _strength = Mathf.Min(_strength, 0.55f);
+            var away = _rootPos - rig.Head.position; away.y = 0f; Stagger(away, 1.2f); arm.Flinch = 1f;
+            bool metal = dealer.Metal && _heldVis != null;
+            Sfx.Play(metal ? "combat/parry" : "combat/punch_heavy", q, 1f, Random.Range(0.96f, 1.05f));
+            if (metal) { FX.Sparks(q, 18); FX.Glow(q, new Color(1f, 0.8f, 0.45f), 0.5f, 0.09f); }
+            h.Ctrl.Haptic(0.9f, 0.09f); Achievements.Add("parade"); Parries++; ArenaCrowd.Applaud();
         }
         /// <summary>Nombre d'attaques parées par le joueur (vérifications automatiques).</summary>
         public static int Parries;

@@ -690,6 +690,7 @@ namespace BlockForge.Enemies
                 var rg = VRRig.Instance;
                 if (rg != null && Vector3.Distance(rg.Head.position - Vector3.up * 0.35f, me) < reach + 0.3f)
                 {
+                    if (Guarded(rg)) return;
                     rg.Damage(_hitDamage * 0.7f * Settings.EnemyDamageMult);
                     Sfx.Play("combat/slash", rg.Head.position, 0.8f, Random.Range(0.9f, 1.1f));
                 }
