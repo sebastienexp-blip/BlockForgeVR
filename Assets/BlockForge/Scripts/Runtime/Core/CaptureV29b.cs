@@ -216,6 +216,11 @@ XRInput.Left.Sim = true; XRInput.Left.SimStick = Vector2.up; for (float t = 0; t
             UI.GameMenu.Instance.Toggle();
             for (float t = 0; t < 0.4f; t += Time.deltaTime) { pose(); _head.localPosition = _hl; _head.localRotation = Quaternion.Euler(6f, 0, 0); yield return null; }
             yield return Shot("u_menu.png", null);
+            for (int gp = 0; gp < 6; gp++)
+            {
+                UI.GameMenu.Instance.Show(12, gp); for (float t = 0; t < 0.25f; t += Time.deltaTime) { pose(); _head.localPosition = _hl; _head.localRotation = Quaternion.Euler(6f, 0, 0); yield return null; }
+                yield return Shot("u_guide" + gp + ".png", null);
+            }
             UI.GameMenu.Instance.Toggle();
         }
 

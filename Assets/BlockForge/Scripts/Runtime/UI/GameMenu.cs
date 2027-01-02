@@ -116,6 +116,9 @@ namespace BlockForge.UI
             _pageText = VRUI.Label(_root, "", new Vector2(0.31f, -0.325f), 0.0036f, VRUI.TextDim, TextAnchor.MiddleCenter);
         }
 
+        /// <summary>Ouvre directement une page (raccourcis, captures).</summary>
+        public void Show(int tab, int page) { if (!IsOpen) Toggle(); ShowTab(tab); _page = page; Rebuild(); }
+
         void ShowTab(int tab)
         {
             if (tab == Tabs.Length - 1) { if (IsOpen) Toggle(); InventoryMenu.Instance?.Toggle(); return; } // Inventaire
@@ -579,8 +582,82 @@ namespace BlockForge.UI
             ActionRow("Statistiques", "Remettre à zéro", () => { Stats.BlocksBroken = Stats.BlocksPlaced = Stats.Kills = Stats.ItemsSpawned = Stats.Explosions = Stats.Deaths = 0; Stats.PlaySeconds = 0f; Stats.Save(); }, true);
         }
 
+        /// <summary>Guide du jeu : une page par thème, après les commandes et les statistiques.</summary>
+        static readonly (string title, (string, string)[] lines)[] Guide =
+        {
+            ("COMBAT", new[]
+            {
+                ("Parer", "mets ton arme sur la trajectoire du coup : l'ennemi reste ouvert un instant"),
+                ("Trancher", "frappe vite et du tranchant ; le plat de la lame ne coupe pas"),
+                ("Entailles", "plusieurs coups au même endroit : le membre finit par céder"),
+                ("Briser les os", "armes lourdes et coups puissants : un bras cassé lâche son arme, une jambe cassée boite"),
+                ("Tordre", "attrape un bras, une jambe ou la tête et tourne franchement"),
+                ("Reddition", "un ennemi à bout s'agenouille : dans l'arène, le public décide de son sort"),
+                ("Rayons X", "pouvoir « Vision rayons X » : les os fêlés en orange, les os brisés en rouge"),
+                ("Réglages", "onglet « Mains & combat » : coupe réaliste, os brisés"),
+            }),
+            ("EAU, ESCALADE ET NATURE", new[]
+            {
+                ("Nager", "fais de vraies brasses, mains ouvertes : l'eau te pousse à l'opposé du mouvement"),
+                ("Grimper", "poignée contre un bloc, un mur ou une façade, puis tire-toi vers le haut"),
+                ("Flotter", "le bois et les objets légers flottent, le métal et la pierre coulent"),
+                ("Encyclopédie", "regarde un animal quelques instants : chaque nouvelle espèce rapporte des crédits"),
+                ("Caresser", "passe doucement la main ouverte sur un animal"),
+                ("Missions", "montre → Succès : aventure guidée et trois missions chaque jour"),
+            }),
+            ("VOLER ET EXPLORER L'ESPACE", new[]
+            {
+                ("Décoller", "double appui sur A, dans tous les mondes"),
+                ("Foncer", "bras tendus devant toi ; X : turbo"),
+                ("Une planète", "regarde-la et pousse le joystick gauche, ou montre → Espace pour le pilote automatique"),
+                ("Vaisseau", "montre → Espace : approche-toi du cockpit et appuie sur A ; gâchettes : lasers"),
+                ("Station", "pose-toi dans le hangar : la boutique améliore ton équipement"),
+                ("Temples", "descends l'escalier, renvoie les tirs du gardien, ouvre le coffre : un cœur de vie en plus"),
+                ("Épaves", "un signal de détresse ? Fouille la caisse à côté du vaisseau écrasé"),
+                ("Hyperespace", "montre → Espace : d'autres systèmes, d'autres planètes"),
+            }),
+            ("MOTO VOLANTE « FRELON »", new[]
+            {
+                ("L'appeler", "montre → Espace → Moto volante ; A pour l'enfourcher"),
+                ("Aux joysticks", "gauche : avancer et freiner ; droit : tourner"),
+                ("Aux mains", "attrape le guidon à deux mains ; gâchette droite : accélérer"),
+                ("Turbo et saut", "A en roulant"),
+                ("Descendre", "A à l'arrêt"),
+                ("Où ?", "partout : terre, sable, eau et toutes les planètes"),
+            }),
+            ("LIVE TIKTOK", new[]
+            {
+                ("Règles", "montre → Live → Règles : ce que déclenche chaque cadeau, commentaire, like ou abonnement"),
+                ("Essayer", "montre → Live → Tests : lance n'importe quelle interaction sans être en direct"),
+                ("Affichage", "panneau des cadeaux à déplacer dans le monde, commentaires sur la montre"),
+                ("Familiers", "chiens et chats des abonnés : ils restent, toi seul peux les retirer"),
+                ("Panthéon", "les meilleurs donateurs et les autres champions, dans chaque monde"),
+                ("Arène", "tes spectateurs s'assoient au premier rang avec leur photo et leurs messages"),
+                ("Verdict", "ennemi à genoux : 1 dans le chat pour la grâce, 2 pour le combat"),
+                ("Commandes", "!duel  !gladiateur  !crochepied  !bravo  !moto  !aurore  !vote"),
+            }),
+        };
+
+        void TabGuide(int k)
+        {
+            var (title, lines) = Guide[k]; VRUI.Label(_content, title, new Vector2(-0.285f, 0.235f), 0.0046f, new Color(1f, 0.82f, 0.4f)); const float h = 0.0575f;
+            for (int i = 0; i < lines.Length; i++)
+            {
+                float y = 0.185f - i * h; if ((i & 1) == 0) VRUI.Quad(_content, "Ligne", new Vector2(0.105f, y), new Vector2(0.79f, h - 0.004f), new Color(0.1f, 0.115f, 0.165f), 0.3f);
+                VRUI.Quad(_content, "Repère", new Vector2(-0.287f, y), new Vector2(0.004f, h - 0.018f), VRUI.Accent, 0.6f);
+                VRUI.Label(_content, lines[i].Item1, new Vector2(-0.275f, y), 0.0038f, VRUI.Text, TextAnchor.MiddleLeft, 2f, 0.155f);
+                var t = VRUI.Label(_content, lines[i].Item2, new Vector2(-0.112f, y), 0.0033f, VRUI.TextDim); float w = VRUI.Width(t); const float max = 0.60f;
+                if (w > max)
+                {   // trop long pour une ligne : coupé en deux, au plus près du milieu
+                    var s = lines[i].Item2; int best = -1; for (int c = 0; c < s.Length; c++) if (s[c] == ' ' && (best < 0 || Mathf.Abs(c - s.Length / 2) < Mathf.Abs(best - s.Length / 2)) && !(c + 1 < s.Length && ":;?!»".IndexOf(s[c + 1]) >= 0)) best = c;
+                    if (best > 0) { t.text = s.Substring(0, best) + "\n" + s.Substring(best + 1); t.lineSpacing = 0.9f; } VRUI.Fit(t, max);
+                }
+            }
+        }
+
         void TabInfo()
         {
+            _gridPages = 1 + Guide.Length; _page = Mathf.Clamp(_page, 0, _gridPages - 1); if (_page > 0) { TabGuide(_page - 1); return; }
             var t = VRUI.Label(_content, "", new Vector2(-0.285f, 0.22f), 0.0038f, VRUI.Text, TextAnchor.UpperLeft);
             var help = VRUI.Label(_content,
                 "COMMANDES\n" +
@@ -591,7 +668,7 @@ namespace BlockForge.UI
                 "B : case suivante de la barre\nClic joystick droit : inventaire\n" +
                 "Y : choisir objet   X : créer\n" +
                 "Gâchette en tenant : utiliser\n" +
-                "Menu (G) : ce menu",
+                "Menu (G) : ce menu\n\n<color=#ffd166>Page > : le guide du jeu</color>",
                 new Vector2(0.14f, 0.22f), 0.0034f, VRUI.TextDim, TextAnchor.UpperLeft);
             Action refresh = () =>
             {
@@ -606,7 +683,7 @@ namespace BlockForge.UI
                     "Temps de jeu : " + (s / 3600) + "h" + (s / 60 % 60).ToString("00") + "\n" +
                     "Blocs cassés : " + Stats.BlocksBroken + "\n" +
                     "Blocs posés : " + Stats.BlocksPlaced + "\n" +
-                    "Ennemis vaincus : " + Stats.Kills + "\n" +
+                    "Ennemis vaincus : " + Stats.Kills + "   Os brisés : " + Stats.Bones + "\n" +
                     "Objets créés : " + Stats.ItemsSpawned + "\n" +
                     "Explosions : " + Stats.Explosions + "\n" +
                     "Morts : " + Stats.Deaths;
