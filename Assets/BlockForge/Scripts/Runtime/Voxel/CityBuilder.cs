@@ -165,7 +165,6 @@ namespace BlockForge.Voxel
             var wood = Mats.Lit(new Color(0.42f, 0.3f, 0.2f), 0.2f);
             var trunk = Mats.Lit(new Color(0.3f, 0.22f, 0.14f), 0.1f);
             var leaves = Mats.Lit(new Color(0.2f, 0.42f, 0.16f), 0.1f);
-            var taxi = Mats.Lit(new Color(0.98f, 0.78f, 0.12f), 0.6f);
             var tint = Mats.Lit(new Color(0.08f, 0.09f, 0.11f), 0.9f);
 
             // Le centre de la ville coïncide avec le centre de la zone de blocs
@@ -252,6 +251,7 @@ namespace BlockForge.Voxel
                 Box(tp + new Vector3(-cr * 0.7f, th + cr * 1.6f, -cr * 0.7f), tp + new Vector3(cr * 0.7f, th + cr * 2.3f, cr * 0.7f), leaves, new Vector2(2, 2), leaves, false);
             }
 
+            var parked = new Dictionary<int, Transform>();
             // Marquages au sol (lignes jaunes des avenues), lampadaires et taxis
             for (int ax = 0; ax <= AvenuesX; ax++)
             {
@@ -283,14 +283,15 @@ namespace BlockForge.Voxel
                     if (R() < 0.45f)
                     {
                         var tp = new Vector3(cx + (R() < 0.5f ? 2.6f : Avenue - 2.6f), y, z + (R() - 0.5f) * 14f);
-                        Box(tp + new Vector3(-0.95f, 0.3f, -2.3f), tp + new Vector3(0.95f, 1.05f, 2.3f), taxi, new Vector2(4, 4), taxi, true);
-                        Box(tp + new Vector3(-0.85f, 1.05f, -1.1f), tp + new Vector3(0.85f, 1.55f, 1.0f), tint, new Vector2(4, 4), taxi, false);
-                        Box(tp + new Vector3(-0.2f, 1.55f, -0.15f), tp + new Vector3(0.2f, 1.72f, 0.15f), white, new Vector2(1, 1), white, false);
-                        foreach (float wx in new[] { -0.96f, 0.96f }) foreach (float wz in new[] { -1.5f, 1.5f })
-                            Box(tp + new Vector3(wx - 0.06f, 0f, wz - 0.35f), tp + new Vector3(wx + 0.06f, 0.65f, wz + 0.35f), tint, new Vector2(1, 1), tint, false);
+                        // mêmes carrosseries que les voitures qui roulent ; toute l'avenue est fusionnée à la fin
+                        int ak = Mathf.RoundToInt(cx); if (!parked.TryGetValue(ak, out var pr)) { pr = new GameObject("Voitures garées " + ak).transform; pr.SetParent(transform, false); parked[ak] = pr; }
+                        int hk = Mathf.Abs(Mathf.RoundToInt(tp.x * 7f + tp.z * 13f)); bool cab = hk % 5 < 2; var tones = new[] { new Color(0.56f, 0.07f, 0.06f), new Color(0.10f, 0.19f, 0.40f), new Color(0.78f, 0.79f, 0.81f), new Color(0.07f, 0.07f, 0.08f), new Color(0.15f, 0.31f, 0.22f), new Color(0.42f, 0.44f, 0.47f), new Color(0.50f, 0.36f, 0.20f) };
+                        CityCar.Parked(pr, tp, tp.x - cx < Avenue * 0.5f ? 180f : 0f, cab ? new Color(0.98f, 0.76f, 0.10f) : tones[hk / 5 % tones.Length], cab);
+                        var pc = new GameObject("Garée").AddComponent<BoxCollider>(); pc.gameObject.layer = Layers.World; pc.transform.SetParent(_colRoot, false); pc.center = tp + new Vector3(0f, 0.75f, 0f); pc.size = new Vector3(1.86f, 1.45f, 4.6f);
                     }
                 }
 
+            foreach (var kv in parked) BodyProxy.Merge(kv.Value, true);
             // Passages piétons et lignes d'arrêt à chaque carrefour
             {
                 var wa = Acc(white); void Stripe(float xa, float za, float xb, float zb) => wa.Quad(new Vector3(xa, y + 0.014f, za), new Vector3(xa, y + 0.014f, zb), new Vector3(xb, y + 0.014f, zb), new Vector3(xb, y + 0.014f, za), Vector3.up, Vector2.zero, Vector2.up, Vector2.one, Vector2.right);

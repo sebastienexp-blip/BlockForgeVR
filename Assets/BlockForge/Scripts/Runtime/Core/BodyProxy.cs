@@ -92,10 +92,10 @@ namespace BlockForge
         }
 
         /// <summary>Fusionne définitivement des pièces fixes (panneaux, décors) posées sous un même parent.</summary>
-        public static void Merge(Transform root)
+        public static void Merge(Transform root, bool shadows = false)
         {
             if (Mat() == null) return; Clear(); var done = new List<GameObject>(); var inv = root.worldToLocalMatrix; foreach (var r in root.GetComponentsInChildren<MeshRenderer>()) if (r.enabled && r.transform != root && r.GetComponent<TextMesh>() == null && Add(r, 0, inv * r.transform.localToWorldMatrix)) done.Add(r.gameObject);
-            if (done.Count < 2) return; var m = new Mesh { name = "Pièces fusionnées" }; m.SetVertices(V); m.SetNormals(N); m.SetColors(C); m.SetUVs(0, U); m.SetTriangles(T, 0); m.RecalculateBounds(); var g = new GameObject("Fusion"); g.layer = root.gameObject.layer; g.transform.SetParent(root, false); g.AddComponent<MeshFilter>().sharedMesh = m; var mr = g.AddComponent<MeshRenderer>(); mr.sharedMaterial = _mat; mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            if (done.Count < 2) return; var m = new Mesh { name = "Pièces fusionnées", indexFormat = V.Count > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 }; m.SetVertices(V); m.SetNormals(N); m.SetColors(C); m.SetUVs(0, U); m.SetTriangles(T, 0); m.RecalculateBounds(); var g = new GameObject("Fusion"); g.layer = root.gameObject.layer; g.transform.SetParent(root, false); g.AddComponent<MeshFilter>().sharedMesh = m; var mr = g.AddComponent<MeshRenderer>(); mr.sharedMaterial = _mat; mr.shadowCastingMode = shadows ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
             foreach (var q in done) { q.SetActive(false); Destroy(q); }
         }
     }

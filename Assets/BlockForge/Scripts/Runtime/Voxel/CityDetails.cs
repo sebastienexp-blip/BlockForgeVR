@@ -225,7 +225,16 @@ namespace BlockForge.Voxel
             const int R = 22050; var d = new float[R * 45 / 100]; for (int i = 0; i < d.Length; i++) { float q = i / (float)R, en = Mathf.Min(1f, q * 60f) * Mathf.Min(1f, (0.45f - q) * 25f); float w = Mathf.Sin(q * 2f * Mathf.PI * 392f) + Mathf.Sin(q * 2f * Mathf.PI * 494f); w = Mathf.Clamp(w * 1.6f, -1f, 1f) * 0.6f + 0.25f * Mathf.Sin(q * 2f * Mathf.PI * 1176f); d[i] = w * en * 0.55f; } _hornClip = AudioClip.Create("Klaxon", d.Length, 1, R, false); _hornClip.SetData(d, 0);
         }
 
-        static Material _tint, _tyre, _headM, _tailM;
+        static Material _tint, _tyre, _headM, _tailM, _headOff, _tailOff;
+        /// <summary>Voiture garée : mêmes carrosseries que la circulation, sans script (toute une avenue est ensuite fusionnée en un seul dessin).</summary>
+        public static void Parked(Transform root, Vector3 p, float yaw, Color paint, bool cab)
+        {
+            Meshes(); if (_headOff == null) { _headOff = Mats.Lit(new Color(0.72f, 0.74f, 0.76f), 0.92f, 0.2f); _tailOff = Mats.Lit(new Color(0.34f, 0.03f, 0.03f), 0.85f, 0f); } if (_tint == null) { _tint = Mats.Lit(new Color(0.03f, 0.04f, 0.05f), 0.95f, 0.1f); _tyre = Mats.Lit(new Color(0.045f, 0.045f, 0.05f), 0.25f); _headM = Mats.Unlit(new Color(1f, 0.97f, 0.88f)); _tailM = Mats.Unlit(new Color(0.75f, 0.05f, 0.04f)); }
+            var q = Quaternion.Euler(0f, yaw, 0f); void P(Mesh m, Material mat, Vector3 l) { var k = new GameObject("Garée"); k.layer = Layers.World; k.transform.SetParent(root, false); k.transform.SetPositionAndRotation(p + q * l, q); k.AddComponent<MeshFilter>().sharedMesh = m; k.AddComponent<MeshRenderer>().sharedMaterial = mat; }
+            P(_body, Mats.Lit(paint, 0.82f, 0.1f), Vector3.zero); P(_glassMesh, _tint, Vector3.zero); P(_front, _headOff, Vector3.zero); P(_rear, _tailOff, Vector3.zero); for (int i = 0; i < 4; i++) P(_wheel, _tyre, new Vector3((i & 1) == 0 ? -0.86f : 0.86f, 0.33f, i < 2 ? 1.42f : -1.42f));
+            if (cab) { var s = GameObject.CreatePrimitive(PrimitiveType.Cube); DestroyImmediate(s.GetComponent<Collider>()); s.layer = Layers.World; s.transform.SetParent(root, false); s.transform.SetPositionAndRotation(p + q * new Vector3(0f, 1.56f, -0.4f), q); s.transform.localScale = new Vector3(0.44f, 0.14f, 0.18f); s.GetComponent<Renderer>().sharedMaterial = Mats.Lit(new Color(0.85f, 0.82f, 0.68f), 0.5f); }
+        }
+
         public static CityCar Make(Transform parent, Vector3 p, float dir, Color paint, float speed, float z0, float z1, bool cab)
         {
             Meshes(); if (_tint == null) { _tint = Mats.Lit(new Color(0.03f, 0.04f, 0.05f), 0.95f, 0.1f); _tyre = Mats.Lit(new Color(0.045f, 0.045f, 0.05f), 0.25f); _headM = Mats.Unlit(new Color(1f, 0.97f, 0.88f)); _tailM = Mats.Unlit(new Color(0.75f, 0.05f, 0.04f)); }
