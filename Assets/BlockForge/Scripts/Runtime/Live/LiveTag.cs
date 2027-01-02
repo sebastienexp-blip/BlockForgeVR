@@ -18,11 +18,13 @@ namespace BlockForge.Live
         // Boss : barre de vie
         Transform _hpFill; float _maxHp, _barW; bool _boss, _bossDead; string _label; Viewer _who;
 
-        public static void Attach(GameObject target, Viewer v, string label, Color c)
+        float _max = 3f;
+        /// <summary>max : agrandissement maximal de loin (spectateurs des gradins).</summary>
+        public static void Attach(GameObject target, Viewer v, string label, Color c, float max = 3f)
         {
             if (target == null) return;
             var go = new GameObject("Pseudo " + label);
-            var t = go.AddComponent<LiveTag>();
+            var t = go.AddComponent<LiveTag>(); t._max = max;
             t._follow = target.transform;
             t._npc = target.GetComponent<RagdollEnemy>();
             t._animal = target.GetComponent<Animal>();
@@ -63,7 +65,7 @@ namespace BlockForge.Live
             var d = p - rig.Head.position;
             transform.rotation = Quaternion.LookRotation(d, Vector3.up);
             float dist = d.magnitude;
-            transform.localScale = Vector3.one * Mathf.Clamp(dist / 5f, 0.6f, 3f) * Mathf.Clamp(LiveRules.Cfg.tagScale, 0.5f, 3f);
+            transform.localScale = Vector3.one * Mathf.Clamp(dist / 5f, 0.6f, _max) * Mathf.Clamp(LiveRules.Cfg.tagScale, 0.5f, 3f);
             bool alive = (_npc == null || _npc.Alive) && (_animal == null || !_animal.IsDead);
             if (_boss && _hpFill != null)
             {

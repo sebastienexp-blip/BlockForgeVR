@@ -44,6 +44,7 @@ namespace BlockForge
             D("Combat", "parry", "Bretteur", "Frapper 100 fois avec une arme blanche", 100);
             D("Combat", "bones", "Ostéopathe diabolique", "Briser 25 os", 25, () => Stats.Bones);
             D("Combat", "neck", "Mains d'acier", "Briser une nuque à mains nues", 1);
+            D("Combat", "mercy", "Grand cœur", "Épargner 5 ennemis qui se rendent", 5);
             D("Combat", "parade", "Escrimeur", "Parer 25 attaques", 25);
             D("Combat", "arrow", "Robin des blocs", "Toucher 25 cibles à l'arc", 25);
 

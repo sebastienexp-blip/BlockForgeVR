@@ -77,7 +77,7 @@ namespace BlockForge
             var rig = VRRig.Instance;
             if (rig == null) return;
             if (Stats.Deaths > _deaths0) { Stop(true); return; }
-            _alive.RemoveAll(e => e == null || !e.Alive);
+            _alive.RemoveAll(e => e == null || !e.Alive || e.Surrendered);
             if (Time.time > _nextLost)
             {
                 _nextLost = Time.time + 4f;

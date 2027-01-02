@@ -672,7 +672,8 @@ namespace BlockForge.Enemies
             Pose(_head, _headPitch, _headYaw, 0f);
 
             ReactPose(rig, stunned, dt);
-            TrackPose(resync, bob + offsetY, held, dt);
+            if (_gaveUp) SurrenderStep(rig, dt); else if (_maxLife < Health) _maxLife = Health;
+            TrackPose(resync, bob + offsetY - 0.40f * Mathf.SmoothStep(0f, 1f, _kneel) * _scale, held, dt);
             ClutchStep(dt);
 
             // Attaque à portée

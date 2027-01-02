@@ -275,6 +275,7 @@ namespace BlockForge.Enemies
                       : _neck ? 0.35f
                       : Blood <= 0f ? 2.2f : Random.Range(0.8f, 1.35f);
             if (headless && IsHostile) ArenaCrowd.Gasp();
+            if (Kind != EnemyKind.Dummy) Witness(headless || _neck);
             _spasmPower = headless ? 1f : _neck ? 0.25f : 0.5f;
             _spasmEnd = Time.time + _collapse + (headless ? Random.Range(4f, 7f) : Random.Range(1.5f, 3.5f));
             if (Kind == EnemyKind.Dummy || Kind == EnemyKind.Golem || IsSkeleton) _spasmEnd = 0f;
@@ -325,6 +326,50 @@ namespace BlockForge.Enemies
             Sfx.Play(IsSkeleton ? "combat/gore_bone" : "world/body_fall", point, Mathf.Clamp(speed / 7f, 0.25f, 0.9f), Random.Range(0.92f, 1.08f) / Mathf.Max(0.7f, Mathf.Sqrt(_scale)));
         }
 
+        // ───────────────────────── Moral ─────────────────────────
+        bool _gaveUp; float _gaveUpAt, _kneel;
+        /// <summary>Il a jeté son arme et demande grâce.</summary>
+        public bool Surrendered => _gaveUp;
+        static readonly string[] Mercy = { "Pitié ! Je me rends !", "Arrête, je me rends !", "Ne me tue pas !", "J'abandonne, tu as gagné !", "Laisse-moi partir, s'il te plaît !" };
+
+        /// <summary>Une mort (surtout une décapitation) ébranle ceux qui la voient : les civils fuient, les bandits peuvent paniquer ou se rendre.</summary>
+        void Witness(bool horrible)
+        {
+            var at = _chest.transform.position; int friends = 0; foreach (var o in All) if (o != null && o != this && o.Alive && o.MeleeFighter && o.IsHostile && !o._gaveUp) friends++;
+            foreach (var o in All)
+            {
+                if (o == null || o == this || !o.Alive || o.Spec == null || o.IsSkeleton || o._chest == null) continue; if ((o._chest.transform.position - at).sqrMagnitude > 11f * 11f) continue;
+                if (!o.IsHostile) { if (o.Faction != Faction.Ally) o.Scare(at, horrible ? 9f : 5f); continue; }
+                if (!o.MeleeFighter || !IsHostile || o._maxLife <= 0f) continue; float weak = 1f - Mathf.Clamp01(o.Health / o._maxLife); float p = (horrible ? 0.28f : 0.08f) + weak * 0.35f + (friends <= 1 ? 0.15f : 0f);
+                if (Random.value < p * 0.45f) o.Surrender(); else if (Random.value < p) o.Terrify(at, Random.Range(3f, 6f));
+            }
+        }
+        float _maxLife;
+
+        /// <summary>Un combattant prend peur : il recule en courant quelques secondes, puis revient.</summary>
+        public void Terrify(Vector3 from, float seconds)
+        {
+            if (!Alive || _gaveUp) return; _fearUntil = Mathf.Max(_fearUntil, Time.time + seconds); _fearFrom = from; _engageUntil = 0f; _restUntil = Time.time + seconds + 1f; _attackT = -1f;
+            Face?.Show(Expression.Fear, seconds); if (_head != null && !_head.Detached) Sfx.Play(VoiceKey(false), _head.transform.position, 0.8f, Random.Range(1.05f, 1.2f));
+        }
+
+        /// <summary>Il jette son arme, tombe à genoux et lève les mains. Si on le laisse tranquille, il s'enfuit pour de bon.</summary>
+        public void Surrender()
+        {
+            if (!Alive || _gaveUp || !MeleeFighter || Crawling || Swimming) return; _gaveUp = true; _gaveUpAt = Time.time; DropHeld(); _attackT = -1f; _fearUntil = 0f; _engageUntil = 0f; Faction = Faction.Villager; _targetChar = null; _targetAnimal = null;
+            Say(Mercy[Random.Range(0, Mercy.Length)]); _nextTalk = Time.time + 999f; Face?.Show(Expression.Fear, 30f); ArenaCrowd.Applaud(); SurvivalMode.OnKill();
+        }
+
+        /// <summary>À genoux, mains en l'air, il tremble.</summary>
+        void SurrenderStep(VRRig rig, float dt)
+        {
+            bool down = Time.time - _gaveUpAt < 14f && !Panicking; _kneel = Mathf.MoveTowards(_kneel, down ? 1f : 0f, dt * 1.8f);
+            if (!down && !Panicking) { Achievements.Add("mercy"); Scare(rig != null ? rig.Head.position : _rootPos, 60f); _gaveUpAt = -99f; }
+            if (_kneel <= 0.01f) return; float k = Mathf.SmoothStep(0f, 1f, _kneel), tr = Mathf.Sin(Time.time * 23f) * 1.8f;
+            Pose(_uLegL, -14f * k, 0f, -5f * k); Pose(_uLegR, -10f * k, 0f, 5f * k); Pose(_lLegL, 100f * k); Pose(_lLegR, 96f * k); Pose(_chest, 8f * k + tr * 0.5f); Pose(_head, 12f * k + tr);
+            if (ArmOk(false)) { Pose(_uArmL, -152f * k + tr, 0f, -18f * k); Pose(_lArmL, -38f * k); } if (ArmOk(true)) { Pose(_uArmR, -152f * k - tr, 0f, 18f * k); Pose(_lArmR, -38f * k); }
+        }
+
         // ───────────────────────── Personnages lointains ─────────────────────────
         bool _far; int _farTick; float _noFar;
         /// <summary>Animé sans simulation physique (il est loin et il ne se passe rien).</summary>
@@ -360,6 +405,7 @@ namespace BlockForge.Enemies
         /// </summary>
         void DuelGoal(VRRig rig, ref Vector3 target, ref float stopDist, ref float speedMul, bool aggressive)
         {
+            if (_gaveUp) { if (!Panicking) { target = _rootPos; stopDist = 99f; } return; }
             if (!aggressive || rig == null || !IsHostile || _targetChar != null || _targetAnimal != null || !MeleeFighter || Panicking) return;
             var pl = rig.Head.position; var to = _rootPos - pl; to.y = 0f; float d = to.magnitude;
             if (d > 4.2f * _scale || d < 0.05f) return;

@@ -198,14 +198,14 @@ namespace BlockForge.Voxel
             for (int i = 0; i < _front.Count; i++)
             {
                 var s = _front[i]; if (s.Taken) continue; var d = s.P - hp; d.y = 0f; float m = d.magnitude; if (m < 3f) continue;
-                float score = m - 14f * Mathf.Max(0f, Vector3.Dot(d / m, hf)); foreach (var f in _fans) { float q = (_front[f.Seat].P - s.P).sqrMagnitude; if (q < 2.6f) score += 9f; }      // un peu d'espace entre les plaques
+                float score = m - 14f * Mathf.Max(0f, Vector3.Dot(d / m, hf)); foreach (var f in _fans) { float q = (_front[f.Seat].P - s.P).sqrMagnitude; if (q < 30f) score += 7f; if (q < 9f) score += 12f; }      // un peu d'espace entre les plaques
                 if (score < bd) { bd = score; best = i; }
             }
             if (best < 0) return null; var st = _front[best]; st.Taken = true; _front[best] = st;
             int h = 7; foreach (var ch in v.Id) h = h * 31 + ch; h &= 0x7fffffff; var b = new Buf(); var mat = new Material(_mat);
             Person(b, Vector3.zero, st.F, (h % 97) / 97f, Color.HSVToRGB((h % 360) / 360f, 0.62f, 0.72f), Skins[h % Skins.Length], Hairs[(h / 7) % Hairs.Length], st.Lamp, 1.1f, (h & 1) == 0);
             var mr = Make("Spectateur " + v.Name, b, _root, mat); mr.transform.position = st.P;
-            var fan = new Fan { Id = v.Id, Go = mr.gameObject, M = mat, Seat = best, Last = Time.time, Solo = 3f }; _fans.Add(fan); LiveTag.Attach(mr.gameObject, v, v.Name, Color.HSVToRGB((h % 360) / 360f, 0.35f, 1f)); return fan;
+            var fan = new Fan { Id = v.Id, Go = mr.gameObject, M = mat, Seat = best, Last = Time.time, Solo = 3f }; _fans.Add(fan); LiveTag.Attach(mr.gameObject, v, v.Name, Color.HSVToRGB((h % 360) / 360f, 0.35f, 1f), 7f); return fan;
         }
 
         void Say(Fan f, string text)
@@ -226,7 +226,7 @@ namespace BlockForge.Voxel
             {
                 if (f.Go == null) continue; f.Solo = Mathf.Max(0f, f.Solo - dt); f.M.SetFloat(P_Solo, Mathf.Clamp01(f.Solo));
                 if (f.Bubble == null) continue; if (now > f.SayUntil || !LiveFeed.Tags) { Destroy(f.Bubble.gameObject); f.Bubble = null; continue; }
-                var p = f.Go.transform.position + Vector3.up * 1.75f; var d = p - rig.Head.position; float dist = d.magnitude; f.Bubble.position = p + Vector3.up * 0.13f * Mathf.Clamp(dist / 5f, 0.6f, 3f); f.Bubble.rotation = Quaternion.LookRotation(d); f.Bubble.localScale = Vector3.one * Mathf.Clamp(dist / 5f, 0.6f, 3f) * Mathf.Clamp(LiveRules.Cfg.tagScale, 0.5f, 3f);
+                var p = f.Go.transform.position + Vector3.up * 1.45f; var d = p - rig.Head.position; float dist = d.magnitude, sc = Mathf.Clamp(dist / 5f, 0.6f, 7f) * Mathf.Clamp(LiveRules.Cfg.tagScale, 0.5f, 3f); f.Bubble.position = p + Vector3.up * 0.11f * sc; f.Bubble.rotation = Quaternion.LookRotation(d); f.Bubble.localScale = Vector3.one * sc;
             }
         }
         static void Remove(Fan f) { if (f.Go != null) { var mf = f.Go.GetComponent<MeshFilter>(); if (mf != null) Destroy(mf.sharedMesh); Destroy(f.Go); } if (f.M != null) Destroy(f.M); }
