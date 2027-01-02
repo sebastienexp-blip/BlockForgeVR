@@ -145,18 +145,27 @@ namespace BlockForge.Items
                 float dmg = eff2 * DamagePerSpeed * mult * massK * Settings.WeaponDamage * (Hand != null || wielded ? Powers.StrengthMult : 1f);
                 if (dmg <= 0.5f) return;
                 float weaponMass = body != null ? Mathf.Min(body.mass, 8f) : 1.5f;
+                // Coup donné avec le plat de la lame : ça claque, ça assomme, mais ça ne coupe pas
+                float edge = sharp ? EdgeOn(contact.thisCollider, pv) : 1f;
+                if (sharp && wielded && Settings.RealCuts && edge < 0.32f) { sharp = false; dmg *= 0.55f; Sfx.Play("combat/blade_flat", contact.point, Mathf.Clamp01(0.3f + hitSpeed / 12f), Random.Range(0.95f, 1.08f)); }
                 // Lame : coupe réelle dans le sens du coup (plan contenant la lame et sa trajectoire)
                 bool sliced = false;
                 // Puissance du coup (vitesse × poids) : elle décide seule de la coupe / de l'arrachage,
                 // même si l'ennemi a encore toute sa vie
                 float power = hitSpeed * weaponMass * (Hand != null || wielded ? Powers.StrengthMult : 1f);
                 if (Settings.Dismember && sharp && wielded && hitSpeed > 2.6f && (dmg > 8f || power > 6f) && CutPlane(contact.point, pv, out var plane))
-                    sliced = part.Owner.SlicePart(part, plane, contact.point, pv.normalized * Mathf.Min(3f, hitSpeed * 0.3f));
+                {
+                    float need = Settings.RealCuts ? part.Owner.CutNeed(part) : 0f, blow = power * (0.55f + 0.45f * edge);
+                    if (blow >= need) sliced = part.Owner.SlicePart(part, plane, contact.point, pv.normalized * Mathf.Min(3f, hitSpeed * 0.3f));
+                    else part.Owner.DeepCut(part, contact.point, pv, blow / Mathf.Max(0.1f, need));
+                }
                 if (!sliced && !sharp && wielded && part.Owner.PowerDismember(part, contact.point, pv, power)) sliced = true;
                 part.Owner.TakeHit(part, dmg, false, pv * weaponMass * (Powers.Has(Powers.SuperStrength) ? 2.5f : 1f), contact.point);
                 if (Hand != null) PowerSystem.OnPunch(part, contact.point, dmg);
                 else if (wielded && Powers.Has(Powers.Vampire)) Player.VRRig.Instance?.HealBy(dmg * 0.15f);
                 if (Settings.Gore) part.Owner.GoreHit(part, contact.point, pv, dmg, sharp && wielded, sliced);
+                if (!sliced) part.Owner.BoneHit(part, contact.point, pv, dmg, sharp);
+                if (Settings.BloodOn && wielded && Hand == null && _rb != null && part.Owner.BleedsRed && dmg > 6f) WeaponBlood.Smear(_rb, contact.point, transform.TransformDirection(BladeAxis), sharp ? Mathf.Clamp01((sliced ? 0.5f : 0.1f) + dmg / 60f) : Mathf.Clamp01(dmg / 90f));
                 if (sharp) Sfx.Play(Sfx.Slash, contact.point, Mathf.Clamp(0.4f + dmg / 40f, 0.4f, 1f), Random.Range(0.9f, 1.2f));
                 else
                 {
@@ -208,6 +217,15 @@ namespace BlockForge.Items
                 if (!w.IsSolid(p)) return;
                 w.Damage(p, eff * MiningPerSpeed * mult * ToolBonus(Tool, w.Get(p)) * Settings.MiningPower);
             }
+        }
+
+        /// <summary>1 : le tranchant arrive de face ; 0 : la lame frappe à plat. Calculé d'après la face la plus large de la lame.</summary>
+        static float EdgeOn(Collider c, Vector3 v)
+        {
+            if (!(c is BoxCollider b) || v.sqrMagnitude < 0.01f) return 1f;
+            var s = Vector3.Scale(b.size, c.transform.lossyScale); s = new Vector3(Mathf.Abs(s.x), Mathf.Abs(s.y), Mathf.Abs(s.z));
+            var n = s.x <= s.y && s.x <= s.z ? c.transform.right : s.y <= s.z ? c.transform.up : c.transform.forward;
+            return 1f - Mathf.Abs(Vector3.Dot(n, v.normalized));
         }
 
         bool Ready(Object key, float delay)

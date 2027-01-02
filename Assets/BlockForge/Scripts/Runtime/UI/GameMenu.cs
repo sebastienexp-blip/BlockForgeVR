@@ -294,6 +294,8 @@ namespace BlockForge.UI
             Slider("Vibrations", 0f, 1f, 0.05f, () => Settings.Haptics, v => Settings.Haptics = v, Pct);
             Slider("Dégâts des armes", 0.25f, 5f, 0.05f, () => Settings.WeaponDamage, v => Settings.WeaponDamage = v, X);
             Toggle("Démembrement", () => Settings.Dismember, v => Settings.Dismember = v, "Les lames tranchent les membres");
+            Toggle("Coupe réaliste", () => Settings.RealCuts, v => Settings.RealCuts = v, "Frapper du tranchant et assez fort ; sinon la lame entame seulement");
+            Toggle("Os brisés", () => Settings.BreakBones, v => Settings.BreakBones = v, "Coups, chutes et torsions à mains nues cassent les os");
             Toggle("Sang", () => Settings.Blood, v => Settings.Blood = v, "Gouttes rouges au lieu de poussière");
             Toggle("Mode ultra gore", () => Settings.Gore, v => Settings.Gore = v, "Os, chair, organes, jets de sang, plaies, éviscération (PNJ et animaux)");
             Choice("Style des mains", Settings.HandNames, () => Settings.HandStyle, v => Settings.HandStyle = v);

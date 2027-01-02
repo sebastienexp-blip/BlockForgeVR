@@ -129,6 +129,7 @@ namespace BlockForge.Items
             part.Owner?.TakeHit(part, dmg, false, _rb.linearVelocity, point);
             part.Owner?.TakeDamage(dmg * 0.3f, part, false);
             part.Owner?.GoreHit(part, point, _rb.linearVelocity, dmg, true, false, true);
+            if (Settings.BloodOn && part.Owner != null && part.Owner.BleedsRed) WeaponBlood.Smear(_rb, point, transform.TransformDirection(axisL), 0.8f);
             Sfx.Play(Sfx.Slash, point, 1f, 0.7f);
             FX.Hit(point, new Color(0.6f, 0.6f, 0.55f), 10);
             HapticPulse(0.8f);
@@ -180,7 +181,7 @@ namespace BlockForge.Items
             {
                 // L'articulation a cédé : la lame est ressortie
                 Release();
-                Sfx.Play(Sfx.Slash, transform.position, 0.6f, 1.3f);
+                Sfx.Play("combat/blade_pull", transform.position, 0.7f, Random.Range(0.95f, 1.08f));
                 HapticPulse(0.5f);
             }
         }

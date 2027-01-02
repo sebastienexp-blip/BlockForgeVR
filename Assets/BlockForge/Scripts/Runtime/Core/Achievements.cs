@@ -42,6 +42,9 @@ namespace BlockForge
             D("Combat", "boom200", "Démolisseur fou", "Provoquer 200 explosions", 200, () => Stats.Explosions);
             D("Combat", "death", "Ça arrive", "Mourir une première fois", 1, () => Stats.Deaths);
             D("Combat", "parry", "Bretteur", "Frapper 100 fois avec une arme blanche", 100);
+            D("Combat", "bones", "Ostéopathe diabolique", "Briser 25 os", 25, () => Stats.Bones);
+            D("Combat", "neck", "Mains d'acier", "Briser une nuque à mains nues", 1);
+            D("Combat", "parade", "Escrimeur", "Parer 25 attaques", 25);
             D("Combat", "arrow", "Robin des blocs", "Toucher 25 cibles à l'arc", 25);
 
             D("Construction", "place100", "Maçon", "Poser 100 blocs", 100, () => Stats.BlocksPlaced);

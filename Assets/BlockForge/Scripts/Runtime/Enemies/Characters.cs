@@ -575,10 +575,11 @@ namespace BlockForge.Enemies
                     var b = h.Held != null ? h.Held : h.Body;
                     if (b == null || b.linearVelocity.sqrMagnitude < 9f || (b.position - _head.transform.position).sqrMagnitude > 1.7f) continue;
                     _nextGuardRoll = Time.time + 0.8f;
+                    if (IsHostile && MeleeFighter && TryDodge(rg.Head.position)) break;
                     if (Random.value < 0.6f) _guardUntil = Time.time + 0.7f;
                     break;
                 }
-            if (Time.time < _guardUntil && _attackT < 0f && !ranged)
+            if (Time.time < _guardUntil && _attackT < 0f && !ranged && !Exposed)
             {
                 Pose(_uArmL, -118f, 0, 28f); Pose(_lArmL, -110f);
                 Pose(_uArmR, -118f, 0, -28f); Pose(_lArmR, -110f);
@@ -586,13 +587,8 @@ namespace BlockForge.Enemies
             }
             if (_attackT >= 0f)
             {
-                _attackT += dt;
-                float k = Mathf.Clamp01(_attackT / 0.32f);
-                Pose(_uArmR, Mathf.Lerp(-165f, -40f, k), 0, 10f);
-                Pose(_lArmR, Mathf.Lerp(-40f, 0f, k));
-                Pose(_uArmL, -20f - swing * 0.2f); Pose(_lArmL, -15f);
-                if (_attackT > 0.22f && !_attackHitDone) { _attackHitDone = true; HitTargetNpc(); }
-                if (_attackT > 0.6f) _attackT = -1f;
+                ParryStep(rg);
+                if (_attackT >= 0f) AttackPose(dt);
             }
             else if (aggressive && ranged && dist < 26f)
             {
@@ -620,6 +616,9 @@ namespace BlockForge.Enemies
             if (!aggressive || _hitDamage <= 0f) return;
             if (IsHostile && _targetChar == null && _targetAnimal == null && (!Settings.EnemiesAttack || Powers.Invisible)) return;
             var sp = Spec;
+            // Bras cassé : plus d'arme à deux mains ; il continue de l'autre main, ou renonce
+            bool rightOk = ArmOk(true), leftOk = ArmOk(false);
+            if ((!rightOk && (!leftOk || sp.Ranged || sp.Mage || sp.Gunner)) || (sp.Ranged && !leftOk)) return;
             if (sp.Gunner && _gun != null) { GunAttack(rig, target, dist); return; }
             if (sp.Ranged || sp.Mage)
             {
@@ -638,7 +637,10 @@ namespace BlockForge.Enemies
             float reach = (longArm ? 1.9f : sp.Weapon == NpcWeapon.None && sp.Held == Items.ItemKind.Count ? 1f : 1.4f) * _scale;
             if (dist < reach && Time.time > _nextAttack && Mathf.Abs(target.y - _head.transform.position.y) < 1.4f)
             {
-                _nextAttack = Time.time + Random.Range(1f, 1.5f);
+                if (IsHostile && _targetChar == null && _targetAnimal == null && MeleeFighter && Time.time > _engageUntil) return;   // il attend son tour
+                _engageUntil = Time.time + 4f;
+                _nextAttack = Time.time + Random.Range(1.25f, 1.9f);
+                _attackStyle = !rightOk ? 3 : longArm ? 2 : Random.Range(0, 3);
                 _attackT = 0f;
                 _attackHitDone = false;
                 Sfx.Play(Spec != null && Spec.Weapon != NpcWeapon.None ? "combat/swish_heavy" : "combat/swish_light", _chest.transform.position, 0.5f, 1f);

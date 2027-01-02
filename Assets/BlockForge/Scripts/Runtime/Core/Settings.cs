@@ -43,6 +43,8 @@ namespace BlockForge
         public static bool Climbing = true;
         public static float WeaponDamage = 1f;
         public static bool Dismember = true;
+        /// <summary>Os brisés par les coups et les torsions ; lames qui demandent force et bon angle pour trancher.</summary>
+        public static bool BreakBones = true, RealCuts = true;
         public static int HandStyle;               // 0 peau, 1 gants, 2 robot, 3 or
         public static float GrabRadius = 0.11f;
         public static bool Blood;
@@ -133,7 +135,7 @@ namespace BlockForge
             Seated = B("seated", Seated); HeadRelativeMove = B("headmove", HeadRelativeMove); Footsteps = B("steps", Footsteps);
             HandStrength = F("hand", HandStrength); HeavyFeel = B("heavy", HeavyFeel); ThrowPower = F("throw", ThrowPower);
             Haptics = F("hapt", Haptics); Climbing = B("climb", Climbing); WeaponDamage = F("wdmg", WeaponDamage);
-            Dismember = B("dism", Dismember); Blood = B("blood", Blood); Gore = B("gore", Gore); HandStyle = I("hstyle", HandStyle); ShowBody = B("body", ShowBody); PlayerLook = Mathf.Clamp(I("plook", PlayerLook), 0, LookNames.Length - 1); GrabRadius = F("grab", GrabRadius);
+            Dismember = B("dism", Dismember); BreakBones = B("bones", BreakBones); RealCuts = B("rcut", RealCuts); Blood = B("blood", Blood); Gore = B("gore", Gore); HandStyle = I("hstyle", HandStyle); ShowBody = B("body", ShowBody); PlayerLook = Mathf.Clamp(I("plook", PlayerLook), 0, LookNames.Length - 1); GrabRadius = F("grab", GrabRadius);
             LaserRange = F("laser", LaserRange); ShowGhost = B("ghost", ShowGhost); LaserBreak = B("lbreak", LaserBreak);
             MiningPower = F("mine", MiningPower); BreakEffects = B("bfx", BreakEffects);
             RenderScale = F("rscale", RenderScale); Shadows = I("shadows", Shadows); if (PlayerPrefs.GetInt("bf_mig29", 0) == 0) { PlayerPrefs.SetInt("bf_mig29", 1); if (Shadows == 1) Shadows = 2; } FogDistance = F("fog", FogDistance);
@@ -156,7 +158,7 @@ namespace BlockForge
             SB("autojump", AutoJump); SF("jump", JumpPower); SI("vig", Vignette); SF("height", HeightOffset); SB("seated", Seated);
             SB("headmove", HeadRelativeMove); SB("steps", Footsteps);
             SF("hand", HandStrength); SB("heavy", HeavyFeel); SF("throw", ThrowPower); SF("hapt", Haptics); SB("climb", Climbing);
-            SF("wdmg", WeaponDamage); SB("dism", Dismember); SB("blood", Blood); SB("gore", Gore); SI("hstyle", HandStyle); SB("body", ShowBody); SI("plook", PlayerLook); SF("grab", GrabRadius);
+            SF("wdmg", WeaponDamage); SB("dism", Dismember); SB("bones", BreakBones); SB("rcut", RealCuts); SB("blood", Blood); SB("gore", Gore); SI("hstyle", HandStyle); SB("body", ShowBody); SI("plook", PlayerLook); SF("grab", GrabRadius);
             SF("laser", LaserRange); SB("ghost", ShowGhost); SB("lbreak", LaserBreak); SF("mine", MiningPower); SB("bfx", BreakEffects);
             SF("rscale", RenderScale); SI("shadows", Shadows); SF("fog", FogDistance); SF("parts", Particles); SB("daycyc", DayCycle);
             SF("daymin", DayMinutes); SF("tod", TimeOfDay); SI("msaa", Msaa); SB("fps", ShowFps); SB("wrist", ShowWrist); SB("sign", ShowSign);
@@ -179,7 +181,7 @@ namespace BlockForge
             Invincible = false; Difficulty = 1; AutoSpawn = 0; TimeScale = 1f; Gravity = 1f; MaxObjects = 70; PauseInMenu = false; EnemiesAttack = true;
             MoveSpeed = 3.2f; SprintMult = 1.75f; SmoothTurn = false; SnapAngle = 45; TurnSpeed = 120f; AutoJump = true; JumpPower = 1f;
             Vignette = 1; HeightOffset = 0f; Seated = false; HeadRelativeMove = true; Footsteps = true;
-            HandStrength = 1f; HeavyFeel = true; ThrowPower = 1.25f; Haptics = 1f; Climbing = true; WeaponDamage = 1f; Dismember = true; Blood = false; Gore = false; HandStyle = 0; ShowBody = true; GrabRadius = 0.11f;
+            HandStrength = 1f; HeavyFeel = true; ThrowPower = 1.25f; Haptics = 1f; Climbing = true; WeaponDamage = 1f; Dismember = true; BreakBones = true; RealCuts = true; Blood = false; Gore = false; HandStyle = 0; ShowBody = true; GrabRadius = 0.11f;
             LaserRange = 9f; ShowGhost = true; LaserBreak = true; MiningPower = 1f; BreakEffects = true;
             RenderScale = 1f; Shadows = 2; FogDistance = 120f; Particles = 1f; DayCycle = false; DayMinutes = 12f; TimeOfDay = 11f; Msaa = 4;
             ShowFps = false; ShowWrist = true; ShowSign = true;
@@ -200,14 +202,14 @@ namespace BlockForge
     /// <summary>Statistiques de jeu (cumulées, sauvegardées).</summary>
     public static class Stats
     {
-        public static int BlocksBroken, BlocksPlaced, Kills, ItemsSpawned, Explosions, Deaths;
+        public static int BlocksBroken, BlocksPlaced, Kills, ItemsSpawned, Explosions, Deaths, Bones;
         public static float PlaySeconds;
 
         public static void Load()
         {
             BlocksBroken = PlayerPrefs.GetInt("bfs.broken"); BlocksPlaced = PlayerPrefs.GetInt("bfs.placed");
             Kills = PlayerPrefs.GetInt("bfs.kills"); ItemsSpawned = PlayerPrefs.GetInt("bfs.items");
-            Explosions = PlayerPrefs.GetInt("bfs.boom"); Deaths = PlayerPrefs.GetInt("bfs.deaths");
+            Explosions = PlayerPrefs.GetInt("bfs.boom"); Bones = PlayerPrefs.GetInt("bfs.bones"); Deaths = PlayerPrefs.GetInt("bfs.deaths");
             PlaySeconds = PlayerPrefs.GetFloat("bfs.time");
         }
 
@@ -215,7 +217,7 @@ namespace BlockForge
         {
             PlayerPrefs.SetInt("bfs.broken", BlocksBroken); PlayerPrefs.SetInt("bfs.placed", BlocksPlaced);
             PlayerPrefs.SetInt("bfs.kills", Kills); PlayerPrefs.SetInt("bfs.items", ItemsSpawned);
-            PlayerPrefs.SetInt("bfs.boom", Explosions); PlayerPrefs.SetInt("bfs.deaths", Deaths);
+            PlayerPrefs.SetInt("bfs.boom", Explosions); PlayerPrefs.SetInt("bfs.bones", Bones); PlayerPrefs.SetInt("bfs.deaths", Deaths);
             PlayerPrefs.SetFloat("bfs.time", PlaySeconds);
             PlayerPrefs.Save();
         }

@@ -101,6 +101,7 @@ namespace BlockForge.Items
                 part.Owner.TakeHit(part, dmg, false, dir * Spec.Push, hit.point);
                 if (!part.Owner.PowerDismember(part, hit.point, dir * 30f, dmg * 0.7f))
                     part.Owner.GoreHit(part, hit.point, dir * 40f, dmg, true, false, true);
+                part.Owner.BoneHit(part, hit.point, dir * 8f, dmg * 0.7f, false);   // gros calibre : l'os éclate
                 if (part.Body != null) part.Body.AddForceAtPosition(dir * Spec.Push, hit.point, ForceMode.Impulse);
                 Sfx.Play("guns/bullet_impact", hit.point, 0.9f, Random.Range(0.9f, 1.1f));
                 return hit.point;

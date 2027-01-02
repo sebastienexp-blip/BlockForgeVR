@@ -84,6 +84,9 @@ namespace BlockForge.Enemies
         /// <summary>Direction imposée pendant un pas de rattrapage.</summary>
         void ReactSteer(ref Vector3 dir, ref float speedMul, ref bool turn)
         {
+            if (Time.time < _dodgeUntil) { dir = _dodgeDir; speedMul = Mathf.Max(speedMul, 2.6f); turn = false; return; }
+            if (ShinL || ShinR) speedMul *= 0.7f;
+            if (_ribs > 0) speedMul *= 1f - 0.07f * _ribs;
             if (_limp > 0.02f) { speedMul *= 1f - 0.6f * _limp; _limp = Mathf.MoveTowards(_limp, 0f, Time.fixedDeltaTime * 0.01f); }
             if (Time.time < _staggerUntil)
             {
@@ -108,6 +111,7 @@ namespace BlockForge.Enemies
                     if (d < 1.6f * _scale && hv.magnitude > 2.6f && Vector3.Dot(hv.normalized, to / Mathf.Max(0.01f, d)) > 0.55f)
                     {
                         _nextReflexGuard = t + 0.8f;
+                        if (MeleeFighter && IsHostile && TryDodge(rig.Head.position)) break;
                         if (Random.value < (IsHostile ? 0.45f : 0.75f)) _reflexGuardUntil = t + 0.55f;
                         break;
                     }
@@ -169,6 +173,8 @@ namespace BlockForge.Enemies
             // Attrapé par le joueur : il se débat (bras et jambes), crie, et panique s'il est civil
             if (IsHeldByPlayer())
             {
+                GripStrain(VRRig.Instance, dt);
+                if (!Alive) return;
                 _writheT += dt * 7f;
                 foreach (var limb in new[] { _lArmL, _lArmR, _lLegL, _lLegR })
                     if (limb != null && limb.Joint != null)

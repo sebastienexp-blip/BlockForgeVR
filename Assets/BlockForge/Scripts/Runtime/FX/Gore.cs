@@ -213,7 +213,7 @@ namespace BlockForge
         /// Plaie sur un corps (collée au membre, elle suit ses mouvements). cut = entaille de lame (lèvres gonflées,
         /// chair à vif, filet de sang) ; sinon hématome qui gonfle et change de couleur.
         /// </summary>
-        public static Transform Wound(Transform part, Vector3 point, Vector3 normal, Vector3 along, float size, bool cut, bool always = false)
+        public static Transform Wound(Transform part, Vector3 point, Vector3 normal, Vector3 along, float size, bool cut, bool always = false, float gape = 1f)
         {
             if ((!Settings.Gore && !always) || part == null) return null;
             if (cut && !Settings.BloodOn) cut = false;
@@ -228,13 +228,57 @@ namespace BlockForge
             go.transform.SetPositionAndRotation(point + normal * 0.0008f, Quaternion.LookRotation(fwd.normalized, normal));
             go.transform.SetParent(part, true);
             SetWorldScale(go.transform, Vector3.one);
-            go.AddComponent<MeshFilter>().sharedMesh = GashMesh(size, size * Random.Range(0.12f, 0.2f));
+            go.AddComponent<MeshFilter>().sharedMesh = GashMesh(size, size * Random.Range(0.12f, 0.2f) * gape);
             var mr = go.AddComponent<MeshRenderer>();
             mr.sharedMaterials = new[] { _lipMat, _rawMat, _deepMat, _bloodMat };
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             if (Settings.BloodOn) Trickle(part, point, normal, size * 0.15f);
             return go.transform;
         }
+
+        /// <summary>Os visible au fond d'une entaille profonde (il traverse la plaie, entamé par la lame).</summary>
+        public static void BoneInWound(Transform wound, float len, float radius)
+        {
+            if (wound == null || !Settings.Gore || radius < 0.003f) return;
+            if (_boneMesh == null) _boneMesh = BoneMesh();
+            var go = new GameObject("Os"); go.AddComponent<GoreAttach>();
+            go.transform.SetParent(wound, false);
+            go.transform.localPosition = new Vector3(0f, -radius * 0.45f, Random.Range(-0.1f, 0.1f) * len);
+            go.transform.localRotation = Quaternion.Euler(0f, 90f + Random.Range(-10f, 10f), Random.Range(0f, 360f));
+            SetWorldScale(go.transform, new Vector3(radius * 2f, radius * 2f, Mathf.Min(len * 0.3f, radius * 3f)));
+            go.AddComponent<MeshFilter>().sharedMesh = _boneMesh;
+            var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterials = new[] { _boneMat, _marrowMat }; mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        /// <summary>Fracture ouverte : la peau éclate et l'os brisé sort de biais, avec des esquilles, du sang et un gonflement.</summary>
+        public static void OpenFracture(Transform part, Vector3 point, Vector3 normal, Vector3 axis, float boneR, RagdollEnemy owner)
+        {
+            if (!Settings.Gore || part == null) return;
+            I.GetType(); if (_boneMesh == null) _boneMesh = BoneMesh();
+            Hematoma(part, point, normal, 0.13f, 1f);
+            Wound(part, point, normal, axis, 0.085f, true, false, 2f);
+            var skin = SnapToSkin(part, ref point, ref normal); if (skin == null) skin = part;
+            axis = Vector3.ProjectOnPlane(axis, normal).normalized; if (axis.sqrMagnitude < 0.5f) axis = Vector3.ProjectOnPlane(Random.onUnitSphere, normal).normalized;
+            var dir = (normal * 0.8f + axis * 0.62f).normalized; boneR = Mathf.Clamp(boneR, 0.006f, 0.022f);
+            Shard(skin, point - dir * boneR * 0.8f, dir, boneR, boneR * Random.Range(5f, 7f));
+            for (int k = 0; k < 3; k++) Shard(skin, point + Random.insideUnitSphere * boneR, (normal + Random.insideUnitSphere * 0.9f).normalized, boneR * Random.Range(0.22f, 0.4f), boneR * Random.Range(1.4f, 2.6f));
+            Stump(skin, point + normal * 0.004f, normal, 0.55f, 0f, 12f, false, owner, 0.35f);
+            Spray(point, normal, 0.8f, 2.4f);
+            Sfx.Play("combat/gore_squelch", point, 0.7f, Random.Range(0.9f, 1.05f));
+        }
+
+        static void Shard(Transform parent, Vector3 pos, Vector3 dir, float radius, float len)
+        {
+            var go = new GameObject("Os"); go.AddComponent<GoreAttach>();
+            go.transform.SetPositionAndRotation(pos + dir * len * 0.3f, Quaternion.LookRotation(dir) * Quaternion.Euler(0f, 0f, Random.Range(0f, 360f)));
+            go.transform.SetParent(parent, true); SetWorldScale(go.transform, new Vector3(radius * 2f, radius * 2f, len));
+            go.AddComponent<MeshFilter>().sharedMesh = _boneMesh;
+            var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterials = new[] { _boneMat, _marrowMat }; mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        /// <summary>Sang frais et sang séché (lames tachées).</summary>
+        public static Material FreshBlood { get { InitMats(); return _bloodMat; } }
+        public static Material DryBlood { get { InitMats(); return _bloodDark; } }
 
         /// <summary>Trou de balle ou de lame : orifice sombre, bord à vif, auréole de contusion.</summary>
         public static Transform Hole(Transform part, Vector3 point, Vector3 normal, float radius)
