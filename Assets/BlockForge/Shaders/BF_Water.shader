@@ -51,6 +51,7 @@ Shader "BlockForge/Water"
             half4 _BF_SkyZenith;
             half4 _BF_SkyHorizon;
             float _BF_Rain;
+            float _BF_LandSink;       // vue de l'espace : la mer lointaine (alpha 0) laisse la place à celle de la planète
 
             struct Attributes
             {
@@ -138,6 +139,7 @@ Shader "BlockForge/Water"
                     ws += d;
                     o.crest = d.y / max(_WaveAmp, 1e-4);
                 }
+                ws -= normalize(ws - _BF_Planet.xyz) * (_BF_LandSink * 64.0 * (1.0 - v.color.a));
                 o.positionWS = ws;
                 o.positionCS = TransformWorldToHClip(ws);
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);

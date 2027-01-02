@@ -17,7 +17,7 @@ Shader "BlockForge/CloudDeck"
             #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "BF_Clouds.hlsl"
-            float4 _BF_Hor;
+            float4 _BF_Hor; float _BF_LandSink;
 
             struct A { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct V { float4 positionCS : SV_POSITION; float3 ws : TEXCOORD0; UNITY_VERTEX_OUTPUT_STEREO };
@@ -46,6 +46,7 @@ Shader "BlockForge/CloudDeck"
                 c = lerp(c, _BF_Hor.rgb, haze);
                 float rim = length(i.ws.xz - _BF_Planet.xz);
                 float a = cl.x * (1.0 - smoothstep(_BF_CloudH.y * 0.66, _BF_CloudH.y, rim));
+                a *= 1.0 - smoothstep(0.55, 1.0, _BF_LandSink) * 0.9;      // vu de l'espace : les nuages de la planète prennent le relais
                 a *= saturate((dist - 4.0) / 30.0);          // s'efface quand on la traverse
                 return float4(c, a * 0.96);
             }

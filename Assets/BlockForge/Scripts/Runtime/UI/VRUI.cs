@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using BlockForge.Player;
 using UnityEngine;
 
@@ -98,6 +99,33 @@ namespace BlockForge.UI
 
         /// <summary>Réduit le texte s'il déborde de la largeur donnée.</summary>
         public static TextMesh Fit(TextMesh t, float maxW) { float w = Width(t); if (w > maxW && w > 0f) t.characterSize *= Mathf.Max(0.5f, maxW / w); return t; }
+
+        /// <summary>
+        /// Finitions d'un écran : aucun texte ne dépasse du panneau, et les boutons d'une même rangée ont la même taille d'écriture
+        /// (un libellé long ne se retrouve plus minuscule à côté de voisins plus gros).
+        /// </summary>
+        public static void Tidy(Transform root, float width, int first = 0, float margin = 0.012f)
+        {
+            float lim = width * 0.5f - margin; var rows = new Dictionary<(int y, int w, int h), List<TextMesh>>();
+            for (int i = first; i < root.childCount; i++)
+            {
+                var c = root.GetChild(i); if (!c.gameObject.activeSelf) continue;
+                var t = c.GetComponent<TextMesh>();
+                if (t != null)
+                {
+                    float w = Width(t); if (w <= 0f) continue; float x = c.localPosition.x; var a = t.anchor; bool mid = a == TextAnchor.MiddleCenter || a == TextAnchor.UpperCenter || a == TextAnchor.LowerCenter, right = a == TextAnchor.MiddleRight || a == TextAnchor.UpperRight || a == TextAnchor.LowerRight;
+                    float room = mid ? 2f * (lim - Mathf.Abs(x)) : right ? x + lim : lim - x; if (room > 0.02f && w > room) t.characterSize *= Mathf.Max(0.55f, room / w);
+                    continue;
+                }
+                var b = c.GetComponent<UIButton>(); if (b == null || b.Text == null) continue; var box = c.GetComponent<BoxCollider>(); if (box == null) continue;
+                var key = (Mathf.RoundToInt(c.localPosition.y * 500f), Mathf.RoundToInt(box.size.x * 500f), Mathf.RoundToInt(box.size.y * 500f)); if (!rows.TryGetValue(key, out var l)) rows[key] = l = new List<TextMesh>(); l.Add(b.Text);
+            }
+            foreach (var l in rows.Values)
+            {
+                if (l.Count < 3) continue; float lo = float.MaxValue, hi = 0f; foreach (var t in l) { lo = Mathf.Min(lo, t.characterSize); hi = Mathf.Max(hi, t.characterSize); }
+                if (hi < lo * 1.06f) continue; float goal = Mathf.Max(lo, hi * 0.66f); foreach (var t in l) if (t.characterSize > goal) t.characterSize = goal;
+            }
+        }
 
         public static TextMesh Label(Transform parent, string text, Vector2 pos, float size, Color c, TextAnchor anchor = TextAnchor.MiddleLeft, float layer = 2f, float fit = 0f)
         {

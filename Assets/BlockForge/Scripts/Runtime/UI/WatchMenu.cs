@@ -124,7 +124,7 @@ namespace BlockForge.UI
         // ───────────────────────── Construction ─────────────────────────
         void Rebuild()
         {
-            foreach (Transform c in _root) Destroy(c.gameObject);
+            int old = _root.childCount; foreach (Transform c in _root) Destroy(c.gameObject);   // (détruits à la fin de l'image)
             _poked.Clear();
             // Cadre épais et écran
             VRUI.Quad(_root, "Cadre", Vector2.zero, new Vector2(S + 0.02f, S + 0.02f), Frame, -0.5f);
@@ -153,6 +153,7 @@ namespace BlockForge.UI
                 case 6: BuildAchievements(); break;
                 case 7: BuildSpace(); break;
             }
+            VRUI.Tidy(_root, S, old);
         }
 
         static Vector2 TilePos(int k)

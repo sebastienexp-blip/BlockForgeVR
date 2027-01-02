@@ -145,6 +145,44 @@ namespace BlockForge.Voxel
             Box(min, max, m, new Vector2(1f / uvScale, 1f / uvScale), m, collide);
         }
 
+        void WaterMesh(string n, List<Vector3> v, List<Vector3> nn, List<Color32> c, List<int> t)
+        {
+            var g = new GameObject(n); g.layer = Layers.World; g.transform.SetParent(transform, false); var m = new Mesh { name = n };
+            m.SetVertices(v); m.SetNormals(nn); m.SetColors(c); m.SetTriangles(t, 0); m.RecalculateBounds(); g.AddComponent<MeshFilter>().sharedMesh = m;
+            var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = Mats.Water(); r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        /// <summary>L'Hudson et l'East River : la même eau que la mer, tout autour de la ville, qui suit la courbure de la planète jusqu'à l'horizon.</summary>
+        void Rivers(Vector3 a, Vector3 b)
+        {
+            var rim = new List<(Vector3 p, Vector3 d)>();
+            void Side(Vector3 from, Vector3 to, Vector3 d) { int k = Mathf.Max(1, Mathf.RoundToInt((to - from).magnitude / 70f)); for (int i = 0; i <= k; i++) rim.Add((Vector3.Lerp(from, to, i / (float)k), d)); }
+            void Corner(Vector3 p, float deg) { for (int i = 1; i < 7; i++) { float q = (deg + i * 90f / 7f) * Mathf.Deg2Rad; rim.Add((p, new Vector3(Mathf.Cos(q), 0f, Mathf.Sin(q)))); } }
+            Vector3 c00 = new Vector3(a.x, a.y, a.z), c10 = new Vector3(b.x, a.y, a.z), c11 = new Vector3(b.x, a.y, b.z), c01 = new Vector3(a.x, a.y, b.z);
+            Side(c00, c10, Vector3.back); Corner(c10, -90f); Side(c10, c11, Vector3.right); Corner(c11, 0f); Side(c11, c01, Vector3.forward); Corner(c01, 90f); Side(c01, c00, Vector3.left); Corner(c00, 180f);
+            var far = new[] { 0f, 12f, 40f, 90f, 180f, 320f, 520f, 800f, 1150f, 1600f, 2100f, 2500f }; const float R = 6000f;
+            var v = new List<Vector3>(); var n = new List<Vector3>(); var c = new List<Color32>(); var t = new List<int>(); int w = rim.Count;
+            foreach (float e in far) foreach (var q in rim)
+            {
+                float th = e / R; v.Add(q.p + q.d * (Mathf.Sin(th) * R) + Vector3.up * ((Mathf.Cos(th) - 1f) * R)); n.Add(q.d * Mathf.Sin(th) + Vector3.up * Mathf.Cos(th)); c.Add(new Color32((byte)(e < 1f ? 120 : 0), 0, (byte)(e < 1f ? 70 : 250), 0));
+            }
+            for (int i = 0; i < far.Length - 1; i++) for (int j = 0; j < w; j++) { int j2 = (j + 1) % w, k0 = i * w + j, k1 = i * w + j2, k2 = k0 + w, k3 = k1 + w; t.Add(k0); t.Add(k1); t.Add(k2); t.Add(k1); t.Add(k3); t.Add(k2); }
+            WaterMesh("Fleuves", v, n, c, t);
+            var col = new GameObject("Fond des fleuves").AddComponent<BoxCollider>(); col.gameObject.layer = Layers.World; col.transform.SetParent(_colRoot, false); col.center = new Vector3((a.x + b.x) * 0.5f, a.y - 1f, (a.z + b.z) * 0.5f); col.size = new Vector3(b.x - a.x + 2400f, 2f, b.z - a.z + 2400f);
+        }
+
+        /// <summary>Bassin du parc : vraie eau, vaguelettes et reflets, un peu d'écume au bord.</summary>
+        void Pond(Vector3 mid, float hx, float hz)
+        {
+            var v = new List<Vector3>(); var n = new List<Vector3>(); var c = new List<Color32>(); var t = new List<int>(); int nx = Mathf.RoundToInt(hx * 2f), nz = Mathf.RoundToInt(hz * 2f);
+            for (int i = 0; i <= nx; i++) for (int j = 0; j <= nz; j++)
+            {
+                float edge = Mathf.Min(Mathf.Min(i, nx - i), Mathf.Min(j, nz - j)); v.Add(mid + new Vector3(-hx + i, 0f, -hz + j)); n.Add(Vector3.up); c.Add(new Color32((byte)(edge < 0.5f ? 170 : 0), 255, (byte)Mathf.Clamp(12f + edge * 14f, 0f, 90f), 255));
+            }
+            for (int i = 0; i < nx; i++) for (int j = 0; j < nz; j++) { int k = i * (nz + 1) + j; t.Add(k); t.Add(k + 1); t.Add(k + nz + 2); t.Add(k); t.Add(k + nz + 2); t.Add(k + nz + 1); }
+            WaterMesh("Lac du parc", v, n, c, t);
+        }
+
         // ───────────────────────── Génération ─────────────────────────
         void Generate(int seed)
         {
@@ -158,7 +196,7 @@ namespace BlockForge.Voxel
             var roofM = RoofGravel(false);
             var roofTar = RoofGravel(true);
             var grass = Lawn();
-            var water = Mats.Lit(new Color(0.08f, 0.17f, 0.22f), 0.45f);
+            var water = Mats.Lit(new Color(0.07f, 0.10f, 0.09f), 0.05f);
             var yellow = Mats.Lit(new Color(0.95f, 0.75f, 0.1f), 0.2f);
             var white = Mats.Lit(new Color(0.9f, 0.9f, 0.88f), 0.2f);
             var metal = Mats.Lit(new Color(0.3f, 0.31f, 0.33f), 0.6f, 0.7f);
@@ -175,7 +213,7 @@ namespace BlockForge.Voxel
             Flat(asphalt, o + new Vector3(-40f, y - 1f, -40f), o + new Vector3(cityW + 40f, y + 0.005f, cityD + 40f), 0.05f, true);
 
             // Fleuves tout autour : Manhattan est une île
-            Flat(water, o + new Vector3(-1500f, y - 2f, -1500f), o + new Vector3(cityW + 1500f, y - 0.6f, cityD + 1500f), 0.02f, true);
+            Rivers(o + new Vector3(-39f, y - 0.6f, -39f), o + new Vector3(cityW + 39f, y - 0.6f, cityD + 39f));
             // Parc central : 2 avenues × 6 rues au milieu
             int px0 = AvenuesX / 2 - 1, px1 = AvenuesX / 2, pz0 = StreetsZ / 2 + 2, pz1 = StreetsZ / 2 + 7;
             int spawnBx = AvenuesX / 2, spawnBz = StreetsZ / 2 - 1;
@@ -240,7 +278,10 @@ namespace BlockForge.Voxel
             var p0 = o + new Vector3(Avenue + px0 * (BlockW + Avenue), y, Street + pz0 * (BlockD + Street));
             var p1 = o + new Vector3(Avenue + (px1 + 1) * (BlockW + Avenue) - Avenue, y, Street + (pz1 + 1) * (BlockD + Street) - Street);
             var lake = new Vector3((p0.x + p1.x) * 0.5f + 8f, y, (p0.z + p1.z) * 0.5f + 20f);
-            Flat(water, lake + new Vector3(-16f, 0.05f, -22f), lake + new Vector3(16f, 0.22f, 22f), 0.1f);
+            Flat(water, lake + new Vector3(-16f, 0.05f, -22f), lake + new Vector3(16f, 0.17f, 22f), 0.1f);
+            Box(lake + new Vector3(-16.5f, 0f, -22.5f), lake + new Vector3(-16f, 0.36f, 22.5f), curb, new Vector2(1, 1), curb, true); Box(lake + new Vector3(16f, 0f, -22.5f), lake + new Vector3(16.5f, 0.36f, 22.5f), curb, new Vector2(1, 1), curb, true);
+            Box(lake + new Vector3(-16f, 0f, -22.5f), lake + new Vector3(16f, 0.36f, -22f), curb, new Vector2(1, 1), curb, true); Box(lake + new Vector3(-16f, 0f, 22f), lake + new Vector3(16f, 0.36f, 22.5f), curb, new Vector2(1, 1), curb, true);
+            Pond(lake + new Vector3(0f, 0.27f, 0f), 16f, 22f);
             for (int i = 0; i < 140; i++)
             {
                 var tp = new Vector3(Mathf.Lerp(p0.x + 5f, p1.x - 5f, R()), y + 0.2f, Mathf.Lerp(p0.z + 5f, p1.z - 5f, R()));

@@ -97,7 +97,7 @@ namespace BlockForge.Voxel
                         for (int q = 0; q < 4; q++)
                         {
                             int ii = q == 2 || q == 3 ? i + 1 : i, jj = q == 1 || q == 2 ? j + 1 : j; var s0 = new Vector3(xs[ii], Sea, zs[jj]); Wrap(ref s0); wv.Add(s0); wn.Add(UpAt(xs[ii], zs[jj]));
-                            float dep = Mathf.Clamp(Sea - hgt[ii, jj], 0f, 10f); wc.Add(new Color32((byte)(dep < 0.35f ? 200 : 0), 255, (byte)Mathf.Clamp(dep * 25f, 0f, 250f), 255));
+                            float dep = Mathf.Clamp(Sea - hgt[ii, jj], 0f, 10f); wc.Add(new Color32((byte)(dep < 0.35f ? 200 : 0), 255, (byte)Mathf.Clamp(dep * 25f, 0f, 250f), 0));
                         }
                         wt.Add(k); wt.Add(k + 1); wt.Add(k + 2); wt.Add(k); wt.Add(k + 2); wt.Add(k + 3);
                     }

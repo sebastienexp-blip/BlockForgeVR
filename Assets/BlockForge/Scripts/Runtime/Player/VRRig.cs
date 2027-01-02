@@ -502,6 +502,7 @@ namespace BlockForge.Player
             _cc.enabled = true;
             Physics.SyncTransforms();
             LeftHand.Teleport(); RightHand.Teleport(); _prevOk = false; Carrying = false; CarryVelocity = Vector3.zero;
+            _vy = 0f; _knock = Vector3.zero; _landSpeed = 0f; _airTime = 0f;   // une chute en cours s'arrête là : pas de dégâts à l'arrivée
         }
 
         /// <summary>Fait tourner le joueur sur lui-même (guidon de la moto volante).</summary>

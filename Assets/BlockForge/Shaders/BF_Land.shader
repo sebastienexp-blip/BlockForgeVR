@@ -41,7 +41,7 @@ Shader "BlockForge/Land"
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 float3 ws = TransformObjectToWorld(v.positionOS.xyz);
                 float3 up = normalize(ws - _BF_Planet.xyz);
-                ws -= up * (_BF_LandSink * (20.0 + max(0.0, v.h.x - 15.0)));
+                ws -= up * (_BF_LandSink * (64.0 + max(0.0, v.h.x - 15.0)));
                 o.ws = ws; o.n = TransformObjectToWorldNormal(v.normalOS);
                 o.positionCS = TransformWorldToHClip(ws);
                 o.d = float4(v.xz, v.h.x, ComputeFogFactor(o.positionCS.z));
