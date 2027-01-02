@@ -103,7 +103,7 @@ namespace BlockForge.Cosmos
         float _off;
         void Dismount(VRRig rig)
         {
-            _on = false; VRRig.NoSnap = false; _vel = Vector3.zero; var side = transform.position + Quaternion.Euler(0f, _yaw, 0f) * new Vector3(-1.3f, 0f, -0.2f);
+            _on = false; _boot = Time.time + 0.5f; VRRig.NoSnap = false; _vel = Vector3.zero; var side = transform.position + Quaternion.Euler(0f, _yaw, 0f) * new Vector3(-1.3f, 0f, -0.2f);
             if (Physics.Raycast(side + Vector3.up * 1.5f, Vector3.down, out var h, 12f, Layers.WorldMask, QueryTriggerInteraction.Ignore)) side.y = h.point.y + 0.05f;
             rig.TeleportTo(side); foreach (var c in _cols) c.enabled = true; Sfx.Play("vehicle/hover_stop", transform.position, 0.6f); _snd = 0f;
         }
@@ -191,7 +191,7 @@ namespace BlockForge.Cosmos
             {
                 float gy = Terrain(transform.position, Quaternion.Euler(0f, _yaw, 0f) * Vector3.forward, 0f, out var nrm, out _water); _ground = gy; _clear = transform.position.y - gy; _n = Vector3.Slerp(_n, nrm, dt * 5f); float y = gy + Hover * 0.75f + Mathf.Sin(Time.time * 1.7f) * 0.035f; if (gy > -9000f) transform.position = new Vector3(transform.position.x, Mathf.Lerp(transform.position.y, y, 1f - Mathf.Exp(-dt * 3f)), transform.position.z); _thr = Mathf.Lerp(_thr, 0f, dt * 3f); _steer = Mathf.Lerp(_steer, 0f, dt * 4f);
                 bool near = (rig.Head.position - (transform.position + Vector3.up * 0.9f)).sqrMagnitude < 2.3f * 2.3f && !GameMenu.AnyOpen && !Ship.Aboard; if (_prompt.gameObject.activeSelf != near) _prompt.gameObject.SetActive(near);
-                if (near) { VRRig.OfferAction(); _prompt.transform.position = transform.position + Vector3.up * 1.15f; _prompt.transform.rotation = Quaternion.LookRotation(_prompt.transform.position - rig.Head.position); if (XRInput.Right.PrimaryDown) { _prompt.gameObject.SetActive(false); Mount(rig); } }
+                if (near) { VRRig.OfferAction(); _prompt.transform.position = transform.position + Vector3.up * 1.15f; _prompt.transform.rotation = Quaternion.LookRotation(_prompt.transform.position - rig.Head.position); if (XRInput.Right.PrimaryDown && Time.time > _boot) { _prompt.gameObject.SetActive(false); Mount(rig); } }
             }
             // Penchée dans les virages, cabrée à l'accélération, parallèle à la pente (seule la machine bouge, pas l'horizon)
             var yr = Quaternion.Euler(0f, _yaw, 0f); transform.rotation = yr; var lv = Quaternion.Inverse(yr) * _vel; var ln = Quaternion.Inverse(yr) * _n; float sp = Speed;

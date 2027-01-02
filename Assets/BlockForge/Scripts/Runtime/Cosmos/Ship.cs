@@ -225,7 +225,7 @@ namespace BlockForge.Cosmos
 
         void Leave(VRRig rig)
         {
-            _aboard = false; PlayerAvatar.Hidden = false; VRRig.NoSnap = false; _vel = Vector3.zero;
+            _aboard = false; _bootUntil = Time.time + 0.5f; PlayerAvatar.Hidden = false; VRRig.NoSnap = false; _vel = Vector3.zero;
             var side = transform.position + Quaternion.Euler(0, _yaw, 0) * new Vector3(-3.1f, 0f, 1.4f);
             if (Physics.Raycast(side + Vector3.up * 6f, Vector3.down, out var hit, 30f, Layers.WorldMask, QueryTriggerInteraction.Ignore)) side.y = hit.point.y + 0.1f;
             rig.TeleportTo(side);
@@ -323,7 +323,7 @@ namespace BlockForge.Cosmos
                 {
                     VRRig.OfferAction();
                     _prompt.transform.position = transform.position + Quaternion.Euler(0, _yaw, 0) * new Vector3(0, 2.5f, 0.4f); _prompt.transform.rotation = Quaternion.LookRotation(_prompt.transform.position - rig.Head.position);
-                    if (XRInput.Right.PrimaryDown) { _prompt.gameObject.SetActive(false); Board(rig); _anchor = rig.Head.localPosition; }
+                    if (XRInput.Right.PrimaryDown && Time.time > _bootUntil) { _prompt.gameObject.SetActive(false); Board(rig); _anchor = rig.Head.localPosition; }
                 }
             }
             transform.rotation = Quaternion.Euler(0, _yaw, 0);

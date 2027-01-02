@@ -41,23 +41,22 @@ namespace BlockForge.Items
             var m = best.sharedMesh; var t = best.transform; var vs = m.vertices; var tr = m.triangles; if (tr.Length > 12000) return;
             var along = axis.sqrMagnitude > 0.01f ? axis.normalized : t.forward;
             var across = Vector3.Cross(along, Mathf.Abs(along.y) < 0.9f ? Vector3.up : Vector3.right).normalized; var third = Vector3.Cross(along, across);
-            // Bandes parallèles de longueurs différentes : un bord net côté impact, des coulures de l'autre
-            float half = Mathf.Lerp(0.035f, 0.17f, amount); const int Cols = 9; const float Reach = 0.13f;
-            V.Clear(); N.Clear(); T.Clear();
+            // Bandes dans la largeur de la lame, chacune de longueur différente : des coulures irrégulières plutôt qu'un anneau net
+            float half = Mathf.Lerp(0.04f, 0.19f, amount); const int Cols = 9; const float Reach = 0.13f; var cen = point;
+            Vector2 ea = new Vector2(9f, -9f), eb = ea; foreach (var v in vs) { var q = t.TransformPoint(v) - cen; if (Mathf.Abs(Vector3.Dot(q, along)) > half + 0.25f) continue; float da = Vector3.Dot(q, across), db = Vector3.Dot(q, third); ea.x = Mathf.Min(ea.x, da); ea.y = Mathf.Max(ea.y, da); eb.x = Mathf.Min(eb.x, db); eb.y = Mathf.Max(eb.y, db); }
+            if (ea.y < ea.x) ea = eb = new Vector2(-0.05f, 0.05f); bool wideA = ea.y - ea.x >= eb.y - eb.x; var wide = wideA ? across : third; var ext = wideA ? ea : eb; ext.x = Mathf.Max(ext.x, -0.16f); ext.y = Mathf.Min(ext.y, 0.16f);
+            V.Clear(); N.Clear(); T.Clear(); float ph = Random.value * 6f;
             for (int c = 0; c < Cols; c++)
             {
-                float a = Mathf.Lerp(0f, Mathf.PI * 2f, c / (float)Cols), a2 = Mathf.Lerp(0f, Mathf.PI * 2f, (c + 1f) / Cols);
-                float lo = -half * Random.Range(0.35f, 1.15f), hi = half * Random.Range(0.35f, 1.15f);
-                Vector3 Dir(float q) => across * Mathf.Cos(q) + third * Mathf.Sin(q);
-                // secteur angulaire autour de l'axe de la lame, borné en longueur
-                var n0 = Vector3.Cross(along, Dir(a)); var n1 = -Vector3.Cross(along, Dir(a2)); var cen = point;
+                float a = Mathf.Lerp(ext.x - 0.002f, ext.y + 0.002f, c / (float)Cols), a2 = Mathf.Lerp(ext.x - 0.002f, ext.y + 0.002f, (c + 1f) / Cols), wv = 0.62f + 0.25f * Mathf.Sin(c * 1.3f + ph);
+                float lo = -half * wv * Random.Range(0.55f, 1.25f), hi = half * wv * Random.Range(0.55f, 1.25f); var n0 = wide; var n1 = -wide; var o0 = cen + wide * a; var o1 = cen + wide * a2;
                 for (int k = 0; k + 2 < tr.Length; k += 3)
                 {
                     var p0 = t.TransformPoint(vs[tr[k]]); var p1 = t.TransformPoint(vs[tr[k + 1]]); var p2 = t.TransformPoint(vs[tr[k + 2]]);
                     float s0 = Vector3.Dot(p0 - cen, along), s1 = Vector3.Dot(p1 - cen, along), s2 = Vector3.Dot(p2 - cen, along);
                     if (Mathf.Max(s0, Mathf.Max(s1, s2)) < lo || Mathf.Min(s0, Mathf.Min(s1, s2)) > hi) continue;
                     PolyA.Clear(); PolyA.Add(p0); PolyA.Add(p1); PolyA.Add(p2);
-                    if (!Clip(along, cen + along * lo) || !Clip(-along, cen + along * hi) || !Clip(n0, cen) || !Clip(n1, cen)) continue;
+                    if (!Clip(along, cen + along * lo) || !Clip(-along, cen + along * hi) || !Clip(n0, o0) || !Clip(n1, o1)) continue;
                     var nn = Vector3.Cross(p1 - p0, p2 - p0).normalized; if (nn.sqrMagnitude < 0.5f) continue;
                     if ((PolyA[0] - cen).sqrMagnitude > (half + Reach) * (half + Reach)) continue;
                     int b = V.Count; foreach (var q in PolyA) { V.Add(transform.InverseTransformPoint(q + nn * 0.0007f)); N.Add(transform.InverseTransformDirection(nn)); }
